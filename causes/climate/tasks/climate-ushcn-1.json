@@ -1,0 +1,9 @@
+{
+  "id": "climate-ushcn-1",
+  "target_sha256": "58abdf2dd34ea04d40d25dba618cb64691729d6cf8aadbdce0655e49fb191a1c",
+  "target_bytes": 16409375,
+  "baseline_bytes": 1998691,
+  "copies": 1,
+  "max_memory_mib": 1024,
+  "max_seconds": 120
+}
