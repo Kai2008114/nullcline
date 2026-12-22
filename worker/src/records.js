@@ -50,7 +50,7 @@ async function achievements(env, githubIds) {
             LEFT JOIN (SELECT github_id, SUM(task_id NOT LIKE 'warmup-%') AS records, SUM(credit_bytes) AS credit_bytes,
                               COUNT(DISTINCT CASE WHEN task_id LIKE 'warmup-%' THEN task_id END) AS warmups
                          FROM hutter_entries
-                        WHERE status = 'verified' AND github_id IN (SELECT value FROM json_each(?1))
+                        WHERE +status = 'verified' AND github_id IN (SELECT value FROM json_each(?1)) -- + keeps the github_id index
                         GROUP BY github_id) h ON h.github_id = a.github_id
       WHERE a.github_id IN (SELECT value FROM json_each(?1))`).bind(JSON.stringify(githubIds)).all();
   return results;
@@ -99,12 +99,12 @@ function page(title, description, path, body, status = 200) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escape(title)} | Nullcline</title>
 <meta name="description" content="${escape(description)}">
-<link rel="canonical" href="${SITE}${path}">
+<link rel="canonical" href="${SITE}${escape(path)}">
 <link rel="icon" type="image/png" href="/brand/icon-64.png">
 <meta property="og:site_name" content="Nullcline">
 <meta property="og:title" content="${escape(title)}">
 <meta property="og:description" content="${escape(description)}">
-<meta property="og:url" content="${SITE}${path}">
+<meta property="og:url" content="${SITE}${escape(path)}">
 <meta property="og:image" content="${SITE}/brand/og.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="/style.css">
@@ -147,14 +147,19 @@ export async function profilePage({ url, env }) {
   const path = url.pathname;
   const key = path.slice("/u/".length);
   const none = () => notFound(path, "No accepted work is recorded under this address.");
+  let id = Number(key);
   if (!ID_RE.test(key)) {
     const login = /^(?:@|%40)?([a-z\d][a-z\d_-]{0,99})$/i.exec(key)?.[1].toLowerCase();
     const account = login && await env.DB.prepare("SELECT github_id FROM accounts WHERE handle = ?1").bind(login).first();
     if (!account) return none();
-    return new Response(null, { status: 302, headers: { location: `/u/${account.github_id}`, "cache-control": "no-store" } });
+    id = account.github_id;
   }
-  const [account] = await achievements(env, [Number(key)]);
+  const [account] = await achievements(env, [id]);
   if (!account || !(badgeText(account) || account.reviews)) return none();
+  // Only now, or the redirect would tell who has signed in.
+  if (String(id) !== key) {
+    return new Response(null, { status: 302, headers: { location: `/u/${id}`, "cache-control": "no-store" } });
+  }
   const { results: entries } = await env.DB.prepare(
     `SELECT id, task_id, total_bytes, credit_bytes, source_url, judged_at FROM hutter_entries
       WHERE github_id = ?1 AND status = 'verified' AND task_id NOT LIKE 'warmup-%'

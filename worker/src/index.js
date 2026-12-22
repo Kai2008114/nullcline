@@ -420,10 +420,21 @@ const ROUTES = {
 // Paths that end in an id. All are public.
 const PAGES = [["/u/", profilePage], ["/entry/", entryPage]];
 
+// Pages that exist are served from Cloudflare's cache. The key leaves out the query string.
+async function cachedPage(c, render) {
+  if (!(Number(c.env.PUBLIC_CACHE_SECONDS) > 0)) return render(c);
+  const key = c.url.origin + c.url.pathname;
+  const hit = await caches.default.match(key);
+  if (hit) return new Response(hit.body, hit);
+  const response = await render(c);
+  if (response.status === 200) c.ctx.waitUntil(caches.default.put(key, response.clone()));
+  return response;
+}
+
 function findRoute(path) {
   if (Object.hasOwn(ROUTES, path)) return ROUTES[path];
   const page = PAGES.find(([prefix]) => path.startsWith(prefix));
-  return page ? ["GET", "public", page[1]] : null;
+  return page ? ["GET", "public", (c) => cachedPage(c, page[1])] : null;
 }
 
 async function authorize(access, request, env) {
@@ -445,8 +456,8 @@ const WAKE_CRON = "*/10 * * * *"; // the same text as in wrangler.jsonc
 export default {
   async scheduled(controller, env) {
     if (controller.cron === WAKE_CRON) return wakeJudge(env);
-    await refreshRecentBadges(env);
     await hutterCleanup(env);
+    await refreshRecentBadges(env);
   },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);

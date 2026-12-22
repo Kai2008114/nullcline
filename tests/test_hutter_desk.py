@@ -196,8 +196,12 @@ class HutterDesk(e2e.DeskHarness, unittest.TestCase):
         self.assertIn('href="/entry/%d"' % first, html)
         self.assertIn("/badge/1.svg)](https://nullcline.taiwancapex.com/u/1)", html)
         # No accepted work, no page and no hint that the account exists.
-        for path in ("/u/2", "/u/999", "/u/", "/u/a%3Cb"):
-            self.assertEqual(self.page(path)[0], 404, path)
+        for path in ("/u/2", "/u/bob", "/u/@bob", "/u/999", "/u/nobody", "/u/", "/u/a%3Cb"):
+            self.assertEqual(self.page(path)[:2], (404, path))
+            conn = http.client.HTTPConnection("127.0.0.1", int(self.base.rsplit(":", 1)[1]), timeout=30)
+            conn.request("GET", path)
+            self.assertEqual(conn.getresponse().status, 404, path)  # not a redirect first
+            conn.close()
         self.assertEqual(self.badge(1), "Nullcline: 1 record \u00b7 %d bytes saved" % (2 * saved))
 
     def wait_for_dispatches(self, n):
