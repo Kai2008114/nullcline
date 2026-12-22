@@ -26,6 +26,7 @@ def main(argv=None):
     ap.add_argument("--desk", required=True)
     for name in ("task", "decoder", "blob", "source-url"):
         ap.add_argument("--" + name)
+    ap.add_argument("--cause", help="slug of a hosted cause; leave out for Hutter")
     ap.add_argument("--status", type=int, metavar="ENTRY", help="show one of your entries and stop")
     a = ap.parse_args(argv)
     desk = nc.Desk(a.desk)
@@ -45,7 +46,9 @@ def main(argv=None):
         ap.error("--source-url is required, except for warm-ups")
 
     try:
-        tasks = {t["id"]: t for t in desk.call("GET", "/api/hutter")["tasks"]}
+        tasks = {t["id"]: t for t in desk.call(
+            "GET", "/api/cause" if a.cause else "/api/hutter",
+            {"slug": a.cause} if a.cause else None)["tasks"]}
     except nc.DeskError as e:
         print("Desk error: %s" % e, file=sys.stderr)
         return 1
