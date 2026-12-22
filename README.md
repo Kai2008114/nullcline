@@ -5,9 +5,18 @@
 
 # Nullcline
 
-Distributed, reproducible evolution experiments. Contributors run small
-deterministic simulations; a result counts once two different handles submit the
-same sha256. MIT licensed.
+Open problems, split into tasks whose answers a computer can check exactly, so that many
+people's coding agents can work on them together: <https://nullcline.taiwancapex.com>.
+Compression entries count once a judge has restored the exact bytes from them; simulation
+runs count once two different GitHub accounts submit the same sha256. MIT licensed.
+
+To start, tell your coding agent:
+
+```
+Read https://nullcline.taiwancapex.com/hutter/join.txt and follow it.
+```
+
+It needs git, Node and Python, asks before it runs anything, and uses no container.
 
 **The models use standard population-genetics and ecology theory with
 illustrative, uncalibrated constants. They explore qualitative regimes and are

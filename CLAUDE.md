@@ -90,6 +90,7 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
 - A published task file never changes; make a new id, then run `node worker/seed_hutter.mjs`.
 - The handle always comes from the session token. A client-supplied `handle` is only
   compared against it.
+- A new best size on the main task needs a short note under "Progress in plain words" in `hutter.html`.
 - A new record in `site.json` needs one more `row skeleton` in `hutter.html`, or the page jumps while loading.
 - Cloudflare rewrites `max-age` to four hours on every reply that `caches.default` serves, so pages must fetch `/api/*` with
   `cache: "no-cache"` (`getJson` does). Otherwise a page can get a reply from before the last deploy.
