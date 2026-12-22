@@ -335,9 +335,10 @@ async function summary(env, slug) {
         WHERE e.status = 'verified' AND ${inCause("e.task_id")} GROUP BY e.github_id
         ORDER BY credit_bytes DESC, warmups DESC, MIN(e.judged_at), a.handle LIMIT 50`).bind(slug),
     env.DB.prepare(
-      `SELECT * FROM (SELECT id AS entry_id, task_id, total_bytes, judged_at FROM hutter_entries
-         WHERE status = 'verified' AND NOT ${warmup("task_id")} AND ${inCause("task_id")}
-         ORDER BY queue_no DESC LIMIT 500) ORDER BY entry_id`).bind(slug),
+      `SELECT * FROM (SELECT e.id AS entry_id, e.task_id, a.handle, e.total_bytes, e.credit_bytes, e.judged_at
+         FROM hutter_entries e JOIN accounts a ON a.github_id = e.github_id
+        WHERE e.status = 'verified' AND NOT ${warmup("e.task_id")} AND ${inCause("e.task_id")}
+        ORDER BY e.queue_no DESC LIMIT 500) ORDER BY entry_id`).bind(slug),
     env.DB.prepare(
       `SELECT a.handle, e.task_id, e.created_at FROM hutter_entries e JOIN accounts a ON a.github_id = e.github_id
         WHERE e.status = 'pending' AND ${inCause("e.task_id")} ORDER BY e.queue_no LIMIT 20`).bind(slug),
@@ -366,7 +367,7 @@ export async function causeSummary({ url, env }) {
 // Spectators read these copies from the public bucket's own domain, so watching does
 // not use up the Worker's daily requests. One call writes one cause, to stay within
 // D1's queries per request. A failure only delays a page.
-async function publishSnapshot(env, slug = "hutter") {
+export async function publishSnapshot(env, slug = "hutter") {
   try {
     const cause = slug === "hutter" ? null
       : await env.DB.prepare("SELECT * FROM causes WHERE slug = ?1").bind(slug).first();

@@ -12,7 +12,7 @@ const root = resolve(process.argv[2] ?? fileURLToPath(new URL("..", import.meta.
 const causesDir = join(root, "causes");
 const publicDir = join(root, "worker", "public");
 
-const RESERVED = ["hutter", "api", "auth", "brand", "cause", "desk", "index", "judge", "style", "favicon"];
+const RESERVED = ["hutter", "api", "auth", "brand", "cause", "desk", "index", "judge", "style", "favicon", "common", "home", "sim"];
 const FIELDS = { title: 80, summary: 600, host: 39, prize: 600, license: 40 };
 
 function readCause(slug, file) {
@@ -57,8 +57,12 @@ const page = (c) => `<!doctype html>
 <link rel="stylesheet" href="/style.css">
 <script src="/cause.js" defer></script>
 <header>
-  <strong><a class="brand" href="/"><picture><source srcset="/brand/logo-dark.png" media="(prefers-color-scheme: dark)"><img src="/brand/logo-light.png" alt="Nullcline" width="181" height="48"></picture></a></strong>
-  <a href="https://taiwancapex.com/">TaiwanCapex</a>
+  <a class="brand" href="/"><picture><source srcset="/brand/logo-dark.png" media="(prefers-color-scheme: dark)"><img src="/brand/logo-light.png" alt="Nullcline" width="136" height="36"></picture></a>
+  <nav aria-label="Main">
+    <a href="/hutter">Hutter Prize</a>
+    <a href="/sim">Phase maps</a>
+    <a class="wide" href="https://taiwancapex.com/">TaiwanCapex</a>
+  </nav>
 </header>
 <main data-slug="${c.slug}">
   <h1>${escape(c.title)}</h1>
@@ -188,7 +192,13 @@ writeFileSync(join(root, "worker", "seed_hutter.sql"), [...taskRows, ...causeRow
 
 // The front page lists the hosted causes between two markers.
 const index = join(publicDir, "index.html");
-const list = causes.map((c) => `\n  <section>\n    <h2><a href="/${c.slug}">${escape(c.title)}</a></h2>\n    <p>${escape(c.summary)}</p>\n  </section>`).join("");
+const list = causes.map((c) => `
+    <article class="card">
+      <p class="badge">Hosted by @${escape(c.host)}</p>
+      <h2><a href="/${c.slug}">${escape(c.title)}</a></h2>
+      <p>${escape(c.summary)}</p>
+      <a class="button" href="/${c.slug}">See the standings</a>
+    </article>`).join("");
 const html = readFileSync(index, "utf8");
 const marked = html.replace(/(<!-- causes -->)[\s\S]*?(\r?\n\s*<!-- \/causes -->)/, (_, a, b) => a + list + b);
 if (!html.includes("<!-- causes -->")) throw new Error("index.html has lost its causes markers");

@@ -1,0 +1,224 @@
+// Phase maps of the simulation cause: two 5 x 5 x 2 x 2 grids, each drawn as four
+// small maps. grid.json (from worker/seed_tasks.py) lists every cell; the API only
+// ever returns verified ones.
+import { $, bytes, el, everyMinute, getJson, now, svg, tabs, utc } from "/common.js";
+
+const NAMES = {
+  initial_pop: "Initial population",
+  radiation_mut_mult: "Mutation rate, multiple of Earth's",
+  selection_strength: "Selection strength",
+  inbreeding_depression_B: "Inbreeding load B",
+  warming_rate_c_per_century: "Warming, °C per century",
+  heritability_h2: "Heritability h²",
+  ph_drop: "pH drop",
+  dispersal_rate: "Dispersal rate",
+  generations: "Generations",
+};
+// Phases run from the worst outcome to the best, in the order of the API.
+const SCENARIOS = {
+  "mars-038g-human": {
+    about: "A small founder population under raised mutation. Larger founder groups are higher up, more mutation is further right.",
+    x: "radiation_mut_mult", y: "initial_pop", across: "selection_strength", down: "inbreeding_depression_B",
+    phases: { extinct: "Extinct", bottleneck_fragile: "Survives a bottleneck, fragile", adapted_stable: "Adapted, stable" },
+  },
+  "ocean-plus4c": {
+    about: "A food chain in warming, acidifying water. Populations that can evolve faster are higher up, faster warming is further right.",
+    x: "warming_rate_c_per_century", y: "heritability_h2", across: "ph_drop", down: "dispersal_rate",
+    phases: { total_collapse: "Total collapse", trophic_shift: "Food web shifts", coexistence_adapted: "Adapted, all coexist" },
+  },
+};
+const MARKS = ["\u00d7", "\u2013", "\u25cf"];
+
+const key = (params) => JSON.stringify(Object.keys(params).sort().map((k) => [k, params[k]]));
+const label = (value) => (Number.isInteger(value) ? String(value) : value.toFixed(2).replace(/0$/, ""));
+
+let grid;                 // grid.json
+let current;              // scenario id
+const verified = {};      // scenario id -> Map(key -> point), absent until loaded
+const picked = {};        // scenario id -> task id
+let received = new Map(); // open task id -> results among the latest submissions
+
+function stateOf(cell) {
+  const point = verified[current]?.get(key(cell.params));
+  const phase = point ? Object.keys(SCENARIOS[current].phases).indexOf(point.phase_label) : -1;
+  if (point) return { point, phase, text: SCENARIOS[current].phases[point.phase_label] ?? point.phase_label };
+  if (!verified[current]) return { phase, text: "Not loaded" };
+  return { phase, text: received.has(cell.task_id) ? "Open, a result has arrived" : "Open" };
+}
+
+function paint(node, cell) {
+  const { point, phase, text } = stateOf(cell);
+  node.setAttribute("class", `cell${point ? ` phase-${phase}` : received.has(cell.task_id) ? " received" : ""}`);
+  node.lastChild.textContent = point ? MARKS[phase] ?? "?" : "";
+  const { x, y, across, down } = SCENARIOS[current];
+  node.setAttribute("aria-label", `${[y, x, across, down].map((k) => `${NAMES[k]} ${label(cell.params[k])}`).join(", ")}: ${text}`);
+  node.setAttribute("aria-pressed", String(picked[current] === cell.task_id));
+  node.setAttribute("tabindex", picked[current] === cell.task_id ? 0 : -1);
+}
+
+let nodes = []; // [{ node, cell, column, row }] over all four maps
+function drawMaps() {
+  const { x, y, across, down } = SCENARIOS[current];
+  const { grid: values, cells } = grid[current];
+  nodes = [];
+  const figures = [];
+  values[down].forEach((d, downAt) => values[across].forEach((a, acrossAt) => {
+    const box = el("div");
+    const caption = el("figcaption", {}, `${NAMES[across]} ${label(a)}`, el("br"), `${NAMES[down]} ${label(d)}`);
+    figures.push({ figure: el("figure", {}, caption, box), box, a, d, acrossAt, downAt });
+  }));
+  $("maps").replaceChildren(...figures.map((f) => f.figure));
+  // One unit is one pixel, so the labels stay readable on a phone.
+  const W = figures[0].box.clientWidth, left = W < 220 ? 30 : 38, gap = 2;
+  const size = (W - left) / 5, top = 20, H = top + size * 5 + 40;
+  for (const { box, a, d, acrossAt, downAt } of figures) {
+    const map = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "group",
+      "aria-label": `${NAMES[across]} ${label(a)}, ${NAMES[down]} ${label(d)}` });
+    const rows = [...values[y]].reverse();
+    map.append(svg("text", { x: 0, y: 12 }, NAMES[y]));
+    rows.forEach((v, row) => map.append(svg("text", { x: left - 6, y: top + (row + 0.5) * size + 4, "text-anchor": "end" }, label(v))));
+    values[x].forEach((v, column) => map.append(svg("text", { x: left + (column + 0.5) * size, y: top + 5 * size + 16, "text-anchor": "middle" }, label(v))));
+    if (W >= 220) map.append(svg("text", { x: left + 2.5 * size, y: top + 5 * size + 34, "text-anchor": "middle" }, NAMES[x]));
+    rows.forEach((yValue, row) => values[x].forEach((xValue, column) => {
+      const cell = cells.find(({ params: p }) => p[x] === xValue && p[y] === yValue && p[across] === a && p[down] === d);
+      const node = svg("g", { role: "button" });
+      node.append(
+        svg("rect", { x: left + column * size + gap, y: top + row * size + gap, width: size - 2 * gap, height: size - 2 * gap, rx: 3, "pointer-events": "all" }),
+        svg("text", { x: left + (column + 0.5) * size, y: top + (row + 0.5) * size + 5 }));
+      node.addEventListener("click", () => pick(cell));
+      node.addEventListener("focus", () => pick(cell));
+      map.append(node);
+      nodes.push({ node, cell, column: acrossAt * 5 + column, row: downAt * 5 + row });
+    }));
+    box.append(map);
+  }
+}
+
+function repaint() {
+  for (const { node, cell } of nodes) paint(node, cell);
+}
+
+const fact = (name, value, className = "") => el("div", {}, el("dt", { textContent: name }), el("dd", { textContent: value, className }));
+
+function inspect() {
+  const { cells, engine_version: version } = grid[current];
+  const cell = cells.find((c) => c.task_id === picked[current]);
+  const { point, text } = stateOf(cell);
+  const count = received.get(cell.task_id);
+  const consensus = point ? "Verified: two accounts agree"
+    : !verified[current] ? "Unknown, results are not loaded"
+      : count ? `Open: ${count} recent ${count === 1 ? "result" : "results"}, no agreement yet` : "Open: needs two matching results";
+  $("cell-title").textContent = point ? text : verified[current] ? "Not verified yet" : "Not loaded";
+  $("cell-facts").replaceChildren(
+    fact("Consensus", consensus),
+    ...(point ? [fact("Phase", point.phase_label)] : []),
+    ...Object.keys(cell.params).map((k) => fact(NAMES[k] ?? k, bytes(cell.params[k]))),
+    fact("Seed", String(point?.seed ?? cell.seed)),
+    fact("engine_version", point?.engine_version ?? version),
+    ...(point ? [fact("Verified", `${utc(point.verified_at)} UTC`)] : []),
+    ...(point?.discovered_by ? [fact("First found by", `@${point.discovered_by}`)] : []),
+    fact("Task", cell.task_id),
+    ...(point ? [fact("state_hash", point.state_hash, "hash")] : []));
+}
+
+function pick(cell) {
+  if (picked[current] === cell.task_id) return;
+  picked[current] = cell.task_id;
+  repaint();
+  inspect();
+}
+
+$("maps").addEventListener("keydown", (event) => {
+  const step = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[event.key];
+  const from = nodes.find((n) => n.node === document.activeElement);
+  if (!step || !from) return;
+  event.preventDefault();
+  nodes.find((n) => n.column === from.column + step[0] && n.row === from.row + step[1])?.node.focus();
+});
+
+function drawLegend() {
+  const points = [...(verified[current]?.values() ?? [])];
+  const item = (className, mark, text) => el("li", {}, el("i", { className, textContent: mark }), text);
+  $("legend").replaceChildren(
+    ...Object.entries(SCENARIOS[current].phases).map(([id, name], i) => item(`phase-${i}`, MARKS[i],
+      `${name}${verified[current] ? ` (${points.filter((p) => p.phase_label === id).length})` : ""}`)),
+    item("received", "", "Result arrived, waiting for a match"), item("none", "", "Not verified yet"));
+}
+
+function drawTable() {
+  const points = [...(verified[current]?.values() ?? [])];
+  const names = Object.keys(grid[current].grid);
+  $("points").hidden = points.length === 0;
+  $("points-empty").hidden = points.length > 0;
+  $("points").tHead.rows[0].replaceChildren(...names.map((k) => el("th", { textContent: NAMES[k] })), el("th", { textContent: "Phase" }));
+  $("points").tBodies[0].replaceChildren(...points.map((p) => el("tr", {},
+    ...names.map((k) => el("td", { textContent: label(p.params[k]) })), el("td", { textContent: p.phase_label }))));
+}
+
+function draw() {
+  if (!nodes.length) drawMaps();
+  repaint();
+  inspect();
+  drawLegend();
+  drawTable();
+}
+
+async function load() {
+  if (!grid) return;
+  const scenario = current;
+  const [map, summary] = await Promise.allSettled([getJson(`/api/phase-map?scenario=${scenario}`), getJson("/api/summary")]);
+  if (map.status === "fulfilled") verified[scenario] = new Map(map.value.points.map((p) => [key(p.params), p]));
+  if (summary.status === "fulfilled") {
+    received = new Map();
+    for (const s of summary.value.live_feed) {
+      if (s.kind === "compute" && s.task_status === "open") received.set(s.task_id, (received.get(s.task_id) ?? 0) + 1);
+    }
+    for (const p of summary.value.progress) {
+      const count = p.kind === "compute" && $(`count-${p.scenario_id}`);
+      if (count) count.textContent = `${bytes(p.verified)} / ${bytes(p.total)} verified`;
+    }
+  }
+  if (scenario !== current) return; // another tab was chosen meanwhile
+  const ok = map.status === "fulfilled";
+  $("status").classList.toggle("off", !ok);
+  $("status").textContent = ok
+    ? `Loaded ${utc(now()).slice(11)} UTC. Refreshes every minute.`
+    : "Results could not be loaded. The page tries again every minute.";
+  draw();
+}
+
+const choose = tabs($("scenarios"), (scenario) => {
+  if (scenario === current) return;
+  current = scenario;
+  $("about").textContent = SCENARIOS[scenario].about;
+  history.replaceState(null, "", `#${scenario}`);
+  if (!grid) return;
+  show();
+  load();
+});
+
+function show() {
+  picked[current] ??= grid[current].cells[0].task_id;
+  nodes = [];
+  draw();
+}
+
+const fromAddress = () => (Object.hasOwn(SCENARIOS, location.hash.slice(1)) ? location.hash.slice(1) : "mars-038g-human");
+addEventListener("hashchange", () => choose(fromAddress()));
+let width = innerWidth;
+addEventListener("resize", () => {
+  if (grid && innerWidth !== width) {
+    drawMaps();
+    repaint();
+  }
+  width = innerWidth;
+});
+
+try {
+  choose(fromAddress());
+  grid = await getJson("/sim/grid.json");
+  show();
+  everyMinute(load);
+} catch {
+  $("status").textContent = "The map could not be loaded. Reload the page to try again.";
+}
