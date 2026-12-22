@@ -438,12 +438,18 @@ class Test3Desk(DeskHarness, unittest.TestCase):
 
     def test_c_contributor_cli(self):
         creds = os.path.join(self.tmp, "creds.json")
+        # On a fast machine a simulation ends before the first heartbeat is due.
+        slow = os.path.join(self.tmp, "slow_engine.py")
+        with open(slow, "w", encoding="utf-8") as f:
+            f.write("import sys, time\nsys.path.insert(0, %r)\nfrom engine import *\nimport engine\n\n\n"
+                    "def run(*args):\n    time.sleep(0.25)\n    return engine.run(*args)\n"
+                    % os.path.dirname(ENGINE))
 
         def cli(handle):
             with open(creds, "w", encoding="utf-8") as f:
                 json.dump({self.base: token_for(handle.lstrip("@").lower())}, f)
             r = subprocess.run([sys.executable, CLI, "--desk", self.base, "--handle", handle,
-                                "--max-tasks", "3", "--beat-seconds", "0.005"],
+                                "--max-tasks", "3", "--beat-seconds", "0.005", "--engine", slow],
                                env=dict(os.environ, NULLCLINE_CREDENTIALS=creds),
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120)
             out = r.stdout.decode()
@@ -457,7 +463,8 @@ class Test3Desk(DeskHarness, unittest.TestCase):
         # offer it to a third handle: grace completes frank's other two tasks.
         self.assertEqual(first.count("PENDING"), 3, first)
         self.assertEqual((second.count("VERIFIED"), second.count("PENDING")), (2, 1), second)
-        self.assertIn("heartbeat: lease renewed", first + second)
+        for out in (first, second):
+            self.assertIn("heartbeat: lease renewed", out)
         self.assertEqual(self.call("GET", "/api/summary")[1]["totals"]["verified"], before + 2)
         self.assertEqual(self.board()["grace"]["verified_compute_tasks"], 2)
 
