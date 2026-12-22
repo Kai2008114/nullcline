@@ -317,7 +317,8 @@ async function apiSummary({ env }) {
   const [progress, submissions, contributors, feed, leaderboard] = await env.DB.batch([
     env.DB.prepare(
       `SELECT scenario_id, kind, COUNT(*) AS total, SUM(status = 'verified') AS verified,
-              SUM(discovered_by IS NOT NULL) AS discoveries
+              SUM(discovered_by IS NOT NULL) AS discoveries,
+              SUM(status = 'open' AND EXISTS (SELECT 1 FROM submissions WHERE task_id = tasks.id)) AS waiting
          FROM tasks GROUP BY scenario_id, kind ORDER BY scenario_id, kind`),
     env.DB.prepare("SELECT COUNT(*) AS n FROM submissions"),
     env.DB.prepare("SELECT COUNT(DISTINCT github_id) AS n FROM submissions"),
@@ -360,18 +361,27 @@ async function apiPhaseMap({ url, env }) {
     throw new HttpError(400, "bad_scenario",
       `scenario must be one of: ${Object.keys(PHASES).join(", ")}`);
   }
-  const { results } = await env.DB.prepare(
-    `SELECT id, params_json, seed, engine_version, verified_hash, verified_at,
-            (SELECT handle FROM accounts WHERE github_id = tasks.discovered_by) AS discovered_by,
-            json_extract(verified_result_json, '$.phase_label') AS phase_label
-       FROM tasks WHERE kind = 'compute' AND status = 'verified' AND scenario_id = ?1 ORDER BY id`,
-  ).bind(scenario).all();
+  const [verified, waiting] = await env.DB.batch([
+    env.DB.prepare(
+      `SELECT id, params_json, seed, engine_version, verified_hash, verified_at,
+              (SELECT handle FROM accounts WHERE github_id = tasks.discovered_by) AS discovered_by,
+              json_extract(verified_result_json, '$.phase_label') AS phase_label
+         FROM tasks WHERE kind = 'compute' AND status = 'verified' AND scenario_id = ?1 ORDER BY id`,
+    ).bind(scenario),
+    // Open cells: only how many results arrived, never what they say.
+    env.DB.prepare(
+      `SELECT t.id AS task_id, COUNT(*) AS results
+         FROM tasks t JOIN submissions s ON s.task_id = t.id
+        WHERE t.kind = 'compute' AND t.status = 'open' AND t.scenario_id = ?1 GROUP BY t.id ORDER BY t.id`,
+    ).bind(scenario),
+  ]);
   return ({
     scenario_id: scenario,
     phases: PHASES[scenario],
-    points: results.map(({ id, params_json, verified_hash, ...r }) => ({
+    points: verified.results.map(({ id, params_json, verified_hash, ...r }) => ({
       task_id: id, params: JSON.parse(params_json), state_hash: verified_hash, ...r,
     })),
+    waiting: waiting.results,
   });
 }
 
