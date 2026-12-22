@@ -134,3 +134,9 @@ CREATE TABLE IF NOT EXISTS hutter_judge (
   id           INTEGER PRIMARY KEY CHECK (id = 1),
   last_seen_at INTEGER NOT NULL
 );
+
+-- When the Desk last asked GitHub to start the judge, so a burst of uploads asks once.
+CREATE TABLE IF NOT EXISTS hutter_wake (
+  id           INTEGER PRIMARY KEY CHECK (id = 1),
+  last_sent_at INTEGER NOT NULL
+);

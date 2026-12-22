@@ -10,6 +10,8 @@ const MAX_OPEN_PER_ACCOUNT = 3;
 const MAX_PER_DAY = 20;
 const MAX_TIMEOUTS_PER_DAY = 2; // each one costs the judge the full time limit
 const MIN_GAIN = 64; // bytes, so one saving cannot be split into many entries
+const WAKE_SECONDS = 60; // at most one request to start the judge in this time
+const IDLE_SECONDS = 30 * 60; // with an empty queue the judge still runs this often; the page warns after an hour
 const UPLOAD_SECONDS = 15 * 60; // an upload still unfinished after this is dead
 const HASH_RE = /^[0-9a-f]{64}$/;
 const COUNT_RE = /^[1-9]\d{0,9}$/;
@@ -142,7 +144,8 @@ async function receive(request, url, env, session) {
 export async function hutterSubmit({ request, url, env, ctx, session }) {
   try {
     const response = await receive(request, url, env, session);
-    ctx.waitUntil(response.clone().json().then((r) => publishCauseOf(env, r.entry_id)));
+    const published = response.clone().json().then((r) => publishCauseOf(env, r.entry_id));
+    ctx.waitUntil(Promise.all([published, wakeJudge(env)]));
     return response;
   } catch (err) {
     // An unread body stalls the next request on the same connection.
@@ -171,6 +174,41 @@ export async function requireJudge(request, env) {
   // Comparing hashes keeps the timing independent of the token.
   if (await sha256Hex(given) !== await sha256Hex(expected)) {
     throw new HttpError(401, "bad_token", "judge token required");
+  }
+}
+
+// Starts .github/workflows/judge.yml if an entry waits or the judge has been quiet for
+// long. Runs after an upload and every ten minutes, which also covers a failed request.
+// GITHUB_ACTIONS_TOKEN is a Worker secret; without it only GitHub's own schedule remains.
+export async function wakeJudge(env) {
+  if (!env.GITHUB_ACTIONS_TOKEN) return;
+  const now = nowSeconds();
+  // One statement, so two uploads at the same moment cannot both send a request.
+  const due = await env.DB.prepare(
+    `INSERT INTO hutter_wake SELECT 1, ?1
+      WHERE EXISTS (SELECT 1 FROM hutter_entries WHERE status = 'pending')
+         OR NOT EXISTS (SELECT 1 FROM hutter_judge WHERE last_seen_at > ?2)
+     ON CONFLICT (id) DO UPDATE SET last_sent_at = excluded.last_sent_at WHERE last_sent_at <= ?3`,
+  ).bind(now, now - IDLE_SECONDS, now - WAKE_SECONDS).run();
+  if (due.meta.changes !== 1) return;
+  try {
+    const res = await fetch(
+      `${env.GITHUB_API_URL}/repos/${env.JUDGE_REPO}/actions/workflows/judge.yml/dispatches`, {
+        method: "POST",
+        redirect: "manual",
+        signal: AbortSignal.timeout(10_000),
+        headers: {
+          authorization: `Bearer ${env.GITHUB_ACTIONS_TOKEN}`,
+          accept: "application/vnd.github+json",
+          "content-type": "application/json",
+          "user-agent": "nullcline-desk",
+        },
+        body: JSON.stringify({ ref: "main" }),
+      });
+    await res.body?.cancel();
+    if (!res.ok) throw new Error(`status ${res.status}`);
+  } catch (err) {
+    console.error(JSON.stringify({ judge_wake: "failed", error: String(err) }));
   }
 }
 

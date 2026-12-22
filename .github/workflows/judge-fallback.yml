@@ -1,0 +1,13 @@
+# Runs the judge on GitHub's own schedule in case the Desk cannot start it.
+# GitHub may delay or drop these runs, and stops them after 60 quiet days.
+name: judge-fallback
+on:
+  schedule:
+    - cron: "7-59/10 * * * *"
+permissions:
+  contents: read
+jobs:
+  judge:
+    uses: ./.github/workflows/judge.yml
+    secrets:
+      JUDGE_TOKEN: ${{ secrets.JUDGE_TOKEN }}

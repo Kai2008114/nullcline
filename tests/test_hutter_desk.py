@@ -9,6 +9,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import urllib.error
 import urllib.parse
@@ -42,7 +43,7 @@ def padded(decoder, extra):
 class HutterDesk(e2e.DeskHarness, unittest.TestCase):
     extra_sql = "".join("INSERT INTO hutter_tasks VALUES ('%s', '%s', '%s', 1000, %d);\n" % (
         t["id"], text, hashlib.sha256(text.encode()).hexdigest(), t["copies"]) for t, text in TASKS)
-    extra_vars = ("JUDGE_TOKEN:" + JUDGE_TOKEN,)
+    extra_vars = ("JUDGE_TOKEN:" + JUDGE_TOKEN, "GITHUB_ACTIONS_TOKEN:test-actions-token", "JUDGE_REPO:owner/repo")
 
     @classmethod
     def setUpClass(cls):
@@ -88,6 +89,11 @@ class HutterDesk(e2e.DeskHarness, unittest.TestCase):
         first = self.accept("alice", big, b"A" * 500)
         worse = self.accept("bob", self.decoder, b"A" * 600)
         wrong = self.accept("mallory", self.decoder, b"B" * 100)
+
+        # Three uploads at once start the judge once.
+        self.wait_for_dispatches(1)
+        self.assertEqual(e2e.FakeGitHub.dispatches, [
+            ("/repos/owner/repo/actions/workflows/judge.yml/dispatches", "Bearer test-actions-token", {"ref": "main"})])
 
         # Before judging: who, which task and when are public, but nothing that helps a copy.
         public = self.call("GET", "/api/hutter")[1]
@@ -148,6 +154,49 @@ class HutterDesk(e2e.DeskHarness, unittest.TestCase):
         board = {r["handle"]: r["credit_bytes"] for r in self.call("GET", "/api/hutter")[1]["leaderboard"]}
         self.assertEqual(board, {"alice": credit, "carol": 128,
                                  "dan": 2 * (total - 64 - len(self.decoder) - 400)})
+
+    def wait_for_dispatches(self, n):
+        deadline = time.time() + 15
+        while len(e2e.FakeGitHub.dispatches) < n and time.time() < deadline:
+            time.sleep(0.1)
+        self.assertEqual(len(e2e.FakeGitHub.dispatches), n)
+
+    def test_i_judge_is_started(self):
+        github = e2e.FakeGitHub
+
+        def cron(sql):
+            r = subprocess.run(
+                self.wrangler + ["d1", "execute", "nullcline", "--local", "--yes", "--persist-to", self.tmp,
+                                 "--command", sql], cwd=e2e.WORKER, env=self.env, stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=100)
+            self.assertEqual(r.returncode, 0, r.stdout.decode("utf-8", "replace"))
+            del github.dispatches[:]
+            url = self.base + "/__scheduled?cron=" + urllib.parse.quote("*/10 * * * *")
+            with urllib.request.urlopen(url, timeout=30) as res:
+                self.assertEqual(res.status, 200)
+        self.judge()  # empty queue, judge just seen
+        cron("UPDATE hutter_wake SET last_sent_at = 0")
+        time.sleep(1)
+        self.assertEqual(github.dispatches, [])
+        # A judge that has been quiet for long is started although nothing waits. GitHub
+        # refusing is not an error for anyone but the log, which never shows the token.
+        github.dispatch_status = 403
+        self.addCleanup(setattr, github, "dispatch_status", 204)
+        cron("UPDATE hutter_judge SET last_seen_at = 0")
+        self.wait_for_dispatches(1)
+        with open(self.log, encoding="utf-8", errors="replace") as f:
+            log = f.read()
+        self.assertIn("judge_wake", log)
+        self.assertNotIn("test-actions-token", log)
+        github.dispatch_status = 204
+        cron("UPDATE hutter_wake SET last_sent_at = 0")
+        self.wait_for_dispatches(1)
+        # An upload within the minute does not ask again; the ten-minute check does later.
+        self.accept("carol", self.decoder, b"AB", task="warmup-fixture")
+        time.sleep(1)
+        self.assertEqual(len(github.dispatches), 1)
+        cron("UPDATE hutter_judge SET last_seen_at = 4102444800; UPDATE hutter_wake SET last_sent_at = 0")
+        self.wait_for_dispatches(1)
 
     def test_b_bad_uploads(self):
         d, blob = self.decoder, b"A" * 300

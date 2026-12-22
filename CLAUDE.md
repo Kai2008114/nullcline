@@ -41,6 +41,17 @@ python worker/seed_tasks.py              # rewrite worker/seed.sql
 Run wrangler from `worker/`, never from the repository root: elsewhere it fails to
 find `wrangler.jsonc` and reports a Pages error about static files instead.
 
+## Workflow commands
+
+For the operator, in `.claude/commands/` (tracked, so every worktree has them):
+
+- `/nc-fast <fix>`: one small fix in its own worktree, then ship.
+- `/nc-parallel <a; b; c>`: groups that share no file, one worktree and subagent each, shipped once.
+- `/nc-ship [message]`: all three suites, push to `main`, deploy if the Desk changed, live checks.
+
+The `nc-` prefix is needed: Claude Code has its own `/fast` and `/ship`, and does not load a project's `ship`.
+Keep machine paths and tokens out of these files. Pull requests never deploy.
+
 ## Rules that are easy to break
 
 - **Determinism.** `sim/engine.py` may not use `math.exp`/`log`/`sin`, float `**`,
@@ -76,13 +87,14 @@ find `wrangler.jsonc` and reports a Pages error about static files instead.
 
 ## Not done yet
 
-- Hutter: `.github/workflows/judge.yml` runs the judge every 10 minutes while the repository
+- Hutter: `.github/workflows/judge.yml` runs the judge when `wakeJudge` in the Desk starts it (upload, or a
+  10-minute check; secret `GITHUB_ACTIONS_TOKEN`), with GitHub's schedule as fallback, while the repository
   variable `JUDGE_ENABLED` is `true`. The first task is
   `causes/hutter/tasks/hutter-weights-1.json`; its GPL-3.0 baseline lives in
   <https://github.com/Kai2008114/nullcline-hutter>, checked out next to this repository.
 - The simulations have no page. `/api/phase-map` returns verified points and their phase, ready to plot.
 - Live since 2026-12-22 at <https://nullcline.taiwancapex.com>; deploy with `npx wrangler@4 deploy` from
-  `worker/` (see `worker/DEPLOY.md`). Not done: the cache rule for `nullcline-live`, and a real
+  `worker/` of a clean worktree (see `worker/DEPLOY.md`). Not done: the cache rule for `nullcline-live`, and a real
   submission from sign-in to credit.
 - CI runs every suite on Linux, Windows and Intel macOS. The pinned hashes also matched on arm64
   macOS on 2026-12-22, but those runners are often unavailable.
