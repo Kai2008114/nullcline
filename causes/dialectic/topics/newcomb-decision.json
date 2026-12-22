@@ -1,0 +1,55 @@
+{
+  "id": "newcomb-decision",
+  "title": "Newcomb's problem",
+  "question": "A reliable predictor filled the opaque box only if it foresaw that you take that box alone. Take one box or both?",
+  "sorts": {
+    "Choice": "something you can choose"
+  },
+  "constants": {
+    "oneBox": {
+      "sort": "Choice",
+      "plain": "take only the opaque box"
+    },
+    "twoBox": {
+      "sort": "Choice",
+      "plain": "take both boxes"
+    }
+  },
+  "predicates": {
+    "BetterNews": {
+      "args": [
+        "Choice",
+        "Choice"
+      ],
+      "plain": "given that you make the first choice, you should expect more money than given the second"
+    },
+    "BetterEitherWay": {
+      "args": [
+        "Choice",
+        "Choice"
+      ],
+      "plain": "whatever is already in the boxes, the first choice pays more than the second"
+    },
+    "ContentsFixed": {
+      "args": [],
+      "plain": "nothing you choose now changes what is in the boxes"
+    },
+    "Rational": {
+      "args": [
+        "Choice"
+      ],
+      "plain": "the choice is rational"
+    }
+  },
+  "claims": {
+    "pro": {
+      "formula": "(Rational oneBox)",
+      "plain": "It is rational to take one box."
+    },
+    "con": {
+      "formula": "(Rational twoBox)",
+      "plain": "It is rational to take both boxes."
+    }
+  },
+  "notes": "Pro is evidential decision theory, con causal decision theory. The claims alone do not exclude each other."
+}

@@ -1,0 +1,32 @@
+{
+  "topic_id": "free-will-determinism",
+  "side": "con",
+  "parent_collision_id": "e23d7a72f6ce28155cfed0f1ff1eaf00c9dfdcf51ad09e97e84706b04e43cf06",
+  "contested_axiom": "k4",
+  "predicates": {
+    "IdleBackup": {
+      "args": [
+        "Act"
+      ],
+      "plain": "a device would have forced the act if the person had wavered, but it never had to step in"
+    }
+  },
+  "axioms": [
+    {
+      "name": "FrankfurtCase",
+      "formula": "(exists ((a Act)) (and (IdleBackup a) (FromOwnReasons a)))",
+      "plain": "There can be an act from one's own reasons with an idle device behind it (Frankfurt's case)."
+    },
+    {
+      "name": "BackupRemovesAlternatives",
+      "formula": "(forall ((a Act)) (=> (IdleBackup a) (not (CouldDoOtherwise a))))",
+      "plain": "With such a device nobody could have done otherwise."
+    },
+    {
+      "name": "IdleDeviceExcusesNobody",
+      "formula": "(forall ((a Act)) (=> (and (IdleBackup a) (FromOwnReasons a)) (Responsible a)))",
+      "plain": "A device that never stepped in does not take responsibility away."
+    }
+  ],
+  "claim": "(not (forall ((x0 Act)) (=> (Responsible x0) (CouldDoOtherwise x0))))"
+}

@@ -1,0 +1,32 @@
+{
+  "topic_id": "problem-of-evil",
+  "side": "con",
+  "axioms": [
+    {
+      "name": "PointlessSuffering",
+      "formula": "(exists ((s Suffering)) (and (Occurs s) (not (Justified s))))",
+      "plain": "Some suffering occurs without a sufficient reason to permit it."
+    },
+    {
+      "name": "PowerPrevents",
+      "formula": "(forall ((b Being) (s Suffering)) (=> (Omnipotent b) (CanPrevent b s)))",
+      "plain": "An all-powerful being can prevent any suffering."
+    },
+    {
+      "name": "KnowledgeIsComplete",
+      "formula": "(forall ((b Being) (s Suffering)) (=> (Omniscient b) (Knows b s)))",
+      "plain": "An all-knowing being knows of any suffering."
+    },
+    {
+      "name": "GoodnessActs",
+      "formula": "(forall ((b Being) (s Suffering)) (=> (and (WhollyGood b) (Knows b s) (CanPrevent b s) (not (Justified s))) (Prevents b s)))",
+      "plain": "A wholly good being prevents unjustified suffering that it knows of and can prevent."
+    },
+    {
+      "name": "PreventedIsAbsent",
+      "formula": "(forall ((b Being) (s Suffering)) (=> (Prevents b s) (not (Occurs s))))",
+      "plain": "Suffering that is prevented does not occur."
+    }
+  ],
+  "claim": "(not (exists ((b Being)) (and (Omnipotent b) (Omniscient b) (WhollyGood b))))"
+}
