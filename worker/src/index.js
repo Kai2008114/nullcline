@@ -6,7 +6,8 @@ import {
   HttpError, clientNetwork, isObject, json, nowSeconds, rateLimit, readJsonBody, sha256Hex,
 } from "./http.js";
 import {
-  hutterBundle, hutterCleanup, hutterEntry, hutterSubmit, hutterSummary, judgeBundle, judgeNext, judgeVerdict, requireJudge,
+  causeSummary, hutterBundle, hutterCleanup, hutterEntry, hutterSubmit, hutterSummary, judgeBundle, judgeNext, judgeVerdict,
+  requireJudge, wakeJudge,
 } from "./hutter.js";
 
 const LEASE_SECONDS = 20 * 60;
@@ -376,11 +377,11 @@ async function apiPhaseMap({ url, env }) {
 
 // These queries read whole tables, so serve them from Cloudflare's cache. The key
 // holds only the known parameter: extra query strings cannot force a miss.
-async function cached({ url, env, ctx }, load) {
+async function cached({ url, env, ctx }, load, param) {
   const seconds = Number(env.PUBLIC_CACHE_SECONDS);
   if (!(seconds > 0)) return json(await load({ url, env }));
-  const scenario = url.searchParams.get("scenario") ?? "";
-  const key = `${url.origin}${url.pathname}?scenario=${encodeURIComponent(scenario)}`;
+  const query = param ? `?${param}=${encodeURIComponent(url.searchParams.get(param) ?? "")}` : "";
+  const key = `${url.origin}${url.pathname}${query}`;
   const hit = await caches.default.match(key);
   if (hit) return new Response(hit.body, hit); // cached headers are immutable
   const response = json(await load({ url, env }), 200, { "cache-control": `public, max-age=${seconds}` });
@@ -409,8 +410,9 @@ const ROUTES = {
   "/judge/hutter/verdict": ["POST", "judge", judgeVerdict],
   "/api/hutter": ["GET", "public", (c) => cached(c, hutterSummary)],
   "/api/hutter/bundle": ["GET", "public", hutterBundle],
+  "/api/cause": ["GET", "public", (c) => cached(c, causeSummary, "slug")],
   "/api/summary": ["GET", "public", (c) => cached(c, apiSummary)],
-  "/api/phase-map": ["GET", "public", (c) => cached(c, apiPhaseMap)],
+  "/api/phase-map": ["GET", "public", (c) => cached(c, apiPhaseMap, "scenario")],
 };
 
 async function authorize(access, request, env) {
@@ -427,9 +429,11 @@ async function authorize(access, request, env) {
   return session;
 }
 
+const WAKE_CRON = "*/10 * * * *"; // the same text as in wrangler.jsonc
+
 export default {
   async scheduled(controller, env) {
-    await hutterCleanup(env);
+    await (controller.cron === WAKE_CRON ? wakeJudge(env) : hutterCleanup(env));
   },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);

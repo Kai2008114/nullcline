@@ -14,6 +14,8 @@
     // while it is empty. The app must have "Enable Device Flow" ticked.
     "GITHUB_CLIENT_ID": "Ov23liyY7uAGRoWyvSZ7",
     "PUBLIC_CACHE_SECONDS": "30",
+    // Where judge.yml runs. Starting it needs the secret GITHUB_ACTIONS_TOKEN: see DEPLOY.md.
+    "JUDGE_REPO": "Kai2008114/nullcline",
     "GITHUB_WEB_URL": "https://github.com",
     "GITHUB_API_URL": "https://api.github.com"
   },
@@ -24,7 +26,7 @@
     { "name": "TOKEN_LIMITER", "namespace_id": "380404", "simple": { "limit": 600, "period": 60 } },
     { "name": "PUBLIC_LIMITER", "namespace_id": "380403", "simple": { "limit": 120, "period": 60 } }
   ],
-  "triggers": { "crons": ["17 * * * *"] }, // hutterCleanup
+  "triggers": { "crons": ["17 * * * *", "*/10 * * * *"] }, // hutterCleanup, wakeJudge
   // Uploaded Hutter bundles. Create it with `wrangler r2 bucket create nullcline`.
   // The judge also needs the secret JUDGE_TOKEN: `node set_judge_token.mjs OWNER/REPO`.
   // The second bucket is public: give it the custom domain nullcline-live.taiwancapex.com,

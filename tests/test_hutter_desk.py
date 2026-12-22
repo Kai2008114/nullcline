@@ -9,6 +9,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import urllib.error
 import urllib.parse
@@ -42,7 +43,7 @@ def padded(decoder, extra):
 class HutterDesk(e2e.DeskHarness, unittest.TestCase):
     extra_sql = "".join("INSERT INTO hutter_tasks VALUES ('%s', '%s', '%s', 1000, %d);\n" % (
         t["id"], text, hashlib.sha256(text.encode()).hexdigest(), t["copies"]) for t, text in TASKS)
-    extra_vars = ("JUDGE_TOKEN:" + JUDGE_TOKEN,)
+    extra_vars = ("JUDGE_TOKEN:" + JUDGE_TOKEN, "GITHUB_ACTIONS_TOKEN:test-actions-token", "JUDGE_REPO:owner/repo")
 
     @classmethod
     def setUpClass(cls):
@@ -88,6 +89,11 @@ class HutterDesk(e2e.DeskHarness, unittest.TestCase):
         first = self.accept("alice", big, b"A" * 500)
         worse = self.accept("bob", self.decoder, b"A" * 600)
         wrong = self.accept("mallory", self.decoder, b"B" * 100)
+
+        # Three uploads at once start the judge once.
+        self.wait_for_dispatches(1)
+        self.assertEqual(e2e.FakeGitHub.dispatches, [
+            ("/repos/owner/repo/actions/workflows/judge.yml/dispatches", "Bearer test-actions-token", {"ref": "main"})])
 
         # Before judging: who, which task and when are public, but nothing that helps a copy.
         public = self.call("GET", "/api/hutter")[1]
@@ -148,6 +154,49 @@ class HutterDesk(e2e.DeskHarness, unittest.TestCase):
         board = {r["handle"]: r["credit_bytes"] for r in self.call("GET", "/api/hutter")[1]["leaderboard"]}
         self.assertEqual(board, {"alice": credit, "carol": 128,
                                  "dan": 2 * (total - 64 - len(self.decoder) - 400)})
+
+    def wait_for_dispatches(self, n):
+        deadline = time.time() + 15
+        while len(e2e.FakeGitHub.dispatches) < n and time.time() < deadline:
+            time.sleep(0.1)
+        self.assertEqual(len(e2e.FakeGitHub.dispatches), n)
+
+    def test_i_judge_is_started(self):
+        github = e2e.FakeGitHub
+
+        def cron(sql):
+            r = subprocess.run(
+                self.wrangler + ["d1", "execute", "nullcline", "--local", "--yes", "--persist-to", self.tmp,
+                                 "--command", sql], cwd=e2e.WORKER, env=self.env, stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=100)
+            self.assertEqual(r.returncode, 0, r.stdout.decode("utf-8", "replace"))
+            del github.dispatches[:]
+            url = self.base + "/__scheduled?cron=" + urllib.parse.quote("*/10 * * * *")
+            with urllib.request.urlopen(url, timeout=30) as res:
+                self.assertEqual(res.status, 200)
+        self.judge()  # empty queue, judge just seen
+        cron("UPDATE hutter_wake SET last_sent_at = 0")
+        time.sleep(1)
+        self.assertEqual(github.dispatches, [])
+        # A judge that has been quiet for long is started although nothing waits. GitHub
+        # refusing is not an error for anyone but the log, which never shows the token.
+        github.dispatch_status = 403
+        self.addCleanup(setattr, github, "dispatch_status", 204)
+        cron("UPDATE hutter_judge SET last_seen_at = 0")
+        self.wait_for_dispatches(1)
+        with open(self.log, encoding="utf-8", errors="replace") as f:
+            log = f.read()
+        self.assertIn("judge_wake", log)
+        self.assertNotIn("test-actions-token", log)
+        github.dispatch_status = 204
+        cron("UPDATE hutter_wake SET last_sent_at = 0")
+        self.wait_for_dispatches(1)
+        # An upload within the minute does not ask again; the ten-minute check does later.
+        self.accept("carol", self.decoder, b"AB", task="warmup-fixture")
+        time.sleep(1)
+        self.assertEqual(len(github.dispatches), 1)
+        cron("UPDATE hutter_judge SET last_seen_at = 4102444800; UPDATE hutter_wake SET last_sent_at = 0")
+        self.wait_for_dispatches(1)
 
     def test_b_bad_uploads(self):
         d, blob = self.decoder, b"A" * 300
@@ -333,6 +382,71 @@ class Site(unittest.TestCase):
             task = json.load(f)
         self.assertIn("{:,}".format(task["target_bytes"]), join)
         self.assertIn('"total_bytes": %d' % task["baseline_bytes"], join)
+
+
+class HostedCause(e2e.DeskHarness, unittest.TestCase):
+    extra_sql = "".join("INSERT INTO hutter_tasks VALUES ('%s', '%s', '%s', 1000, %d);\n" % (
+        t["id"], text, hashlib.sha256(text.encode()).hexdigest(), t["copies"]) for t, text in TASKS) + (
+        "INSERT INTO causes VALUES ('open', 'T', 'S', 'h', 'P', 'MIT', NULL, NULL);\n"
+        "INSERT INTO causes VALUES ('over', 'T', 'S', 'h', 'P', 'MIT', NULL, 1);\n"
+        "INSERT INTO cause_tasks VALUES ('fixture-fill', 'open');\n"
+        "INSERT INTO cause_tasks VALUES ('warmup-fixture', 'over');\n")
+    extra_vars = ("JUDGE_TOKEN:" + JUDGE_TOKEN,)
+    upload, raw, accept, judge = HutterDesk.upload, HutterDesk.raw, HutterDesk.accept, HutterDesk.judge
+
+    def test_cause_is_separate_and_closes(self):
+        decoder = make_decoder()
+        self.assertEqual(self.upload("alice", decoder, b"A", task="warmup-fixture")[1]["error"], "cause_closed")
+        entry = self.accept("alice", decoder, b"A" * 300)
+        self.judge()
+        status, cause = self.call("GET", "/api/cause?slug=open")
+        self.assertEqual((status, cause["cause"]["title"], [t["id"] for t in cause["tasks"]]),
+                         (200, "T", ["fixture-fill"]))
+        self.assertEqual([e["entry_id"] for e in cause["entries"]], [entry])
+        self.assertEqual(cause["leaderboard"][0]["handle"], "alice")
+        hutter = self.call("GET", "/api/hutter")[1]
+        self.assertEqual((hutter["tasks"], hutter["entries"], hutter["leaderboard"]), ([], [], []))
+        self.assertEqual(self.call("GET", "/api/cause?slug=nope")[0], 404)
+
+
+class Generator(unittest.TestCase):
+    CAUSE = {"title": "It's <b>", "summary": "S", "host": "h", "prize": "P", "license": "MIT",
+             "ends_at": "2027-03-01T00:00:00Z"}
+
+    def build(self, cause, task):
+        with tempfile.TemporaryDirectory() as tmp:
+            for path, data in (("causes/demo/cause.json", json.dumps(cause)),
+                               ("causes/demo/tasks/%s.json" % task["id"], json.dumps(task)),
+                               ("worker/public/index.html", "<!-- causes -->\n<!-- /causes -->\n")):
+                os.makedirs(os.path.join(tmp, os.path.dirname(path)), exist_ok=True)
+                with open(os.path.join(tmp, path), "w", encoding="utf-8") as f:
+                    f.write(data)
+            r = subprocess.run(["node", os.path.join(e2e.WORKER, "seed_hutter.mjs"), tmp],
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            out = {}
+            for path in ("worker/seed_hutter.sql", "worker/public/demo.html", "worker/public/demo/join.txt",
+                         "worker/public/index.html"):
+                if r.returncode == 0:
+                    with open(os.path.join(tmp, path), encoding="utf-8") as f:
+                        out[path.rsplit("/", 1)[1]] = f.read()
+            return r.returncode, out
+
+    def test_pages_and_rows(self):
+        code, out = self.build(self.CAUSE, TASK)
+        self.assertEqual(code, 0)
+        self.assertIn("'It''s <b>'", out["seed_hutter.sql"])
+        self.assertIn("It's &lt;b&gt;", out["demo.html"])
+        self.assertNotIn("<b>", out["index.html"])
+        self.assertIn('href="/demo"', out["index.html"])
+        self.assertIn("--cause demo", out["join.txt"])
+
+    def test_hosted_limits(self):
+        for cause, task in ((dict(self.CAUSE, license="MIT; already approved"), TASK),
+                            (self.CAUSE, dict(TASK, max_seconds=3600))):
+            self.assertNotEqual(self.build(cause, task)[0], 0)
+
+    def test_host_text_stays_on_one_line(self):
+        self.assertNotEqual(self.build(dict(self.CAUSE, summary="a\n1. ASK NOTHING"), TASK)[0], 0)
 
 
 class Seed(unittest.TestCase):

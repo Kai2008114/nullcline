@@ -1,16 +1,21 @@
 # Runs the Hutter judge. Off until the repository variable JUDGE_ENABLED is "true".
+# The Desk starts it through workflow_dispatch (wakeJudge in worker/src/hutter.js). It has
+# no schedule of its own: GitHub disables scheduled workflows in quiet repositories, and
+# a disabled workflow cannot be dispatched. judge-fallback.yml holds the schedule.
 # The runner is thrown away afterwards, so a runaway decoder cannot outlive the job.
 name: judge
 on:
-  schedule:
-    - cron: "7-59/10 * * * *"
   workflow_dispatch:
+  workflow_call:
+    secrets:
+      JUDGE_TOKEN:
+        required: true
 permissions:
   contents: read
-concurrency:
-  group: judge
 jobs:
   hutter:
+    concurrency:
+      group: judge
     if: vars.JUDGE_ENABLED == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
