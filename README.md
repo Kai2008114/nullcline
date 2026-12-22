@@ -49,15 +49,33 @@ Then, from the repository root:
 python cli/openevo_worker.py --desk http://127.0.0.1:8787 --handle mygithub --max-tasks 5
 ```
 
+The first run signs you in: it prints a GitHub URL and a one-time code. The app
+requests no permissions. The Desk stores only your public GitHub id and login,
+and keeps the hash of its own 30-day token. `--logout` ends all your sessions on that desk.
+
+### GitHub sign-in setup (desk operators)
+
+1. Register an OAuth app at <https://github.com/settings/applications/new> and
+   tick **Enable Device Flow**. The callback URL is required but unused.
+2. Put its client id in `GITHUB_CLIENT_ID` in `worker/wrangler.jsonc`. It is
+   public; the device flow needs no client secret, so do not create one.
+
 ## API
+
+`/auth/me`, `/auth/logout` and `/desk/*` need `Authorization: Bearer <token>`.
+The handle always comes from the token; a `handle` field is optional and only
+checked for a match (403).
 
 | Endpoint | Notes |
 |---|---|
-| `GET /desk/next?handle=&kind=compute\|evidence` | Leases a task for 20 minutes, at most 3 per handle (429). `task` is null when none is available |
-| `POST /desk/beat?lease=` | Renews for 20 minutes; 410 once expired |
-| `POST /desk/submit` | `{lease_id, handle, state_hash, result_json, doi_citations}`. `result_json` is the canonical JSON **string** that was hashed |
-| `GET /api/summary` | Totals, progress, latest 30 submissions, top 50 contributors |
-| `GET /api/phase-map?scenario=` | Verified parameter points and their phase |
+| `POST /auth/device` | Starts sign-in: `{device_code, user_code, verification_uri, expires_in, interval}` |
+| `POST /auth/token` | `{device_code}`; returns `{status: "pending"}` or `{status: "ok", token, handle, expires_at}` |
+| `GET /auth/me`, `POST /auth/logout` | Current account; end all its sessions |
+| `GET /desk/next?kind=compute\|evidence` | Leases a task for 20 minutes, at most 3 per account (429). `task` is null when none is available |
+| `POST /desk/beat?lease=` | Renews for 20 minutes, up to 24 hours in total; 410 once expired |
+| `POST /desk/submit` | `{lease_id, state_hash, result_json, doi_citations}`. `result_json` is the canonical JSON **string** that was hashed |
+| `GET /api/summary` | Totals, progress, latest 30 submissions, top 50 contributors (cached 30 s) |
+| `GET /api/phase-map?scenario=` | Verified parameter points and their phase (cached 30 s) |
 
 Evidence tasks take `result_json` of exactly
 `{"task_id":"...","verdict":"supported|contradicted|inconclusive"}` plus 1-10 DOIs,
@@ -70,9 +88,11 @@ that submitted the agreed hash.
 
 ## Known limits
 
-- **Handles are not authenticated.** One person using two handles can satisfy
-  2-of-2 consensus, or claim someone else's handle. Add GitHub sign-in and rate
-  limiting before a public launch.
+- Consensus requires two different GitHub accounts, not two different people:
+  someone who controls two accounts can still satisfy it.
+- Rate limits (per minute: 30 sign-in calls and 120 public reads per IP address,
+  120 calls per account; IPv6 counts per /64) are approximate and counted per Cloudflare location.
+  GitHub allows 50 code entries per hour for the whole app.
 - Hashes of open tasks are never published, so results cannot be copied from the API.
 
 ## Tests

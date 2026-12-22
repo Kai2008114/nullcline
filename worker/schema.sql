@@ -1,6 +1,23 @@
 -- OpenEvo Desk schema (Cloudflare D1 / SQLite). Timestamps are unix seconds.
--- Contributors are identified only by a public GitHub handle: no names, no
--- e-mail addresses, no IP addresses.
+-- Contributors are identified only by their public GitHub id and login: no
+-- names, no e-mail addresses, no IP addresses, no GitHub tokens.
+-- github_id is the identity everywhere. Logins can be renamed and re-registered
+-- by someone else, so the handle lives only in `accounts`, for display.
+
+CREATE TABLE IF NOT EXISTS accounts (
+  github_id  INTEGER PRIMARY KEY,
+  handle     TEXT NOT NULL UNIQUE,  -- lowercase login, refreshed on sign-in
+  created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+  token_hash TEXT PRIMARY KEY,      -- sha256 of the Desk token
+  github_id  INTEGER NOT NULL REFERENCES accounts (github_id),
+  expires_at INTEGER NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_sessions_github_id ON sessions (github_id);
+CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions (expires_at);
 
 CREATE TABLE IF NOT EXISTS tasks (
   id                   TEXT PRIMARY KEY,
@@ -13,7 +30,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   required_consensus   INTEGER NOT NULL DEFAULT 2 CHECK (required_consensus >= 2),
   verified_hash        TEXT,
   verified_result_json TEXT,
-  discovered_by        TEXT,
+  discovered_by        INTEGER REFERENCES accounts (github_id),
   created_at           INTEGER NOT NULL,
   verified_at          INTEGER
 );
@@ -22,30 +39,30 @@ CREATE INDEX IF NOT EXISTS idx_tasks_kind_status ON tasks (kind, status);
 CREATE TABLE IF NOT EXISTS leases (
   lease_id   TEXT PRIMARY KEY,
   task_id    TEXT NOT NULL REFERENCES tasks (id),
-  handle     TEXT NOT NULL,
+  github_id  INTEGER NOT NULL REFERENCES accounts (github_id),
   expires_at INTEGER NOT NULL,
   created_at INTEGER NOT NULL,
-  UNIQUE (task_id, handle)
+  UNIQUE (task_id, github_id)
 );
-CREATE INDEX IF NOT EXISTS idx_leases_handle ON leases (handle);
+CREATE INDEX IF NOT EXISTS idx_leases_github_id ON leases (github_id);
 CREATE INDEX IF NOT EXISTS idx_leases_expires ON leases (expires_at);
 
 CREATE TABLE IF NOT EXISTS submissions (
   id                 INTEGER PRIMARY KEY AUTOINCREMENT,
   task_id            TEXT NOT NULL REFERENCES tasks (id),
-  handle             TEXT NOT NULL,
+  github_id          INTEGER NOT NULL REFERENCES accounts (github_id),
   state_hash         TEXT NOT NULL,
   result_json        TEXT NOT NULL,
   doi_citations_json TEXT NOT NULL DEFAULT '[]',
   created_at         INTEGER NOT NULL,
-  UNIQUE (task_id, handle)
+  UNIQUE (task_id, github_id)
 );
-CREATE INDEX IF NOT EXISTS idx_submissions_handle ON submissions (handle);
+CREATE INDEX IF NOT EXISTS idx_submissions_github_id ON submissions (github_id);
 
--- Derived from submissions + tasks; recomputed for the agreeing handles
+-- Derived from submissions + tasks; recomputed for the agreeing accounts
 -- whenever a task is verified, so it can always be rebuilt.
 CREATE TABLE IF NOT EXISTS leaderboard (
-  handle                  TEXT PRIMARY KEY,
+  github_id               INTEGER PRIMARY KEY REFERENCES accounts (github_id),
   verified_compute_tasks  INTEGER NOT NULL DEFAULT 0,
   verified_evidence_tasks INTEGER NOT NULL DEFAULT 0,
   discoveries             INTEGER NOT NULL DEFAULT 0,

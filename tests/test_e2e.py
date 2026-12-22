@@ -7,6 +7,7 @@ Needs Node and wrangler 4 (from PATH, otherwise fetched through npx).
 import ast
 import concurrent.futures as cf
 import hashlib
+import http.server
 import json
 import os
 import shutil
@@ -15,9 +16,11 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 import urllib.error
+import urllib.parse
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -142,13 +145,69 @@ class Test2Plausibility(unittest.TestCase):
                         ocean(ph_drop=0.1)["final_biomass"]["calcifier_base"])
 
 
+class FakeGitHub(http.server.BaseHTTPRequestHandler):
+    """Just enough of GitHub's device flow; `approved` maps device code -> user."""
+
+    # workerd reuses connections, which HTTP/1.0 would close under it.
+    protocol_version = "HTTP/1.1"
+    issued = 0
+    approved = {}
+    errors = {}
+    seen = []
+
+    def reply(self, data, status=200):
+        body = json.dumps(data).encode()
+        self.send_response(status)
+        self.send_header("content-type", "application/json")
+        self.send_header("content-length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_POST(self):
+        cls = FakeGitHub
+        raw = self.rfile.read(int(self.headers["content-length"])).decode()
+        form = dict(urllib.parse.parse_qsl(raw))
+        cls.seen.append((self.path, form))
+        if form.get("client_id") != "test-client":
+            return self.reply({"error": "incorrect_client_credentials"})
+        if self.path == "/login/device/code":
+            cls.issued += 1
+            return self.reply({"device_code": "dev%d" % cls.issued, "user_code": "ABCD-%04d" % cls.issued,
+                               "verification_uri": "https://github.com/login/device",
+                               "expires_in": 900, "interval": 1})
+        code = form["device_code"]
+        if code in cls.errors:
+            return self.reply({"error": cls.errors[code], "interval": 7})
+        if code not in cls.approved:
+            return self.reply({"error": "authorization_pending"})
+        return self.reply({"access_token": "gho_" + code, "token_type": "bearer", "scope": ""})
+
+    def do_GET(self):
+        code = self.headers.get("authorization", "").replace("Bearer gho_", "")
+        if self.path != "/user" or code not in FakeGitHub.approved or not self.headers.get("user-agent"):
+            return self.reply({"message": "Bad credentials"}, 401)
+        user_id, login = FakeGitHub.approved[code]
+        return self.reply({"id": user_id, "login": login, "name": "Private Name",
+                           "email": "private@example.com"})
+
+    def log_message(self, *args):
+        pass
+
+
+HANDLES = ("alice", "bob", "mallory", "carol", "dan", "erin", "frank", "grace", "greedy", "zoe")
+
+
+def token_for(handle):
+    return hashlib.sha256(("test-token-" + handle).encode()).hexdigest()
+
+
 class Test3Desk(unittest.TestCase):
     TASK = "test-consensus"  # created_at = 0, so it is dispatched first
 
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp(prefix="openevo-test-")
-        cls.proc = None
+        cls.proc = cls.github = None
         cls.addClassCleanup(cls._cleanup)
         exe = shutil.which("wrangler")
         cls.wrangler = [exe] if exe else [shutil.which("npx") or "npx", "--yes", "wrangler@4"]
@@ -158,10 +217,18 @@ class Test3Desk(unittest.TestCase):
             sql = f.read()
         sql += seed_tasks.to_sql(seed_tasks.build_tasks())
         params = engine.canonical_json(engine.normalize_params(engine.MARS, MARS_OK))
-        sql += ("INSERT INTO tasks (id, kind, scenario_id, params_json, seed, engine_version, created_at)"
+        leases_sql = ("INSERT INTO tasks (id, kind, scenario_id, params_json, seed, engine_version, created_at)"
                 " VALUES ('%s', 'compute', '%s', '%s', 42, '%s', 0);\n"
-                "INSERT INTO leases VALUES ('expired-lease', '%s', 'erin', 1, 0);\n"
+                "INSERT INTO leases VALUES ('expired-lease', '%s', 6, 1, 0);\n"
+                "INSERT INTO leases VALUES ('day-old-lease', 'ocean-plus4c-0100', 6, 4102444800, 0);\n"
                 % (cls.TASK, engine.MARS, params, engine.ENGINE_VERSION, cls.TASK))
+        for i, h in enumerate(HANDLES, 1):
+            digest = hashlib.sha256(token_for(h).encode()).hexdigest()
+            sql += ("INSERT INTO accounts VALUES (%d, '%s', 0);\n"
+                    "INSERT INTO sessions VALUES ('%s', %d, 4102444800, 0);\n" % (i, h, digest, i))
+        sql += leases_sql  # after the accounts they refer to
+        expired = hashlib.sha256(token_for("expired").encode()).hexdigest()
+        sql += "INSERT INTO sessions VALUES ('%s', 1, 1, 0);\n" % expired
         sql_file = os.path.join(cls.tmp, "init.sql")
         with open(sql_file, "w", encoding="ascii") as f:
             f.write(sql)
@@ -173,6 +240,11 @@ class Test3Desk(unittest.TestCase):
         if r.returncode:
             raise RuntimeError("d1 init failed:\n" + r.stdout.decode("utf-8", "replace"))
 
+        cls.github = http.server.ThreadingHTTPServer(("127.0.0.1", 0), FakeGitHub)
+        cls.github.handle_error = lambda *a: None  # resets when workerd is stopped
+        threading.Thread(target=cls.github.serve_forever, daemon=True).start()
+        github_url = "http://127.0.0.1:%d" % cls.github.server_port
+
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]
@@ -181,7 +253,9 @@ class Test3Desk(unittest.TestCase):
         with open(cls.log, "wb") as log:
             cls.proc = subprocess.Popen(
                 cls.wrangler + ["dev", "--local", "--ip", "127.0.0.1", "--port", str(port),
-                                "--persist-to", cls.tmp],
+                                "--persist-to", cls.tmp, "--var", "GITHUB_CLIENT_ID:test-client",
+                                "PUBLIC_CACHE_SECONDS:0",
+                                "GITHUB_WEB_URL:" + github_url, "GITHUB_API_URL:" + github_url],
                 cwd=WORKER, env=cls.env, stdin=subprocess.DEVNULL, stdout=log,
                 stderr=subprocess.STDOUT, start_new_session=os.name != "nt")
         deadline = time.time() + 120
@@ -204,6 +278,9 @@ class Test3Desk(unittest.TestCase):
             else:
                 os.killpg(cls.proc.pid, signal.SIGKILL)
             cls.proc.wait(timeout=30)
+        if cls.github:
+            cls.github.shutdown()
+            cls.github.server_close()
         for _ in range(20):  # Windows releases the database file with a delay
             shutil.rmtree(cls.tmp, ignore_errors=True)
             if not os.path.exists(cls.tmp):
@@ -211,9 +288,10 @@ class Test3Desk(unittest.TestCase):
             time.sleep(0.25)
 
     @classmethod
-    def call(cls, method, path, body=None):
+    def call(cls, method, path, body=None, token=None):
         data = json.dumps(body).encode() if body is not None else (b"" if method == "POST" else None)
-        req = urllib.request.Request(cls.base + path, data=data, method=method)
+        headers = {"authorization": "Bearer " + token} if token else {}
+        req = urllib.request.Request(cls.base + path, data=data, method=method, headers=headers)
         try:
             with urllib.request.urlopen(req, timeout=30) as r:
                 return r.status, json.load(r)
@@ -222,7 +300,8 @@ class Test3Desk(unittest.TestCase):
                 return e.code, json.load(e)
 
     def lease(self, handle, kind="compute"):
-        status, r = self.call("GET", "/desk/next?handle=%s&kind=%s" % (handle, kind))
+        status, r = self.call("GET", "/desk/next?handle=%s&kind=%s" % (handle, kind),
+                              token=token_for(handle.lower()))
         self.assertEqual(status, 200, r)
         return r["task"], r["lease"]["lease_id"]
 
@@ -230,7 +309,7 @@ class Test3Desk(unittest.TestCase):
         return self.call("POST", "/desk/submit", {
             "lease_id": lease_id, "handle": handle, "result_json": text,
             "state_hash": digest or hashlib.sha256(text.encode()).hexdigest(),
-            "doi_citations": list(dois)})
+            "doi_citations": list(dois)}, token=token_for(handle))
 
     def board(self):
         return {r["handle"]: r for r in self.call("GET", "/api/summary")[1]["leaderboard"]}
@@ -259,6 +338,12 @@ class Test3Desk(unittest.TestCase):
         wrong_task = engine.canonical_json(dict(good, seed=7))
         self.assertEqual(self.submit("mallory", mallory, wrong_task)[1]["error"], "wrong_task")
         self.assertEqual(self.submit("bob", mallory, good_text)[1]["error"], "wrong_handle")
+        # Knowing a lease id and claiming its handle is not enough either.
+        stolen = {"lease_id": mallory, "handle": "mallory", "state_hash": true_hash,
+                  "result_json": good_text}
+        self.assertEqual(self.call("POST", "/desk/submit", stolen, token_for("bob"))[0], 403)
+        self.assertEqual(self.call("POST", "/desk/submit", stolen)[0], 401)
+        self.assertEqual(self.call("POST", "/desk/beat?lease=" + mallory, token=token_for("bob"))[0], 410)
         # A self-consistent forgery is stored, but does not reach consensus.
         forged = engine.canonical_json(dict(good, final_pop=good["final_pop"] + 1))
         status, r = self.submit("mallory", mallory, forged)
@@ -269,7 +354,7 @@ class Test3Desk(unittest.TestCase):
         self.assertEqual(summary["leaderboard"], [])
         self.assertNotIn(true_hash, json.dumps(summary))  # open results stay secret
         self.assertEqual(self.call("GET", "/api/phase-map?scenario=" + engine.MARS)[1]["points"], [])
-        self.assertIsNone(self.call("GET", "/desk/next?handle=zoe&kind=evidence")[1]["task"])
+        self.assertIsNone(self.call("GET", "/desk/next?kind=evidence", token=token_for("zoe"))[1]["task"])
 
         task, bob = self.lease("bob")
         self.assertEqual(task["id"], self.TASK)
@@ -304,34 +389,45 @@ class Test3Desk(unittest.TestCase):
 
     def test_d_lease_rules(self):
         with cf.ThreadPoolExecutor(8) as pool:
-            replies = list(pool.map(lambda _: self.call("GET", "/desk/next?handle=greedy"), range(8)))
+            replies = list(pool.map(lambda _: self.call("GET", "/desk/next", token=token_for("greedy")), range(8)))
         ok = [r for s, r in replies if s == 200]
         self.assertEqual(sorted(s for s, _ in replies), [200] * 3 + [429] * 5)
         self.assertEqual(len({r["task"]["id"] for r in ok}), 3)
-        status, r = self.call("POST", "/desk/beat?lease=" + ok[0]["lease"]["lease_id"])
+        status, r = self.call("POST", "/desk/beat?lease=" + ok[0]["lease"]["lease_id"],
+                              token=token_for("greedy"))
         self.assertEqual(status, 200)
         self.assertAlmostEqual(r["lease"]["expires_at"], time.time() + 1200, delta=30)
-        for path in ("/desk/beat?lease=expired-lease", "/desk/beat?lease=nope"):
-            self.assertEqual(self.call("POST", path)[0], 410)
+        for path in ("/desk/beat?lease=expired-lease", "/desk/beat?lease=nope",
+                     "/desk/beat?lease=day-old-lease"):
+            self.assertEqual(self.call("POST", path, token=token_for("erin"))[0], 410)
         self.assertEqual(self.submit("erin", "expired-lease", "{}")[0], 410)
 
     def test_e_bad_requests(self):
         for method, path, body, want in (
-                ("GET", "/desk/next?handle=no_good!", None, 400),
-                ("GET", "/desk/next", None, 400),
-                ("GET", "/desk/next?handle=zoe&kind=other", None, 400),
+                ("GET", "/desk/next?handle=alice", None, 403),
+                ("GET", "/desk/next?kind=other", None, 400),
                 ("POST", "/desk/next?handle=zoe", None, 405),
                 ("POST", "/desk/submit", [1], 400),
                 ("POST", "/desk/submit", {"handle": "zoe", "state_hash": "x"}, 400),
                 ("POST", "/desk/submit", {"handle": "z" * 140000}, 413),
                 ("GET", "/api/phase-map?scenario=toString", None, 400),
                 ("GET", "/toString", None, 404)):
-            self.assertEqual(self.call(method, path, body)[0], want, (method, path))
+            self.assertEqual(self.call(method, path, body, token_for("zoe"))[0], want,
+                             (method, path))
+        for token in (None, "0" * 64, "x", token_for("expired")):
+            for method, path in (("GET", "/desk/next"), ("POST", "/desk/beat?lease=x"),
+                                 ("POST", "/desk/submit"), ("GET", "/auth/me"), ("POST", "/auth/logout")):
+                self.assertEqual(self.call(method, path, token=token)[0], 401, (path, token))
 
     def test_c_contributor_cli(self):
+        creds = os.path.join(self.tmp, "creds.json")
+
         def cli(handle):
+            with open(creds, "w", encoding="utf-8") as f:
+                json.dump({self.base: token_for(handle.lstrip("@").lower())}, f)
             r = subprocess.run([sys.executable, CLI, "--desk", self.base, "--handle", handle,
                                 "--max-tasks", "3", "--beat-seconds", "0.005"],
+                               env=dict(os.environ, OPENEVO_CREDENTIALS=creds),
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120)
             out = r.stdout.decode()
             self.assertEqual(r.returncode, 0, out)
@@ -347,6 +443,114 @@ class Test3Desk(unittest.TestCase):
         self.assertIn("heartbeat: lease renewed", first + second)
         self.assertEqual(self.call("GET", "/api/summary")[1]["totals"]["verified"], before + 2)
         self.assertEqual(self.board()["grace"]["verified_compute_tasks"], 2)
+
+
+    def device_login(self, user_id, login):
+        code = self.call("POST", "/auth/device")[1]["device_code"]
+        FakeGitHub.approved[code] = (user_id, login)
+        status, r = self.call("POST", "/auth/token", {"device_code": code})
+        self.assertEqual((status, r["status"]), (200, "ok"), r)
+        return r
+
+    def test_f_github_sign_in(self):
+        status, d = self.call("POST", "/auth/device")
+        self.assertEqual((status, d["user_code"][:5]), (200, "ABCD-"))
+        poll = {"device_code": d["device_code"]}
+        self.assertEqual(self.call("POST", "/auth/token", poll), (200, {"status": "pending"}))
+        for error, want in (("slow_down", (200, None)), ("access_denied", (403, "access_denied")),
+                            ("expired_token", (410, "device_code_expired")),
+                            ("device_flow_disabled", (502, "github_error"))):
+            FakeGitHub.errors[d["device_code"]] = error
+            status, r = self.call("POST", "/auth/token", poll)
+            self.assertEqual((status, r.get("error")), want)
+            if error == "slow_down":
+                self.assertEqual(r["interval"], 7)
+        for form in (f for _, f in FakeGitHub.seen):
+            self.assertNotIn("scope", form)
+
+        r = self.device_login(5001, "NewUser")
+        self.assertEqual(set(r), {"status", "token", "handle", "expires_at"})
+        self.assertEqual(r["handle"], "newuser")
+        self.assertNotIn("gho_", json.dumps(r))
+        self.assertEqual(self.call("GET", "/auth/me", token=r["token"])[1]["handle"], "newuser")
+        other = self.device_login(5001, "NewUser")["token"]
+        self.assertEqual(self.call("POST", "/auth/logout", token=other)[0], 200)
+        for token in (other, r["token"]):  # logout ends every session
+            self.assertEqual(self.call("GET", "/auth/me", token=token)[0], 401)
+
+    def test_g_renames_keep_one_identity(self):
+        # alice (id 1) renames to alice-new, then a stranger registers "alice".
+        renamed = self.device_login(1, "Alice-New")
+        stranger = self.device_login(5002, "alice")
+        board = self.board()
+        self.assertNotIn("alice", board)
+        self.assertEqual(board["alice-new"]["discoveries"], 1)
+        self.assertEqual(self.call("GET", "/auth/me", token=stranger["token"])[1]["handle"], "alice")
+        # Old sessions follow the account, not the name.
+        self.assertEqual(self.call("GET", "/auth/me", token=token_for("alice"))[1]["handle"], "alice-new")
+        self.assertEqual(renamed["handle"], "alice-new")
+        # The other order: bob's name is taken before bob signs in again.
+        self.device_login(5003, "bob")
+        self.assertIn("renamed:2", self.board())
+        self.device_login(2, "bobby")
+        board = self.board()
+        self.assertEqual(board["bobby"]["points"], 10)
+        self.assertFalse({"bob", "renamed:2"} & set(board))
+
+        # Renaming after a vote does not buy a second vote on the same task.
+        me = self.device_login(5005, "voter")["token"]
+        r = self.call("GET", "/desk/next", token=me)[1]
+        res = engine.run(r["task"]["scenario_id"], r["task"]["params"], r["task"]["seed"])
+        digest = res.pop("state_hash")
+        reply = self.call("POST", "/desk/submit", {
+            "lease_id": r["lease"]["lease_id"], "state_hash": digest,
+            "result_json": engine.canonical_json(res)}, me)[1]
+        self.assertEqual(reply["consensus"], "pending")
+        me = self.device_login(5005, "voter-two")["token"]
+        for _ in range(3):
+            again = self.call("GET", "/desk/next", token=me)[1]
+            self.assertNotEqual(again["task"]["id"], r["task"]["id"])
+
+    def test_h_cli_sign_in(self):
+        creds = os.path.join(self.tmp, "fresh", "creds.json")
+        env = dict(os.environ, OPENEVO_CREDENTIALS=creds)
+        cmd = [sys.executable, CLI, "--desk", self.base, "--max-tasks", "1"]
+        FakeGitHub.approved["dev%d" % (FakeGitHub.issued + 1)] = (5004, "Heidi")
+        for extra, code, text in (
+                (["--handle", "heidi"], 0, "enter the code ABCD-"),
+                (["--handle", "ivan"], 1, "Signed in as @heidi, not @ivan"),
+                (["--logout"], 0, "Signed out"),
+                (["--logout"], 0, "Not signed in")):
+            r = subprocess.run(cmd + extra, env=env, stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT, timeout=60)
+            out = r.stdout.decode()
+            self.assertEqual(r.returncode, code, out)
+            self.assertIn(text, out)
+        r = subprocess.run([sys.executable, CLI, "--desk", "http://example.com"],
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60)
+        self.assertIn(b"refusing to send credentials", r.stdout)
+
+    def test_i_login_rate_limit(self):  # last: uses up this address's allowance
+        statuses = [self.call("POST", "/auth/token", {"device_code": "!"})[0] for _ in range(40)]
+        self.assertEqual(statuses[-1], 429)
+        self.assertEqual(self.call("GET", "/api/summary")[0], 200)  # separate budget
+
+
+class Test5CliHardening(unittest.TestCase):
+    def test_untrusted_desk_output(self):
+        sys.path.insert(0, os.path.join(ROOT, "cli"))
+        import openevo_worker as cli
+        self.assertEqual(cli.printable({"a": ["\x1b[2Jok\x07", 1, None]}), {"a": ["[2Jok", 1, None]})
+
+        class EvilDesk:
+            base, token = "https://desk.example", None
+
+            def call(self, *args, **kw):
+                return {"verification_uri": "https://github.example/login/device",
+                        "user_code": "A", "device_code": "d", "interval": 1, "expires_in": 9}
+
+        with self.assertRaises(SystemExit):
+            cli.sign_in(EvilDesk())
 
 
 class Test4Seed(unittest.TestCase):

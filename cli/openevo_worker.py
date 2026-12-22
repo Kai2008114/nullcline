@@ -3,8 +3,10 @@
 
     python cli/openevo_worker.py --desk http://127.0.0.1:8787 --handle mygithub --max-tasks 5
 
-Leases compute tasks from a Desk, runs them with the local sim/engine.py and
-submits the results. The only personal data sent is the handle you pass in.
+Signs in with GitHub (device flow, no permissions requested), leases compute
+tasks from a Desk, runs them with the local sim/engine.py and submits the
+results. The Desk token is kept in ~/.openevo/credentials.json; --logout
+revokes and removes it.
 """
 import argparse
 import importlib.util
@@ -19,7 +21,19 @@ import urllib.request
 
 USER_AGENT = "openevo-worker/0.1.0"
 BEAT_SECONDS = 300  # leases last 20 minutes
+VERIFICATION_URI = "https://github.com/login/device"
 HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def printable(value):
+    """Drop control characters, so a desk cannot send terminal escape codes."""
+    if isinstance(value, str):
+        return "".join(c for c in value if c.isprintable())
+    if isinstance(value, list):
+        return [printable(v) for v in value]
+    if isinstance(value, dict):
+        return {printable(k): printable(v) for k, v in value.items()}
+    return value
 
 
 class DeskError(Exception):
@@ -29,11 +43,23 @@ class DeskError(Exception):
         self.code = code
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """urllib would forward the Authorization header to the redirect target."""
+
+    def redirect_request(self, *args):
+        return None
+
+
 class Desk:
     def __init__(self, base):
         if urllib.parse.urlsplit(base).scheme not in ("http", "https"):
             raise SystemExit("--desk must be an http(s) URL")
         self.base = base.rstrip("/")
+        parts = urllib.parse.urlsplit(self.base)
+        if parts.scheme == "http" and parts.hostname not in ("127.0.0.1", "localhost", "::1"):
+            raise SystemExit("refusing to send credentials over plain http; use an https --desk")
+        self.token = None
+        self._opener = urllib.request.build_opener(NoRedirect)
 
     def call(self, method, path, query=None, body=None, attempts=4):
         url = self.base + path
@@ -42,24 +68,102 @@ class Desk:
         data = None if body is None else json.dumps(body).encode("utf-8")
         if method == "POST" and data is None:
             data = b""
-        req = urllib.request.Request(url, data=data, method=method, headers={
-            "User-Agent": USER_AGENT, "Content-Type": "application/json"})
+        headers = {"User-Agent": USER_AGENT, "Content-Type": "application/json"}
+        if self.token:
+            headers["Authorization"] = "Bearer " + self.token
+        req = urllib.request.Request(url, data=data, method=method, headers=headers)
         for attempt in range(1, attempts + 1):
             try:
-                with urllib.request.urlopen(req, timeout=30) as res:
-                    return json.load(res)
+                with self._opener.open(req, timeout=30) as res:
+                    return printable(json.load(res))
             except urllib.error.HTTPError as e:
+                try:
+                    with e:
+                        err = printable(json.load(e))
+                    error = DeskError(e.code, err["error"], err["message"])
+                except (ValueError, KeyError, TypeError):
+                    error = DeskError(e.code, "http_error", str(e.reason))
+                if error.code == "rate_limited" and attempt < attempts:
+                    print("        rate limited; waiting 60 s", flush=True)
+                    time.sleep(60)
+                    continue
                 if e.code < 500 or attempt == attempts:
-                    try:
-                        with e:
-                            err = json.load(e)
-                        raise DeskError(e.code, err["error"], err["message"]) from None
-                    except (ValueError, KeyError, TypeError):
-                        raise DeskError(e.code, "http_error", str(e.reason)) from None
+                    raise error from None
             except OSError as e:  # includes URLError and timeouts
                 if attempt == attempts:
                     raise DeskError(0, "unreachable", str(e)) from None
             time.sleep(2 ** (attempt - 1))
+
+
+def credentials_path():
+    return os.environ.get("OPENEVO_CREDENTIALS") or os.path.join(
+        os.path.expanduser("~"), ".openevo", "credentials.json")
+
+
+def read_credentials():
+    try:
+        with open(credentials_path(), encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def write_credentials(data):
+    path = credentials_path()
+    os.makedirs(os.path.dirname(os.path.abspath(path)), mode=0o700, exist_ok=True)
+    tmp = path + ".tmp"
+    # Created owner-only, so the token is never readable by others (POSIX).
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(data, f)
+    os.replace(tmp, path)
+
+
+def sign_in(desk):
+    """Reuse the stored token or run the GitHub device flow; returns the handle."""
+    stored = read_credentials().get(desk.base)
+    if isinstance(stored, str):
+        desk.token = stored
+        try:
+            return desk.call("GET", "/auth/me")["handle"]
+        except DeskError as e:
+            if e.status != 401:
+                raise
+            desk.token = None
+
+    d = desk.call("POST", "/auth/device")
+    if d["verification_uri"] != VERIFICATION_URI:
+        raise SystemExit("this desk sent an unexpected sign-in address; not continuing")
+    print("Sign in with GitHub: open %s and enter the code %s\n"
+          "GitHub must name the OpenEvo app and list no permissions beyond public data; "
+          "cancel if it shows anything else." % (VERIFICATION_URI, d["user_code"]), flush=True)
+    interval = d["interval"]
+    deadline = time.monotonic() + d["expires_in"]
+    while time.monotonic() < deadline:
+        time.sleep(interval)
+        r = desk.call("POST", "/auth/token", body={"device_code": d["device_code"]})
+        if r["status"] == "ok":
+            desk.token = r["token"]
+            write_credentials(dict(read_credentials(), **{desk.base: r["token"]}))
+            return r["handle"]
+        interval = r.get("interval") or interval
+    raise DeskError(410, "device_code_expired", "the code has expired; run the command again")
+
+
+def sign_out(desk):
+    creds = read_credentials()
+    desk.token = creds.pop(desk.base, None)
+    if not desk.token:
+        print("Not signed in to %s." % desk.base)
+        return
+    try:
+        desk.call("POST", "/auth/logout")
+    except DeskError as e:
+        if e.status != 401:  # 401: already expired, nothing left to revoke
+            raise
+    write_credentials(creds)
+    print("Signed out of %s." % desk.base)
 
 
 class Heartbeat:
@@ -140,20 +244,35 @@ def run_one(desk, engine, handle, label, beat_seconds):
 def main(argv=None):
     ap = argparse.ArgumentParser(description="OpenEvo contributor worker")
     ap.add_argument("--desk", required=True, help="Desk base URL")
-    ap.add_argument("--handle", required=True, help="your GitHub handle")
+    ap.add_argument("--handle", help="stop unless signed in as this GitHub handle")
+    ap.add_argument("--logout", action="store_true", help="end all your sessions on this desk and exit")
     ap.add_argument("--max-tasks", type=int, default=5)
     ap.add_argument("--engine", help="path to engine.py (default: ../sim/engine.py)")
     ap.add_argument("--beat-seconds", type=float, default=BEAT_SECONDS,
                     help="heartbeat interval (default: %(default)s)")
     a = ap.parse_args(argv)
-    engine = load_engine(a.engine)
     desk = Desk(a.desk)
+    try:
+        if a.logout:
+            sign_out(desk)
+            return 0
+        engine = load_engine(a.engine)
+        handle = sign_in(desk)
+    except DeskError as e:
+        print("Desk error: %s" % e, file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        return 130
+    if a.handle and a.handle.lstrip("@").lower() != handle:
+        print("Signed in as @%s, not @%s; use --logout to switch accounts."
+              % (handle, a.handle.lstrip("@")), file=sys.stderr)
+        return 1
     print("OpenEvo worker: engine %s, desk %s, handle @%s"
-          % (engine.ENGINE_VERSION, desk.base, a.handle.lstrip("@")), flush=True)
+          % (engine.ENGINE_VERSION, desk.base, handle), flush=True)
     done = 0
     try:
         while done < a.max_tasks:
-            if not run_one(desk, engine, a.handle, "%d/%d" % (done + 1, a.max_tasks), a.beat_seconds):
+            if not run_one(desk, engine, handle, "%d/%d" % (done + 1, a.max_tasks), a.beat_seconds):
                 print("No task available for this handle right now.")
                 break
             done += 1

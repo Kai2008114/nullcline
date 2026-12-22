@@ -1,9 +1,14 @@
 // OpenEvo Desk API: hands out simulation tasks, collects results and marks a
-// task verified once enough different handles submit the same state_hash.
+// task verified once enough different GitHub accounts submit the same state_hash.
+
+import { authDevice, authLogout, authMe, authToken, requireSession } from "./auth.js";
+import {
+  HttpError, clientNetwork, isObject, json, nowSeconds, rateLimit, readJsonBody, sha256Hex,
+} from "./http.js";
 
 const LEASE_SECONDS = 20 * 60;
-const MAX_LEASES_PER_HANDLE = 3;
-const MAX_BODY_BYTES = 128 * 1024;
+const MAX_LEASE_LIFETIME = 24 * 3600; // renewals stop here, so no task is held forever
+const MAX_LEASES_PER_ACCOUNT = 3;
 const MAX_RESULT_CHARS = 64 * 1024;
 const POINTS = { compute: 10, evidence: 15, discovery: 25 };
 
@@ -13,72 +18,16 @@ const PHASES = {
 };
 const VERDICTS = ["supported", "contradicted", "inconclusive"];
 
-const HANDLE_RE = /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/;
 const HASH_RE = /^[0-9a-f]{64}$/;
 const DOI_RE = /^10\.\d{4,9}\/[^\s"<>]{1,200}$/;
 
-class HttpError extends Error {
-  constructor(status, code, message) {
-    super(message);
-    this.status = status;
-    this.code = code;
+// The handle comes from the session. Clients may still name the handle they
+// expect, which catches being signed in as the wrong account.
+function checkHandle(raw, session) {
+  if (raw === null || raw === undefined) return;
+  if (String(raw).trim().replace(/^@/, "").toLowerCase() !== session.handle) {
+    throw new HttpError(403, "wrong_handle", `you are signed in as ${session.handle}`);
   }
-}
-
-function json(data, status = 200, headers = {}) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: {
-      "content-type": "application/json; charset=utf-8",
-      "cache-control": "no-store",
-      "x-content-type-options": "nosniff",
-      ...headers,
-    },
-  });
-}
-
-const nowSeconds = () => Math.floor(Date.now() / 1000);
-
-// GitHub handles are case-insensitive; folding case stops "Alice" and "alice"
-// from counting as two independent contributors.
-function parseHandle(raw) {
-  const handle = String(raw ?? "").trim().replace(/^@/, "").toLowerCase();
-  if (!HANDLE_RE.test(handle)) {
-    throw new HttpError(400, "bad_handle", "handle must be a valid GitHub handle");
-  }
-  return handle;
-}
-
-async function readJsonBody(request) {
-  if (!request.body) throw new HttpError(400, "bad_json", "a JSON body is required");
-  const reader = request.body.getReader();
-  const chunks = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    // Past the limit, keep draining without buffering: replying with the body
-    // unread stalls the next request on the same connection.
-    if (size <= MAX_BODY_BYTES) chunks.push(value);
-    else chunks.length = 0;
-  }
-  if (size > MAX_BODY_BYTES) throw new HttpError(413, "too_large", "request body is too large");
-  let body;
-  try {
-    body = JSON.parse(await new Blob(chunks).text());
-  } catch {
-    throw new HttpError(400, "bad_json", "request body is not valid JSON");
-  }
-  if (!isObject(body)) throw new HttpError(400, "bad_json", "body must be a JSON object");
-  return body;
-}
-
-const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
-
-async function sha256Hex(text) {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 function sameParams(a, b) {
@@ -91,8 +40,9 @@ function sameParams(a, b) {
 // ---------------------------------------------------------------------------
 // GET /desk/next
 
-async function deskNext(url, env) {
-  const handle = parseHandle(url.searchParams.get("handle"));
+async function deskNext(url, env, session) {
+  checkHandle(url.searchParams.get("handle"), session);
+  const { github_id: githubId, handle } = session;
   const kind = url.searchParams.get("kind") ?? "compute";
   if (kind !== "compute" && kind !== "evidence") {
     throw new HttpError(400, "bad_kind", "kind must be compute or evidence");
@@ -101,19 +51,19 @@ async function deskNext(url, env) {
   const leaseId = crypto.randomUUID();
 
   // One statement picks the task and creates the lease, so concurrent requests
-  // cannot exceed the per-handle limit. A task is offered only while its best
+  // cannot exceed the per-account limit. A task is offered only while its best
   // agreement so far plus its live leases is short of consensus; a disputed
   // task therefore stays available until a tie-breaker arrives.
   const [, inserted] = await env.DB.batch([
     env.DB.prepare("DELETE FROM leases WHERE expires_at <= ?1").bind(now),
     env.DB.prepare(
-      `INSERT INTO leases (lease_id, task_id, handle, expires_at, created_at)
+      `INSERT INTO leases (lease_id, task_id, github_id, expires_at, created_at)
        SELECT ?1, t.id, ?2, ?3, ?4
          FROM tasks t
         WHERE t.kind = ?5 AND t.status = 'open'
-          AND (SELECT COUNT(*) FROM leases WHERE handle = ?2) < ?6
-          AND NOT EXISTS (SELECT 1 FROM submissions s WHERE s.task_id = t.id AND s.handle = ?2)
-          AND NOT EXISTS (SELECT 1 FROM leases l WHERE l.task_id = t.id AND l.handle = ?2)
+          AND (SELECT COUNT(*) FROM leases WHERE github_id = ?2) < ?6
+          AND NOT EXISTS (SELECT 1 FROM submissions s WHERE s.task_id = t.id AND s.github_id = ?2)
+          AND NOT EXISTS (SELECT 1 FROM leases l WHERE l.task_id = t.id AND l.github_id = ?2)
           AND (SELECT COUNT(*) FROM leases l WHERE l.task_id = t.id)
             + COALESCE((SELECT COUNT(*) FROM submissions s WHERE s.task_id = t.id
                          GROUP BY s.state_hash ORDER BY COUNT(*) DESC LIMIT 1), 0)
@@ -122,16 +72,16 @@ async function deskNext(url, env) {
                  t.created_at, t.id
         LIMIT 1
        RETURNING task_id`,
-    ).bind(leaseId, handle, now + LEASE_SECONDS, now, kind, MAX_LEASES_PER_HANDLE),
+    ).bind(leaseId, githubId, now + LEASE_SECONDS, now, kind, MAX_LEASES_PER_ACCOUNT),
   ]);
 
   const taskId = inserted.results[0]?.task_id;
   if (!taskId) {
-    const { n } = await env.DB.prepare("SELECT COUNT(*) AS n FROM leases WHERE handle = ?1")
-      .bind(handle).first();
-    if (n >= MAX_LEASES_PER_HANDLE) {
+    const { n } = await env.DB.prepare("SELECT COUNT(*) AS n FROM leases WHERE github_id = ?1")
+      .bind(githubId).first();
+    if (n >= MAX_LEASES_PER_ACCOUNT) {
       throw new HttpError(429, "lease_limit",
-        `a handle may hold at most ${MAX_LEASES_PER_HANDLE} leases at once`);
+        `an account may hold at most ${MAX_LEASES_PER_ACCOUNT} leases at once`);
     }
     return json({ task: null, lease: null });
   }
@@ -150,13 +100,14 @@ async function deskNext(url, env) {
 // ---------------------------------------------------------------------------
 // POST /desk/beat
 
-async function deskBeat(url, env) {
+async function deskBeat(url, env, session) {
   const leaseId = url.searchParams.get("lease") ?? "";
   const now = nowSeconds();
   const row = await env.DB.prepare(
-    `UPDATE leases SET expires_at = ?1 WHERE lease_id = ?2 AND expires_at > ?3
+    `UPDATE leases SET expires_at = ?1 WHERE lease_id = ?2 AND expires_at > ?3 AND github_id = ?4 AND created_at > ?5
      RETURNING lease_id, task_id, expires_at`,
-  ).bind(now + LEASE_SECONDS, leaseId, now).first();
+  ).bind(now + LEASE_SECONDS, leaseId, now, session.github_id,
+    now - MAX_LEASE_LIFETIME).first();
   if (!row) throw new HttpError(410, "lease_gone", "lease is unknown or has expired");
   return json({ lease: row });
 }
@@ -228,9 +179,10 @@ function evidenceParams(task, result) {
   });
 }
 
-async function deskSubmit(request, env) {
+async function deskSubmit(request, env, session) {
   const body = await readJsonBody(request);
-  const handle = parseHandle(body.handle);
+  checkHandle(body.handle, session);
+  const { github_id: githubId } = session;
   const leaseId = String(body.lease_id ?? "");
   const stateHash = String(body.state_hash ?? "");
   const resultText = body.result_json;
@@ -243,12 +195,12 @@ async function deskSubmit(request, env) {
 
   const now = nowSeconds();
   const task = await env.DB.prepare(
-    `SELECT t.*, l.handle AS lease_handle FROM leases l JOIN tasks t ON t.id = l.task_id
+    `SELECT t.*, l.github_id AS lease_owner FROM leases l JOIN tasks t ON t.id = l.task_id
       WHERE l.lease_id = ?1 AND l.expires_at > ?2`,
   ).bind(leaseId, now).first();
   if (!task) throw new HttpError(410, "lease_gone", "lease is unknown or has expired");
-  if (task.lease_handle !== handle) {
-    throw new HttpError(403, "wrong_handle", "lease belongs to a different handle");
+  if (task.lease_owner !== githubId) {
+    throw new HttpError(403, "wrong_handle", "lease belongs to a different account");
   }
 
   // The hash must describe the submitted bytes, so equal hashes mean equal results.
@@ -273,36 +225,36 @@ async function deskSubmit(request, env) {
   // precondition, so races and retries cannot double-count anything.
   const statements = [
     env.DB.prepare(
-      `INSERT INTO submissions (task_id, handle, state_hash, result_json, doi_citations_json, created_at)
-       SELECT l.task_id, l.handle, ?1, ?2, ?3, ?4
+      `INSERT INTO submissions (task_id, github_id, state_hash, result_json, doi_citations_json, created_at)
+       SELECT l.task_id, l.github_id, ?1, ?2, ?3, ?4
          FROM leases l JOIN tasks t ON t.id = l.task_id
-        WHERE l.lease_id = ?5 AND l.handle = ?6 AND l.expires_at > ?4 AND t.status = 'open'`,
-    ).bind(stateHash, resultText, JSON.stringify(dois), now, leaseId, handle),
+        WHERE l.lease_id = ?5 AND l.github_id = ?6 AND l.expires_at > ?4 AND t.status = 'open'`,
+    ).bind(stateHash, resultText, JSON.stringify(dois), now, leaseId, githubId),
     env.DB.prepare("DELETE FROM leases WHERE lease_id = ?1").bind(leaseId),
     env.DB.prepare(
       `UPDATE tasks
           SET status = 'verified', verified_hash = ?2, verified_result_json = ?3, verified_at = ?4,
               discovered_by = CASE WHEN ?5 = 1 THEN
-                (SELECT handle FROM submissions WHERE task_id = ?1 AND state_hash = ?2
+                (SELECT github_id FROM submissions WHERE task_id = ?1 AND state_hash = ?2
                   ORDER BY id LIMIT 1) END
         WHERE id = ?1 AND status = 'open'
-          AND (SELECT COUNT(DISTINCT handle) FROM submissions
+          AND (SELECT COUNT(DISTINCT github_id) FROM submissions
                 WHERE task_id = ?1 AND state_hash = ?2) >= required_consensus`,
     ).bind(task.id, stateHash, resultText, now, discovery ? 1 : 0),
     env.DB.prepare(
-      `INSERT INTO leaderboard (handle, verified_compute_tasks, verified_evidence_tasks,
+      `INSERT INTO leaderboard (github_id, verified_compute_tasks, verified_evidence_tasks,
                                 discoveries, points, updated_at)
-       SELECT handle, c, e, d, c * ?3 + e * ?4 + d * ?5, ?6 FROM (
-         SELECT s.handle AS handle, SUM(t.kind = 'compute') AS c, SUM(t.kind = 'evidence') AS e,
-                SUM(COALESCE(t.discovered_by = s.handle, 0)) AS d
+       SELECT github_id, c, e, d, c * ?3 + e * ?4 + d * ?5, ?6 FROM (
+         SELECT s.github_id AS github_id, SUM(t.kind = 'compute') AS c, SUM(t.kind = 'evidence') AS e,
+                SUM(COALESCE(t.discovered_by = s.github_id, 0)) AS d
            FROM submissions s JOIN tasks t ON t.id = s.task_id
           WHERE t.status = 'verified' AND s.state_hash = t.verified_hash
-            AND s.handle IN (SELECT s2.handle FROM submissions s2 JOIN tasks t2 ON t2.id = s2.task_id
+            AND s.github_id IN (SELECT s2.github_id FROM submissions s2 JOIN tasks t2 ON t2.id = s2.task_id
                               WHERE s2.task_id = ?1 AND s2.state_hash = ?2
                                 AND t2.status = 'verified' AND t2.verified_hash = ?2)
-          GROUP BY s.handle)
+          GROUP BY s.github_id)
         WHERE true
-       ON CONFLICT (handle) DO UPDATE SET
+       ON CONFLICT (github_id) DO UPDATE SET
          verified_compute_tasks = excluded.verified_compute_tasks,
          verified_evidence_tasks = excluded.verified_evidence_tasks,
          discoveries = excluded.discoveries,
@@ -323,7 +275,7 @@ async function deskSubmit(request, env) {
     outcome = await env.DB.batch(statements);
   } catch (err) {
     if (/UNIQUE constraint failed/i.test(String(err?.message))) {
-      throw new HttpError(409, "duplicate", "this handle already submitted a result for the task");
+      throw new HttpError(409, "duplicate", "this account already submitted a result for the task");
     }
     throw err;
   }
@@ -332,7 +284,7 @@ async function deskSubmit(request, env) {
   }
 
   const state = await env.DB.prepare(
-    `SELECT t.status, t.discovered_by, t.required_consensus,
+    `SELECT t.status, (SELECT handle FROM accounts WHERE github_id = t.discovered_by) AS discovered_by, t.required_consensus,
             (SELECT COUNT(*) FROM submissions WHERE task_id = t.id) AS submissions,
             (SELECT COUNT(*) FROM submissions WHERE task_id = t.id AND state_hash = ?2) AS agreeing,
             (SELECT id FROM tasks WHERE id = 'evidence-' || t.id) AS evidence_task_id
@@ -355,24 +307,26 @@ async function deskSubmit(request, env) {
 // Public read API. Hashes and results of open tasks are never exposed here:
 // anyone could copy one and "agree" with it without running the simulation.
 
-async function apiSummary(env) {
+async function apiSummary({ env }) {
   const [progress, submissions, contributors, feed, leaderboard] = await env.DB.batch([
     env.DB.prepare(
       `SELECT scenario_id, kind, COUNT(*) AS total, SUM(status = 'verified') AS verified,
               SUM(discovered_by IS NOT NULL) AS discoveries
          FROM tasks GROUP BY scenario_id, kind ORDER BY scenario_id, kind`),
     env.DB.prepare("SELECT COUNT(*) AS n FROM submissions"),
-    env.DB.prepare("SELECT COUNT(DISTINCT handle) AS n FROM submissions"),
+    env.DB.prepare("SELECT COUNT(DISTINCT github_id) AS n FROM submissions"),
     env.DB.prepare(
-      `SELECT s.id, s.handle, s.task_id, t.kind, t.scenario_id, s.created_at,
+      `SELECT s.id, a.handle, s.task_id, t.kind, t.scenario_id, s.created_at,
               t.status AS task_status,
               CASE WHEN t.status = 'verified' THEN s.state_hash = t.verified_hash END AS matched,
               CASE WHEN t.kind = 'compute'
                    THEN json_extract(t.verified_result_json, '$.phase_label') END AS phase_label
-         FROM submissions s JOIN tasks t ON t.id = s.task_id ORDER BY s.id DESC LIMIT 30`),
+         FROM submissions s JOIN tasks t ON t.id = s.task_id
+              JOIN accounts a ON a.github_id = s.github_id ORDER BY s.id DESC LIMIT 30`),
     env.DB.prepare(
-      `SELECT handle, verified_compute_tasks, verified_evidence_tasks, discoveries, points, updated_at
-         FROM leaderboard ORDER BY points DESC, updated_at, handle LIMIT 50`),
+      `SELECT a.handle, verified_compute_tasks, verified_evidence_tasks, discoveries, points, updated_at
+         FROM leaderboard b JOIN accounts a ON a.github_id = b.github_id
+        ORDER BY points DESC, updated_at, a.handle LIMIT 50`),
   ]);
   const totals = { tasks: 0, verified: 0, discoveries: 0 };
   for (const r of progress.results) {
@@ -380,7 +334,7 @@ async function apiSummary(env) {
     totals.verified += r.verified;
     totals.discoveries += r.discoveries;
   }
-  return json({
+  return ({
     totals: {
       ...totals,
       submissions: submissions.results[0].n,
@@ -394,18 +348,19 @@ async function apiSummary(env) {
   });
 }
 
-async function apiPhaseMap(url, env) {
+async function apiPhaseMap({ url, env }) {
   const scenario = url.searchParams.get("scenario") ?? "";
   if (!Object.hasOwn(PHASES, scenario)) {
     throw new HttpError(400, "bad_scenario",
       `scenario must be one of: ${Object.keys(PHASES).join(", ")}`);
   }
   const { results } = await env.DB.prepare(
-    `SELECT id, params_json, seed, engine_version, verified_hash, discovered_by, verified_at,
+    `SELECT id, params_json, seed, engine_version, verified_hash, verified_at,
+            (SELECT handle FROM accounts WHERE github_id = tasks.discovered_by) AS discovered_by,
             json_extract(verified_result_json, '$.phase_label') AS phase_label
        FROM tasks WHERE kind = 'compute' AND status = 'verified' AND scenario_id = ?1 ORDER BY id`,
   ).bind(scenario).all();
-  return json({
+  return ({
     scenario_id: scenario,
     phases: PHASES[scenario],
     points: results.map(({ id, params_json, verified_hash, ...r }) => ({
@@ -416,33 +371,67 @@ async function apiPhaseMap(url, env) {
 
 // ---------------------------------------------------------------------------
 
+// These queries read whole tables, so serve them from Cloudflare's cache. The key
+// holds only the known parameter: extra query strings cannot force a miss.
+async function cached({ url, env, ctx }, load) {
+  const seconds = Number(env.PUBLIC_CACHE_SECONDS);
+  if (!(seconds > 0)) return json(await load({ url, env }));
+  const scenario = url.searchParams.get("scenario") ?? "";
+  const key = `${url.origin}${url.pathname}?scenario=${encodeURIComponent(scenario)}`;
+  const hit = await caches.default.match(key);
+  if (hit) return new Response(hit.body, hit); // cached headers are immutable
+  const response = json(await load({ url, env }), 200, { "cache-control": `public, max-age=${seconds}` });
+  ctx.waitUntil(caches.default.put(key, response.clone()));
+  return response;
+}
+
+// path -> [method, access, handler]
+//   login:  anonymous sign-in calls, limited per IP address
+//   member: needs a Desk token, limited per account (and loosely per IP address,
+//           so guessed tokens cannot cause unlimited database lookups)
+//   public: anonymous reads, limited per IP address
 const ROUTES = {
-  "/desk/next": ["GET", (req, url, env) => deskNext(url, env)],
-  "/desk/beat": ["POST", (req, url, env) => deskBeat(url, env)],
-  "/desk/submit": ["POST", (req, url, env) => deskSubmit(req, env)],
-  "/api/summary": ["GET", (req, url, env) => apiSummary(env)],
-  "/api/phase-map": ["GET", (req, url, env) => apiPhaseMap(url, env)],
+  "/auth/device": ["POST", "login", ({ env }) => authDevice(env)],
+  "/auth/token": ["POST", "login", ({ request, env }) => authToken(request, env)],
+  "/auth/me": ["GET", "member", ({ session }) => authMe(session)],
+  "/auth/logout": ["POST", "member", ({ env, session }) => authLogout(session, env)],
+  "/desk/next": ["GET", "member", ({ url, env, session }) => deskNext(url, env, session)],
+  "/desk/beat": ["POST", "member", ({ url, env, session }) => deskBeat(url, env, session)],
+  "/desk/submit": ["POST", "member", ({ request, env, session }) => deskSubmit(request, env, session)],
+  "/api/summary": ["GET", "public", (c) => cached(c, apiSummary)],
+  "/api/phase-map": ["GET", "public", (c) => cached(c, apiPhaseMap)],
 };
 
+async function authorize(access, request, env) {
+  if (access === "login") await rateLimit(env.LOGIN_LIMITER, clientNetwork(request));
+  if (access === "public") await rateLimit(env.PUBLIC_LIMITER, clientNetwork(request));
+  if (access !== "member") return null;
+  await rateLimit(env.TOKEN_LIMITER, clientNetwork(request));
+  const session = await requireSession(request, env);
+  await rateLimit(env.MEMBER_LIMITER, String(session.github_id));
+  return session;
+}
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     // The read API is public and may be called from any origin.
     const cors = url.pathname.startsWith("/api/") ? { "access-control-allow-origin": "*" } : {};
     try {
       const route = Object.hasOwn(ROUTES, url.pathname) ? ROUTES[url.pathname] : null;
       if (!route) throw new HttpError(404, "not_found", "no such endpoint");
-      const [method, handler] = route;
+      const [method, access, handler] = route;
       if (request.method !== method) {
-        return json({ error: "method_not_allowed", message: `use ${method}` }, 405,
-          { allow: method, ...cors });
+        throw new HttpError(405, "method_not_allowed", `use ${method}`, { allow: method });
       }
-      const response = await handler(request, url, env);
+      const session = await authorize(access, request, env);
+      const response = await handler({ request, url, env, ctx, session });
       for (const [k, v] of Object.entries(cors)) response.headers.set(k, v);
       return response;
     } catch (err) {
       if (err instanceof HttpError) {
-        return json({ error: err.code, message: err.message }, err.status, cors);
+        return json({ error: err.code, message: err.message }, err.status,
+          { ...err.headers, ...cors });
       }
       console.error(JSON.stringify({ path: url.pathname, error: String(err?.stack ?? err) }));
       return json({ error: "internal", message: "internal error" }, 500, cors);

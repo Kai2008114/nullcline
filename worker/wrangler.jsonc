@@ -3,7 +3,23 @@
   "name": "openevo-desk",
   "main": "src/index.js",
   "compatibility_date": "2026-05-01",
-  "observability": { "enabled": true, "head_sampling_rate": 1 },
+  // Only our own error lines: invocation logs would record request metadata.
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
+  "vars": {
+    // Public id of the GitHub OAuth app (not a secret). Sign-in answers 503
+    // while it is empty. The app must have "Enable Device Flow" ticked.
+    "GITHUB_CLIENT_ID": "",
+    "PUBLIC_CACHE_SECONDS": "30",
+    "GITHUB_WEB_URL": "https://github.com",
+    "GITHUB_API_URL": "https://api.github.com"
+  },
+  // namespace_id must be unique within the Cloudflare account.
+  "ratelimits": [
+    { "name": "LOGIN_LIMITER", "namespace_id": "380401", "simple": { "limit": 30, "period": 60 } },
+    { "name": "MEMBER_LIMITER", "namespace_id": "380402", "simple": { "limit": 120, "period": 60 } },
+    { "name": "TOKEN_LIMITER", "namespace_id": "380404", "simple": { "limit": 600, "period": 60 } },
+    { "name": "PUBLIC_LIMITER", "namespace_id": "380403", "simple": { "limit": 120, "period": 60 } }
+  ],
   "d1_databases": [
     {
       "binding": "DB",
