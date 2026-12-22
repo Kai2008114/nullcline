@@ -57,7 +57,7 @@ const page = (c) => `<!doctype html>
 <link rel="stylesheet" href="/style.css">
 <script src="/cause.js" defer></script>
 <header>
-  <strong><a class="brand" href="/"><picture><source srcset="/brand/mark-dark.png" media="(prefers-color-scheme: dark)"><img src="/brand/mark-light.png" alt="" width="44" height="40"></picture>Nullcline</a></strong>
+  <strong><a class="brand" href="/"><picture><source srcset="/brand/logo-dark.png" media="(prefers-color-scheme: dark)"><img src="/brand/logo-light.png" alt="Nullcline" width="181" height="48"></picture></a></strong>
   <a href="https://taiwancapex.com/">TaiwanCapex</a>
 </header>
 <main data-slug="${c.slug}">
