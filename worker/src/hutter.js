@@ -286,8 +286,9 @@ export async function hutterSummary({ env }) {
         WHERE e.status = 'verified' GROUP BY e.github_id
         ORDER BY credit_bytes DESC, warmups DESC, MIN(e.judged_at), a.handle LIMIT 50`),
     env.DB.prepare(
-      `SELECT * FROM (SELECT id AS entry_id, task_id, total_bytes, judged_at FROM hutter_entries
-         WHERE status = 'verified' AND NOT ${warmup("task_id")} ORDER BY queue_no DESC LIMIT 500) ORDER BY entry_id`),
+      `SELECT * FROM (SELECT e.id AS entry_id, e.task_id, a.handle, e.total_bytes, e.credit_bytes, e.judged_at
+         FROM hutter_entries e JOIN accounts a ON a.github_id = e.github_id
+        WHERE e.status = 'verified' AND NOT ${warmup("e.task_id")} ORDER BY e.queue_no DESC LIMIT 500) ORDER BY entry_id`),
     env.DB.prepare(
       `SELECT a.handle, e.task_id, e.created_at FROM hutter_entries e JOIN accounts a ON a.github_id = e.github_id
         WHERE e.status = 'pending' ORDER BY e.queue_no LIMIT 20`),
