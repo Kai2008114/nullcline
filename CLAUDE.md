@@ -13,7 +13,7 @@ Read `README.md` first for what the API and the scoring do.
 | `worker/src/auth.js` (145) | GitHub device-flow sign-in, sessions, account identity |
 | `worker/src/http.js` (80) | Shared helpers: errors, JSON replies, body reading, rate limiting, IP → /64 |
 | `worker/schema.sql` (72) | D1 tables. `github_id` is the identity; `handle` is display only |
-| `worker/seed_tasks.py` (75) | Builds the 200-cell parameter grid; regenerates `worker/seed.sql` |
+| `worker/seed_tasks.py` (75) | Builds the 200-cell parameter grid; regenerates `worker/seed.sql` and `worker/public/sim/grid.json` |
 | `tests/test_e2e.py` (575) | Everything, including a real `wrangler dev` and a fake GitHub |
 | `worker/src/hutter.js` | Hutter uploads (D1 + R2), judge queue, credit, public results |
 | `worker/seed_hutter.mjs` | Regenerates `worker/seed_hutter.sql`, hosted causes' pages and the front-page list from `causes/*/` |
@@ -21,7 +21,7 @@ Read `README.md` first for what the API and the scoring do.
 | `worker/src/records.js`, `worker/public/records.css` | `/u/<github_id>`, `/entry/<id>` and the SVG badges, which are written to the public bucket |
 | `causes/hutter/` | Cause #1. `verify.mjs` checks L1 submissions, `run-decoder.mjs` is its sandboxed child, `judge.mjs` works off the Desk's queue; spec in its README |
 | `causes/hutter/warmups.mjs`, `causes/hutter/starter/` | Target files of the warm-up tasks; a Rust decoder to start from |
-| `worker/public/` | Static pages, `hutter/join.txt`, `hutter/site.json` (records, dead ends, `open` switch) |
+| `worker/public/` | Static pages (`index`, `hutter`, `sim`; helpers they share in `common.js`), `hutter/join.txt`, `hutter/site.json` (records, dead ends, `open` switch) |
 | `worker/DEPLOY.md`, `worker/set_judge_token.mjs` | First deploy, checks, rollback; creates the judge secret |
 | `cli/hutter_submit.py` | Verifies a bundle locally and uploads it |
 | `tests/test_hutter_verify.mjs` | Cheating and corruption tests for that verifier; decoders are assembled by hand in `tests/wasm_fixture.mjs` |
@@ -36,7 +36,7 @@ python tests/test_e2e.py Test3Desk       # the server tests alone
 node --test tests/test_hutter_verify.mjs # Hutter verifier, about 4 s
 python tests/test_hutter_desk.py         # Hutter on the Desk, about 80 s; suites can run in parallel
 python sim/engine.py --scenario ocean-plus4c --params - --seed 42 < params.json
-python worker/seed_tasks.py              # rewrite worker/seed.sql
+python worker/seed_tasks.py              # rewrite worker/seed.sql and public/sim/grid.json
 ```
 
 Run wrangler from `worker/`, never from the repository root: elsewhere it fails to
@@ -95,7 +95,6 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
   variable `JUDGE_ENABLED` is `true`. The first task is
   `causes/hutter/tasks/hutter-weights-1.json`; its GPL-3.0 baseline lives in
   <https://github.com/Kai2008114/nullcline-hutter>, checked out next to this repository.
-- The simulations have no page. `/api/phase-map` returns verified points and their phase, ready to plot.
 - Live since 2026-12-22 at <https://nullcline.taiwancapex.com>; deploy with `npx wrangler@4 deploy` from
   `worker/` of a clean worktree (see `worker/DEPLOY.md`). Not done: the cache rule for `nullcline-live`, and a real
   submission from sign-in to credit.

@@ -110,8 +110,12 @@ function page(title, description, path, body, status = 200) {
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/records.css">
 <header>
-  <strong><a class="brand" href="/"><picture><source srcset="/brand/mark-dark.png" media="(prefers-color-scheme: dark)"><img src="/brand/mark-light.png" alt="" width="44" height="40"></picture>Nullcline</a></strong>
-  <nav aria-label="Main"><a href="/hutter">Hutter Prize</a></nav>
+  <a class="brand" href="/"><picture><source srcset="/brand/mark-dark.png" media="(prefers-color-scheme: dark)"><img src="/brand/mark-light.png" alt="" width="33" height="30"></picture>Nullcline</a>
+  <nav aria-label="Main">
+    <a href="/hutter">Hutter Prize</a>
+    <a href="/sim">Phase maps</a>
+    <a class="wide" href="https://taiwancapex.com/">TaiwanCapex</a>
+  </nav>
 </header>
 <main class="record">
 ${body}

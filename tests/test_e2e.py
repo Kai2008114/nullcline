@@ -609,6 +609,8 @@ class Test4Seed(unittest.TestCase):
         self.assertEqual([sum(t["scenario_id"] == s for t in tasks) for s in seed_tasks.GRIDS], [100, 100])
         with open(os.path.join(WORKER, "seed.sql"), encoding="ascii") as f:
             self.assertEqual(f.read(), seed_tasks.to_sql(tasks))
+        with open(seed_tasks.PAGE, encoding="ascii") as f:
+            self.assertEqual(f.read(), seed_tasks.to_page(tasks))
 
 
 if __name__ == "__main__":

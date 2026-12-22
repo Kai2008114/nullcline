@@ -7,7 +7,7 @@ import {
 } from "./http.js";
 import {
   causeSummary, hutterBundle, hutterCleanup, hutterEntry, hutterSubmit, hutterSummary, judgeBundle, judgeNext, judgeVerdict,
-  requireJudge, wakeJudge,
+  publishSnapshot, requireJudge, wakeJudge,
 } from "./hutter.js";
 import { entryPage, profilePage, publishTaskBadges, refreshRecentBadges } from "./records.js";
 
@@ -455,9 +455,13 @@ const WAKE_CRON = "*/10 * * * *"; // the same text as in wrangler.jsonc
 
 export default {
   async scheduled(controller, env) {
-    if (controller.cron === WAKE_CRON) return wakeJudge(env);
-    await hutterCleanup(env);
-    await refreshRecentBadges(env);
+    if (controller.cron !== WAKE_CRON) {
+      await hutterCleanup(env);
+      await refreshRecentBadges(env);
+      return;
+    }
+    await wakeJudge(env);
+    await publishSnapshot(env); // the page calls a copy older than 15 minutes late
   },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);

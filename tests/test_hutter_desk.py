@@ -377,6 +377,7 @@ class HutterDesk(e2e.DeskHarness, unittest.TestCase):
 
     def test_g_pages_and_public_copy(self):
         for path, kind, text in (("/", "text/html", b"Nullcline"), ("/hutter", "text/html", b"join.txt"),
+                                 ("/sim", "text/html", b"uncalibrated constants"),
                                  ("/hutter/join.txt", "text/plain", b"ASK FIRST"),
                                  ("/hutter/app.js", "text/javascript", b"textContent")):
             with urllib.request.urlopen(self.base + path, timeout=30) as r:
