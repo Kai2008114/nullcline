@@ -15,8 +15,8 @@ wasm32-unknown-unknown target, or any other WebAssembly compiler. Ask before
 installing anything.
 
 2. GET THE FILES
-  git clone https://github.com/Kai2008114/nullcline nullcline
-  git clone https://github.com/Kai2008114/nullcline-hutter nullcline-hutter
+  git clone https://github.com/taiwancapex/nullcline nullcline
+  git clone https://github.com/taiwancapex/nullcline-hutter nullcline-hutter
   cd nullcline
   node ../nullcline-hutter/unpack.mjs ../weights.bin
 weights.bin is the target: 9,530,220 bytes. ../nullcline-hutter/README.md describes

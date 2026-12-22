@@ -107,7 +107,7 @@ const taskName = (id) => WARMUPS[id]?.[0] ?? (id === "hutter-weights-1" ? "Main 
 const NONE = "\u2013";
 const number = (n) => el("td", { className: n ? "num" : "num soft", textContent: n ? bytes(n) : NONE });
 
-const RULES = "https://github.com/Kai2008114/nullcline/blob/main/causes/hutter/warmups.mjs";
+const RULES = "https://github.com/taiwancapex/nullcline/blob/main/causes/hutter/warmups.mjs";
 const specs = new Map(); // task id -> its <details>, kept so that a refresh does not close it
 function spec(task) {
   if (!specs.has(task.id)) {
