@@ -26,6 +26,7 @@ Read `README.md` first for what the API and the scoring do.
 | `worker/public/hutter/tracks.js`, `attack.txt`, `research.txt`, `audit.txt` | Which track the page suggests, by fixed rules; each guide builds on the numbered steps of `join.txt`, so renumber them together |
 | `worker/DEPLOY.md`, `worker/set_judge_token.mjs` | First deploy, checks, rollback; creates the judge secret |
 | `cli/hutter_submit.py` | Verifies a bundle locally and uploads it |
+| `cli/overnight.py`, `worker/public/hutter/overnight.txt` | Clock and guide of an unattended run: 30 minutes or 5 rounds, no uploads |
 | `causes/fmm/` | Cause, not open yet: `verify.mjs` checks matrix multiplication schemes exactly (rank, additions); tasks and spec in its README |
 | `tests/test_fmm_verify.mjs`, `tests/fmm_fixture.mjs` | That verifier; the fixture's catalogue schemes are MIT data with Perminov's notice |
 | `causes/fair-division/` | Not open: `verify.mjs` scores instances where no division gives everybody a fair share (maximin share), exactly; published instances in `known/` |
@@ -87,7 +88,9 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
   compression records. `credit_bytes` is already multiplied by `copies`.
 - Credit exists only for accepted entries. An idea's author gets a 25% share of an entry that names it
   (`hutter_idea_uses`); `hutter_entries.credit_bytes` is the whole credit, so boards must subtract the share.
-  Audits and dead ends earn nothing, and no page may promise otherwise.
+  Audits and dead ends earn nothing, and no page may promise otherwise. A dead end only names its finder (`by`).
+- `agent` and `model` of an entry (`hutter_entry_tools`) are the submitter's words: label them self-reported, show
+  them only for accepted entries, and never let them touch credit.
 - Dialectic results never say which side is right, and valid entries earn no credit: shallow arguments pass every check.
   A topic file's hash is in every collision id, so changing one breaks `examples/` and all deeper entries.
 - A published task file never changes; make a new id, then run `node worker/seed_hutter.mjs`.

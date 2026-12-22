@@ -1,6 +1,6 @@
 // Writes the target files of the warm-up tasks.
 //   node causes/hutter/warmups.mjs OUT_DIR [weights.bin]
-// weights.bin is the target of hutter-weights-1; only warmup-3-weights needs it.
+// weights.bin is the target of hutter-weights-1; the last two warm-ups need it.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { sha256 } from "./verify.mjs";
@@ -25,6 +25,12 @@ function rule110() {
 // The first layer's query projection: 192 x 192 weights, one int8 each.
 const slice = (weights) => weights.subarray(173496, 173496 + 192 * 192);
 
+// The query (192 x 192) and key (64 x 192) projections of layers 3, 7, 11 and 15, in the
+// order q3 k3 q7 k7 ..., row by row: the magnitude of each weight, 0 to 7, one byte each.
+const MATRICES = [[284256, 920668], [431936, 1043764], [579616, 1166860], [727296, 1289956]];
+const magnitudes = (weights) => Buffer.concat(MATRICES.flatMap(([query, key]) => [
+  weights.subarray(query, query + 192 * 192), weights.subarray(key, key + 64 * 192)])).map((v) => Math.abs((v << 24) >> 24));
+
 const [dir, weightsPath] = process.argv.slice(2);
 if (!dir) {
   console.error("usage: warmups.mjs OUT_DIR [weights.bin]");
@@ -32,11 +38,15 @@ if (!dir) {
 }
 mkdirSync(dir, { recursive: true });
 const targets = { "warmup-1-squares": squares(), "warmup-2-rule110": rule110() };
-if (weightsPath) targets["warmup-3-weights"] = slice(readFileSync(weightsPath));
+if (weightsPath) {
+  const weights = readFileSync(weightsPath);
+  targets["warmup-3-weights"] = slice(weights);
+  targets["warmup-4-magnitudes"] = magnitudes(weights);
+}
 for (const [id, data] of Object.entries(targets)) {
   const task = JSON.parse(readFileSync(new URL(`./tasks/${id}.json`, import.meta.url), "utf8"));
   if (data.length !== task.target_bytes || sha256(data) !== task.target_sha256) {
-    throw new Error(`${id}: the file does not match the task${id === "warmup-3-weights" ? "; is weights.bin right?" : ""}`);
+    throw new Error(`${id}: the file does not match the task${/-[34]-/.test(id) ? "; is weights.bin right?" : ""}`);
   }
   writeFileSync(join(dir, `${id}.bin`), data);
   console.log(`${id}.bin  ${data.length} bytes`);

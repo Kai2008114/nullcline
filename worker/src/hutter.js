@@ -23,6 +23,7 @@ const UPLOAD_SECONDS = 15 * 60; // an upload still unfinished after this is dead
 const KEEP_BROKEN_SECONDS = 7 * 86400; // a judge_error may be the judge's fault: DEPLOY.md says how to queue it again
 const HASH_RE = /^[0-9a-f]{64}$/;
 const COUNT_RE = /^[1-9]\d{0,9}$/;
+const TOOL_RE = /^[A-Za-z0-9][A-Za-z0-9 ._:+\/()-]{0,39}$/; // also in cli/hutter_submit.py
 
 const objectKey = (id) => `hutter/${id}`;
 
@@ -67,6 +68,15 @@ function parseSourceUrl(raw, optional) {
   return url.href;
 }
 
+// The name of an agent or a model, as the submitter states it.
+function toolName(query, name) {
+  const value = query.get(name)?.trim() || null;
+  if (value && !TOOL_RE.test(value)) {
+    throw new HttpError(400, "bad_tool", `${name} takes up to 40 letters, digits, spaces and . _ : + / ( ) -`);
+  }
+  return value;
+}
+
 // The author of an idea, as {id, handle}. An idea is an issue of the project titled
 // "idea: ...". GitHub names its author, so nobody can claim the idea of somebody else.
 async function ideaAuthor(env, idea) {
@@ -103,8 +113,8 @@ async function ideaAuthor(env, idea) {
 }
 
 // ---------------------------------------------------------------------------
-// POST /desk/hutter/submit?task=&decoder_bytes=&sha256=&source_url=&idea=
-// The body is the decoder module followed by the blob. `idea` is optional.
+// POST /desk/hutter/submit?task=&decoder_bytes=&sha256=&source_url=&idea=&agent=&model=
+// The body is the decoder module followed by the blob. The last three are optional.
 
 async function receive(request, url, env, session) {
   const query = url.searchParams;
@@ -116,6 +126,7 @@ async function receive(request, url, env, session) {
   const taskId = query.get("task") ?? "";
   const sourceUrl = parseSourceUrl(query.get("source_url"), isWarmup(taskId));
   const idea = query.get("idea") ? count(query.get("idea"), "idea") : null;
+  const agent = toolName(query, "agent"), model = toolName(query, "model");
   const total = count(request.headers.get("content-length"), "content-length");
   if (decoderBytes >= total) {
     throw new HttpError(400, "bad_request", "the body must hold the decoder and then the blob");
@@ -176,6 +187,16 @@ async function receive(request, url, env, session) {
         + `${MAX_TIMEOUTS_PER_DAY} timeouts or judge errors and ${MAX_TRIES_PER_DAY} tries a day`);
   }
 
+  if (agent || model) {
+    try {
+      await env.DB.prepare("INSERT INTO hutter_entry_tools VALUES (?1, ?2, ?3)").bind(id, agent, model).run();
+    } catch (err) {
+      // Or the reservation would block a second try until it expires.
+      await env.DB.prepare(
+        "UPDATE hutter_entries SET status = 'failed', reason = 'upload_failed' WHERE id = ?1").bind(id).run();
+      throw err;
+    }
+  }
   if (idea) {
     // After the reservation, so the daily limit also bounds the requests to GitHub.
     try {
@@ -400,10 +421,15 @@ async function summary(env, slug) {
     env.DB.prepare(
       `SELECT t.task_json, ${warmup("t.id")} AS warmup, COALESCE(MIN(b.total_bytes), t.baseline_bytes) AS best_bytes,
               COUNT(DISTINCT b.github_id) AS solvers,
-              (SELECT v.id FROM hutter_entries v WHERE v.task_id = t.id AND v.status = 'verified'
-                  AND NOT ${warmup("t.id")} ORDER BY v.total_bytes LIMIT 1) AS best_entry_id,
+              CASE WHEN NOT ${warmup("t.id")} THEN w.id END AS best_entry_id,
+              wa.handle AS best_by, wt.agent AS best_agent, wt.model AS best_model,
               (SELECT COUNT(*) FROM hutter_entries p WHERE p.task_id = t.id AND p.status = 'pending') AS pending
          FROM hutter_tasks t LEFT JOIN hutter_entries b ON b.task_id = t.id AND b.status = 'verified'
+              LEFT JOIN (SELECT id, task_id, github_id,
+                                ROW_NUMBER() OVER (PARTITION BY task_id ORDER BY total_bytes, queue_no) AS place
+                           FROM hutter_entries WHERE status = 'verified') w ON w.task_id = t.id AND w.place = 1
+              LEFT JOIN accounts wa ON wa.github_id = w.github_id
+              LEFT JOIN hutter_entry_tools wt ON wt.entry_id = w.id
         WHERE ${inCause("t.id")}
         GROUP BY t.id ORDER BY t.id`).bind(slug),
     // Warm-ups are left out, or a busy day of them would push the real entries off the list.
@@ -417,9 +443,12 @@ async function summary(env, slug) {
               e.credit_bytes,
               CASE WHEN e.status = 'verified' THEN u.idea END AS idea,
               CASE WHEN e.status = 'verified' THEN i.handle END AS idea_by,
+              CASE WHEN e.status = 'verified' THEN m.agent END AS agent,
+              CASE WHEN e.status = 'verified' THEN m.model END AS model,
               ${SHARE} AS idea_credit_bytes
          FROM ${WITH_IDEA} JOIN accounts a ON a.github_id = e.github_id
               LEFT JOIN accounts i ON i.github_id = u.github_id
+              LEFT JOIN hutter_entry_tools m ON m.entry_id = e.id
         WHERE e.judged_at IS NOT NULL AND NOT ${warmup("e.task_id")} AND ${inCause("e.task_id")}
         ORDER BY e.judged_at DESC, e.id DESC LIMIT 50`).bind(slug),
     env.DB.prepare(

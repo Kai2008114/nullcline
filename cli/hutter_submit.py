@@ -12,6 +12,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -19,6 +20,8 @@ import tempfile
 import nullcline_worker as nc
 
 VERIFY = os.path.join(nc.HERE, "..", "causes", "hutter", "verify.mjs")
+
+TOOL = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._:+/()-]{0,39}")  # as in worker/src/hutter.js
 
 
 def main(argv=None):
@@ -28,6 +31,9 @@ def main(argv=None):
         ap.add_argument("--" + name)
     ap.add_argument("--idea", type=int, metavar="ISSUE",
                     help="number of the idea you built on; its author gets 25%% of the credit")
+    for name in ("agent", "model"):
+        ap.add_argument("--" + name, help="the %s that made this entry, optional; shown publicly as "
+                        "self-reported" % name)
     ap.add_argument("--cause", help="slug of a hosted cause; leave out for Hutter")
     ap.add_argument("--status", type=int, metavar="ENTRY", help="show one of your entries and stop")
     a = ap.parse_args(argv)
@@ -52,6 +58,9 @@ def main(argv=None):
         ap.error("--task, --decoder and --blob are required")
     if not a.source_url and not a.task.startswith("warmup-"):
         ap.error("--source-url is required, except for warm-ups")
+    for name in ("agent", "model"):
+        if getattr(a, name) and not TOOL.fullmatch(getattr(a, name)):
+            ap.error("--%s takes up to 40 letters, digits, spaces and . _ : + / ( ) -" % name)
 
     try:
         tasks = {t["id"]: t for t in desk.call(
@@ -85,7 +94,7 @@ def main(argv=None):
         reply = desk.call("POST", "/desk/hutter/submit", {
             "task": a.task, "decoder_bytes": len(decoder),
             "sha256": hashlib.sha256(bundle).hexdigest(), "source_url": a.source_url or "",
-            **({"idea": a.idea} if a.idea else {})},
+            **{k: getattr(a, k) for k in ("idea", "agent", "model") if getattr(a, k)}},
             raw=bundle, attempts=1)
     except nc.DeskError as e:
         print("Desk error: %s" % e, file=sys.stderr)

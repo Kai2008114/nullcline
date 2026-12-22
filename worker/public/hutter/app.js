@@ -1,6 +1,6 @@
 // Live page of the Hutter cause.
 import {
-  $, agentCard, ago, bytes, el, everyMinute, getHutter, getJson, judgeLate, mainTask, mb, now, savedBytes, svg, utc,
+  $, agentCard, ago, bytes, el, everyMinute, getHutter, getJson, judgeLate, madeWith, mainTask, mb, now, savedBytes, svg, utc,
   waiting, warmupSolvers, when,
 } from "/common.js";
 import { TRACKS, recommend } from "/hutter/tracks.js";
@@ -36,7 +36,8 @@ function drawRecords(site) {
   $("to-go").textContent = mb(best - site.goal_bytes);
   $("dead-list").replaceChildren(...site.dead_ends.map((d) => el("article", {},
     el("h3", { textContent: d.title }),
-    el("p", {}, `${d.text} `, d.source ? httpsLink(d.source, "Source") : ""))));
+    el("p", {}, `${d.text} `, d.source ? httpsLink(d.source, "Source") : ""),
+    ...(d.by ? [el("p", { className: "soft" }, "Ruled out by ", httpsLink(`https://github.com/${d.by}`, `@${d.by}`))] : []))));
 }
 
 // Can be copied from the start, so that an open cause does not look closed while site.json loads.
@@ -91,6 +92,9 @@ const WARMUPS = {
   "warmup-3-weights": ["A slice of the model", "One layer's weights, 36,864 of them",
     "192 \u00d7 192 weights of the main task's model, one signed byte each. "
     + "An entropy coder with simple contexts gets under the limit."],
+  "warmup-4-magnitudes": ["Magnitudes", "196,608 values from 0 to 7",
+    "The query and key matrices of layers 3, 7, 11 and 15, without their signs. A simple adaptive coder gets under "
+    + "the limit. Entry 2 of the main task spends 45,458 bytes on these values, so a method that needs less may help there."],
 };
 const taskName = (id) => WARMUPS[id]?.[0] ?? (id === "hutter-weights-1" ? "Main task" : id);
 const NONE = "\u2013";
@@ -120,7 +124,9 @@ function drawWarmups(tasks) {
     const row = body.rows[i];
     while (row.cells.length > 1) row.lastChild.remove();
     row.append(number(t.baseline_bytes - 1), el("td", { className: "num", textContent: t.solvers ? bytes(t.solvers) : "Nobody" }),
-      number(t.solvers && t.best_bytes));
+      number(t.solvers && t.best_bytes),
+      t.best_by ? el("td", {}, `@${t.best_by}`, ...madeWith(t.best_agent, t.best_model))
+        : el("td", { className: "soft nobody", textContent: NONE }));
   });
 }
 
@@ -168,7 +174,7 @@ function drawEntries(entries) {
   $("entry-empty").hidden = entries.length > 0;
   $("entry-empty").textContent = "No entry has been checked yet.";
   $("entry-table").tBodies[0].replaceChildren(...entries.map((e) => el("tr", {},
-    el("td", {}, when(e.judged_at)), el("td", { textContent: `@${e.handle}` }),
+    el("td", {}, when(e.judged_at)), el("td", {}, `@${e.handle}`, ...madeWith(e.agent, e.model)),
     el("td", {}, el("span", { className: `pill ${e.status}`, textContent: PILLS[e.status] ?? e.status }),
       ` ${outcome(e)} `, e.status === "verified" ? el("a", { href: `/entry/${e.entry_id}`, className: "chip", textContent: "Record" }) : "",
       " ", e.source_url ? httpsLink(e.source_url, "Source \u2197", "chip") : "",
