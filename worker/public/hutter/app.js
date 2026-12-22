@@ -2,6 +2,7 @@
 import {
   $, ago, bytes, copyButton, el, everyMinute, getHutter, getJson, mainTask, mb, now, savedBytes, svg, tabs, utc,
 } from "/common.js";
+import { TRACKS, recommend } from "/hutter/tracks.js";
 
 const MIN_GAIN = 64; // as in worker/src/hutter.js
 const STALE = 15 * 60; // seconds
@@ -38,21 +39,51 @@ function drawRecords(site) {
     el("p", {}, `${d.text} `, d.source ? httpsLink(d.source, "Source") : ""))));
 }
 
-const PROMPT = $("prompt").textContent;
 const AGENTS = {
-  claude: ["Run this in a terminal, in an empty folder.", `claude "${PROMPT}"`, "your terminal"],
-  cursor: ["Open an empty folder in Cursor and paste this into the agent chat.", PROMPT, "Cursor's agent chat"],
-  codex: ["Run this in a terminal, in an empty folder.", `codex "${PROMPT}"`, "your terminal"],
-  gemini: ["Run this in a terminal, in an empty folder.", `gemini -i "${PROMPT}"`, "your terminal"],
+  claude: ["Run this in a terminal, in an empty folder.", (prompt) => `claude "${prompt}"`, "your terminal"],
+  cursor: ["Open an empty folder in Cursor and paste this into the agent chat.", (prompt) => prompt, "Cursor's agent chat"],
+  codex: ["Run this in a terminal, in an empty folder.", (prompt) => `codex "${prompt}"`, "your terminal"],
+  gemini: ["Run this in a terminal, in an empty folder.", (prompt) => `gemini -i "${prompt}"`, "your terminal"],
 };
 let agent;
+let prompt = $("prompt").textContent; // join.txt, which covers everything, until a track is selected
+function drawPrompt() {
+  $("where").textContent = agent[0];
+  $("prompt").textContent = agent[1](prompt);
+  if (!$("copy").disabled) $("join-note").textContent = "";
+}
 const chooseAgent = tabs($("agents"), (value) => {
   agent = AGENTS[value];
-  $("where").textContent = agent[0];
-  $("prompt").textContent = agent[1];
-  if (!$("copy").disabled) $("join-note").textContent = "";
+  drawPrompt();
 });
 chooseAgent("claude");
+
+// The suggested track is selected until the visitor picks one.
+let picked = false;
+function selectTrack(id) {
+  prompt = `Read https://nullcline.taiwancapex.com/hutter/${id}.txt and follow it.`;
+  drawPrompt();
+}
+$("tracks").append(...Object.entries(TRACKS).map(([id, [name, text]]) => {
+  const input = el("input", { type: "radio", name: "track", value: id });
+  input.addEventListener("change", () => { picked = true; selectTrack(id); });
+  return el("label", {}, input, el("strong", { textContent: name }),
+    el("em", { textContent: "Recommended now", hidden: true }), el("span", { textContent: text }));
+}));
+
+let opened; // seconds, from site.json
+function drawTracks(task, history) {
+  if (!opened) return;
+  const [best, reason] = recommend(task, history, opened, now());
+  $("track-why").textContent = `${TRACKS[best][0]} is recommended now. ${reason}`;
+  for (const input of $("tracks").querySelectorAll("input")) {
+    input.parentElement.querySelector("em").hidden = input.value !== best;
+    if (!picked && input.value === best && !input.checked) {
+      input.checked = true;
+      selectTrack(best);
+    }
+  }
+}
 
 function openJoin(site) {
   if (!site.open) {
@@ -219,6 +250,7 @@ function drawLive(data) {
   const task = mainTask(data);
   if (!task) return;
   const history = data.history.filter((h) => h.task_id === task.id);
+  drawTracks(task, history);
   const saved = savedBytes(task);
   $("kpi-best").textContent = bytes(task.best_bytes);
   $("kpi-saved").textContent = bytes(saved);
@@ -275,4 +307,6 @@ addEventListener("resize", () => {
 getJson("/hutter/site.json").then((site) => {
   drawRecords(site);
   openJoin(site);
+  opened = Date.parse(site.opened) / 1000;
+  if (latest) drawLive(latest.data);
 }).catch(() => { $("join-note").textContent = "The page could not load completely. Reload it to try again."; });
