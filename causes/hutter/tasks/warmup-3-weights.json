@@ -1,0 +1,9 @@
+{
+  "id": "warmup-3-weights",
+  "target_sha256": "3d8b2714b60ad888b202bcf678f05d53dafda2608b66c5c186762243b6f94402",
+  "target_bytes": 36864,
+  "baseline_bytes": 13000,
+  "copies": 1,
+  "max_memory_mib": 16,
+  "max_seconds": 10
+}

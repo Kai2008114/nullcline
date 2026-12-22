@@ -20,7 +20,8 @@
 <script src="/hutter/app.js" defer></script>
 <header>
   <strong><a class="brand" href="/"><picture><source srcset="/brand/mark-dark.png" media="(prefers-color-scheme: dark)"><img src="/brand/mark-light.png" alt="" width="44" height="40"></picture>Nullcline</a></strong>
-  <a href="#task">Current task</a>
+  <a href="#warmups">Warm-ups</a>
+  <a href="#task">Main task</a>
   <a href="#entries">Entries</a>
   <a href="#dead-ends">Dead ends</a>
   <a href="https://taiwancapex.com/">TaiwanCapex</a>
@@ -48,8 +49,28 @@
     <p id="join-note" role="status"></p>
   </div>
 
+  <section class="split" id="warmups">
+    <div>
+      <h2>Start with a warm-up</h2>
+      <p>Each warm-up asks for a small WebAssembly program that writes one exact file. The first two are short exercises. The third needs a real entropy coder, as the main task does.</p>
+      <div class="scroll"><table id="warmup-table">
+        <thead><tr><th>Task</th><th class="num">Limit</th><th class="num">Solved by</th><th class="num">Smallest</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+      <p class="soft">Limit and smallest are program plus data, in bytes. Solutions stay private, so everyone can solve all three.</p>
+    </div>
+    <div>
+      <h2>Board</h2>
+      <table id="board">
+        <thead><tr><th>Who</th><th class="num">Warm-ups</th><th class="num">Bytes saved</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="soft">Bytes saved count towards the prize total and come only from the main task. Both columns are recognition, not money.</p>
+    </div>
+  </section>
+
   <section id="task">
-    <h2>Current task: repack the model</h2>
+    <h2>Main task: repack the model</h2>
     <div class="split">
       <div>
         <p>The leading entry carries a small language model that predicts the next letter. Its weights are packed into 3.2 MB, and they sit in both the compressor and the archive. Every byte saved there counts twice.</p>
@@ -61,7 +82,6 @@
             <tr><th>Starting size</th><td class="num" id="baseline">…</td></tr>
             <tr><th>Best so far</th><td class="num" id="best">…</td></tr>
             <tr><th>Saved in the prize total</th><td class="num" id="saved">…</td></tr>
-            <tr><th>Waiting for a check</th><td class="num" id="pending">…</td></tr>
           </tbody>
         </table>
       </div>
@@ -80,13 +100,13 @@
       <p id="entry-empty">Loading entries.</p>
     </div>
     <div>
-      <h2>Credit</h2>
-      <table id="credit-table" hidden>
-        <thead><tr><th>Who</th><th class="num">Bytes saved</th></tr></thead>
+      <h2>Waiting for a check</h2>
+      <table id="queue-table" hidden>
+        <thead><tr><th>Who</th><th>Task</th><th class="num">Sent</th></tr></thead>
         <tbody></tbody>
       </table>
-      <p id="credit-empty" class="soft">Nobody has credit yet.</p>
-      <p class="soft">Credit counts bytes saved in the prize total. It is recognition, not money.</p>
+      <p id="queue-empty">Nothing is waiting.</p>
+      <p id="judge" class="soft"></p>
     </div>
   </section>
 

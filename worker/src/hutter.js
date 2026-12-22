@@ -16,9 +16,15 @@ const COUNT_RE = /^[1-9]\d{0,9}$/;
 
 const objectKey = (id) => `hutter/${id}`;
 
-// The smallest verified total so far, or the baseline.
-const BEST_TOTAL = `COALESCE((SELECT MIN(b.total_bytes) FROM hutter_entries b
-  WHERE b.task_id = t.id AND b.status = 'verified'), t.baseline_bytes)`;
+// Warm-ups are tasks for newcomers. Everyone can solve one: an account only competes
+// with its own best, earns no byte credit, and its solution is never published.
+const isWarmup = (id) => id.startsWith("warmup-");
+const warmup = (column) => `(substr(${column}, 1, 7) = 'warmup-')`;
+
+// The total to beat: the smallest verified one, or the baseline. `account` is SQL.
+const best = (account) => `COALESCE((SELECT MIN(b.total_bytes) FROM hutter_entries b
+  WHERE b.task_id = t.id AND b.status = 'verified'
+    AND (NOT ${warmup("t.id")} OR b.github_id = ${account})), t.baseline_bytes)`;
 const NEXT_PENDING = `(SELECT id FROM hutter_entries WHERE status = 'pending'
   ORDER BY queue_no LIMIT 1)`;
 
@@ -27,7 +33,8 @@ function count(raw, name) {
   return Number(raw);
 }
 
-function parseSourceUrl(raw) {
+function parseSourceUrl(raw, optional) {
+  if (optional && !raw) return "";
   let url;
   try {
     url = new URL(raw ?? "");
@@ -51,17 +58,19 @@ async function receive(request, url, env, session) {
     throw new HttpError(400, "bad_hash", "sha256 must be 64 lowercase hex characters");
   }
   const decoderBytes = count(query.get("decoder_bytes"), "decoder_bytes");
-  const sourceUrl = parseSourceUrl(query.get("source_url"));
+  const taskId = query.get("task") ?? "";
+  const sourceUrl = parseSourceUrl(query.get("source_url"), isWarmup(taskId));
   const total = count(request.headers.get("content-length"), "content-length");
   if (decoderBytes >= total) {
     throw new HttpError(400, "bad_request", "the body must hold the decoder and then the blob");
   }
-  const task = await env.DB.prepare(`SELECT t.id, ${BEST_TOTAL} AS best FROM hutter_tasks t WHERE t.id = ?1`)
-    .bind(query.get("task") ?? "").first();
+  const task = await env.DB.prepare(`SELECT t.id, ${best("?2")} AS best FROM hutter_tasks t WHERE t.id = ?1`)
+    .bind(taskId, session.github_id).first();
   if (!task) throw new HttpError(404, "no_task", "no such task");
   // This also caps the size of an upload.
-  if (total > task.best - MIN_GAIN) {
-    throw new HttpError(422, "no_gain", `decoder and blob must total at most ${task.best - MIN_GAIN} bytes`);
+  const limit = task.best - (isWarmup(taskId) ? 1 : MIN_GAIN);
+  if (total > limit) {
+    throw new HttpError(422, "no_gain", `decoder and blob must total at most ${limit} bytes`);
   }
 
   const now = nowSeconds();
@@ -155,11 +164,17 @@ export async function requireJudge(request, env) {
   }
 }
 
-export async function judgeNext({ env }) {
+export async function judgeNext({ env, ctx }) {
+  await env.DB.prepare(
+    `INSERT INTO hutter_judge VALUES (1, ?1)
+       ON CONFLICT (id) DO UPDATE SET last_seen_at = excluded.last_seen_at`).bind(nowSeconds()).run();
   const row = await env.DB.prepare(
     `SELECT e.id AS entry_id, e.decoder_bytes, e.total_bytes, e.bundle_sha256, t.task_json
        FROM hutter_entries e JOIN hutter_tasks t ON t.id = e.task_id WHERE e.id = ${NEXT_PENDING}`).first();
-  if (!row) return json({ entry: null });
+  if (!row) {
+    ctx.waitUntil(publishSnapshot(env)); // shows spectators that the judge is alive
+    return json({ entry: null });
+  }
   const { task_json, ...entry } = row;
   return json({ entry: { ...entry, task: JSON.parse(task_json) } });
 }
@@ -217,13 +232,14 @@ export async function judgeVerdict({ request, env, ctx }) {
     // data can sit inside the decoder.
     update = env.DB.prepare(
       `UPDATE hutter_entries AS e
-          SET status = CASE WHEN e.total_bytes <= s.best - ?4 THEN 'verified' ELSE 'superseded' END,
-              credit_bytes = CASE WHEN e.total_bytes <= s.best - ?4
+          SET status = CASE WHEN e.total_bytes <= s.max_total THEN 'verified' ELSE 'superseded' END,
+              credit_bytes = CASE WHEN e.total_bytes <= s.max_total AND NOT s.warmup
                 THEN s.copies * (s.best - e.total_bytes) ELSE 0 END,
               state_hash = ?2, judged_at = ?3
-         FROM (SELECT t.id AS task_id, t.copies, ${BEST_TOTAL} AS best
-                 FROM hutter_tasks t) AS s
-        WHERE s.task_id = e.task_id AND e.id = ?1 AND e.id = ${NEXT_PENDING}
+         FROM (SELECT id, warmup, copies, best, best - CASE WHEN warmup THEN 1 ELSE ?4 END AS max_total
+                 FROM (SELECT x.id, ${warmup("t.id")} AS warmup, t.copies, ${best("x.github_id")} AS best
+                         FROM hutter_entries x JOIN hutter_tasks t ON t.id = x.task_id WHERE x.id = ?1)) AS s
+        WHERE s.id = e.id AND e.id = ${NEXT_PENDING}
        RETURNING status, credit_bytes`,
     ).bind(id, body.state_hash, now, MIN_GAIN);
   } else {
@@ -238,16 +254,20 @@ export async function judgeVerdict({ request, env, ctx }) {
 }
 
 // ---------------------------------------------------------------------------
-// Public. Pending entries appear only as a number, so nobody can copy one.
+// Public. A pending entry shows who sent it, for which task and when. Its size, hash
+// and source stay private, so nobody can copy it and be credited first.
 
 export async function hutterSummary({ env }) {
-  const [tasks, entries, leaderboard, history] = await env.DB.batch([
+  const [tasks, entries, leaderboard, history, queue, judge] = await env.DB.batch([
     env.DB.prepare(
-      `SELECT t.task_json, ${BEST_TOTAL} AS best_bytes,
-              (SELECT b.id FROM hutter_entries b WHERE b.task_id = t.id AND b.status = 'verified'
-                ORDER BY b.total_bytes LIMIT 1) AS best_entry_id,
-              (SELECT COUNT(*) FROM hutter_entries b WHERE b.task_id = t.id AND b.status = 'pending') AS pending
-         FROM hutter_tasks t ORDER BY t.id`),
+      `SELECT t.task_json, ${warmup("t.id")} AS warmup, COALESCE(MIN(b.total_bytes), t.baseline_bytes) AS best_bytes,
+              COUNT(DISTINCT b.github_id) AS solvers,
+              (SELECT v.id FROM hutter_entries v WHERE v.task_id = t.id AND v.status = 'verified'
+                  AND NOT ${warmup("t.id")} ORDER BY v.total_bytes LIMIT 1) AS best_entry_id,
+              (SELECT COUNT(*) FROM hutter_entries p WHERE p.task_id = t.id AND p.status = 'pending') AS pending
+         FROM hutter_tasks t LEFT JOIN hutter_entries b ON b.task_id = t.id AND b.status = 'verified'
+        GROUP BY t.id ORDER BY t.id`),
+    // Warm-ups are left out, or a busy day of them would push the real entries off the list.
     env.DB.prepare(
       `SELECT e.id AS entry_id, e.task_id, a.handle, e.status, e.reason, e.judged_at,
               CASE WHEN e.status = 'verified' THEN e.decoder_bytes END AS decoder_bytes,
@@ -257,21 +277,29 @@ export async function hutterSummary({ env }) {
               CASE WHEN e.status = 'verified' THEN e.state_hash END AS state_hash,
               e.credit_bytes
          FROM hutter_entries e JOIN accounts a ON a.github_id = e.github_id
-        WHERE e.judged_at IS NOT NULL ORDER BY e.judged_at DESC, e.id DESC LIMIT 50`),
+        WHERE e.judged_at IS NOT NULL AND NOT ${warmup("e.task_id")}
+        ORDER BY e.judged_at DESC, e.id DESC LIMIT 50`),
     env.DB.prepare(
-      `SELECT a.handle, SUM(e.credit_bytes) AS credit_bytes, COUNT(*) AS verified_entries
+      `SELECT a.handle, SUM(e.credit_bytes) AS credit_bytes, SUM(NOT ${warmup("e.task_id")}) AS verified_entries,
+              COUNT(DISTINCT CASE WHEN ${warmup("e.task_id")} THEN e.task_id END) AS warmups
          FROM hutter_entries e JOIN accounts a ON a.github_id = e.github_id
         WHERE e.status = 'verified' GROUP BY e.github_id
-        ORDER BY credit_bytes DESC, a.handle LIMIT 50`),
+        ORDER BY credit_bytes DESC, warmups DESC, MIN(e.judged_at), a.handle LIMIT 50`),
     env.DB.prepare(
       `SELECT * FROM (SELECT id AS entry_id, task_id, total_bytes, judged_at FROM hutter_entries
-         WHERE status = 'verified' ORDER BY queue_no DESC LIMIT 500) ORDER BY entry_id`),
+         WHERE status = 'verified' AND NOT ${warmup("task_id")} ORDER BY queue_no DESC LIMIT 500) ORDER BY entry_id`),
+    env.DB.prepare(
+      `SELECT a.handle, e.task_id, e.created_at FROM hutter_entries e JOIN accounts a ON a.github_id = e.github_id
+        WHERE e.status = 'pending' ORDER BY e.queue_no LIMIT 20`),
+    env.DB.prepare("SELECT last_seen_at FROM hutter_judge"),
   ]);
   return {
-    tasks: tasks.results.map(({ task_json, ...row }) => ({ ...JSON.parse(task_json), ...row })),
+    tasks: tasks.results.map(({ task_json, warmup: w, ...row }) => ({ ...JSON.parse(task_json), ...row, warmup: w === 1 })),
     entries: entries.results,
     leaderboard: leaderboard.results,
     history: history.results,
+    queue: queue.results,
+    judge_seen_at: judge.results[0]?.last_seen_at ?? null,
   };
 }
 
@@ -289,7 +317,12 @@ async function publishSnapshot(env) {
 }
 
 // GET /api/hutter/bundle?entry=  (verified entries, so others can build on them)
-export const hutterBundle = ({ url, env }) => bundle(env, count(url.searchParams.get("entry"), "entry"), "verified");
+export async function hutterBundle({ url, env }) {
+  const id = count(url.searchParams.get("entry"), "entry");
+  const row = await env.DB.prepare("SELECT task_id FROM hutter_entries WHERE id = ?1").bind(id).first();
+  if (row && isWarmup(row.task_id)) throw new HttpError(404, "no_entry", "warm-up solutions are not published");
+  return bundle(env, id, "verified");
+}
 
 // ---------------------------------------------------------------------------
 // Hourly: refreshes the public copy and removes bundles that a crash or a failed delete left without a live

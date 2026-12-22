@@ -1,0 +1,6 @@
+[build]
+target = "wasm32-unknown-unknown"
+
+# The verifier requires a declared maximum. This is 16 MiB, the limit of the warm-ups.
+[target.wasm32-unknown-unknown]
+rustflags = ["-C", "link-arg=--max-memory=16777216", "-C", "link-arg=-zstack-size=65536"]

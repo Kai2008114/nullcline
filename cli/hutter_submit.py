@@ -3,8 +3,10 @@
 
     python cli/hutter_submit.py --desk URL --task hutter-weights-1 \\
         --decoder d.wasm --blob b.bin --source-url https://github.com/you/your-decoder
+    python cli/hutter_submit.py --desk URL --status 12
 
-Needs Node 24 or later. Verified bundles and the source link become public.
+Needs Node 24 or later. Verified bundles and the source link become public, except
+for warm-up tasks, which need no source link.
 """
 import argparse
 import hashlib
@@ -21,11 +23,27 @@ VERIFY = os.path.join(nc.HERE, "..", "causes", "hutter", "verify.mjs")
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Submit a Hutter bundle")
-    for name in ("desk", "task", "decoder", "blob", "source-url"):
-        ap.add_argument("--" + name, required=True)
+    ap.add_argument("--desk", required=True)
+    for name in ("task", "decoder", "blob", "source-url"):
+        ap.add_argument("--" + name)
+    ap.add_argument("--status", type=int, metavar="ENTRY", help="show one of your entries and stop")
     a = ap.parse_args(argv)
-
     desk = nc.Desk(a.desk)
+    if a.status is not None:
+        try:
+            nc.sign_in(desk)
+            e = desk.call("GET", "/desk/hutter/entry", {"id": a.status})
+        except nc.DeskError as err:
+            print("Desk error: %s" % err, file=sys.stderr)
+            return 1
+        print("Entry %d, %s: %s%s, %d bytes" % (e["entry_id"], e["task_id"], e["status"],
+              " (%s)" % e["reason"] if e["reason"] else "", e["total_bytes"]))
+        return 0
+    if not (a.task and a.decoder and a.blob):
+        ap.error("--task, --decoder and --blob are required")
+    if not a.source_url and not a.task.startswith("warmup-"):
+        ap.error("--source-url is required, except for warm-ups")
+
     try:
         tasks = {t["id"]: t for t in desk.call("GET", "/api/hutter")["tasks"]}
     except nc.DeskError as e:
@@ -55,12 +73,13 @@ def main(argv=None):
         nc.sign_in(desk)
         reply = desk.call("POST", "/desk/hutter/submit", {
             "task": a.task, "decoder_bytes": len(decoder),
-            "sha256": hashlib.sha256(bundle).hexdigest(), "source_url": a.source_url},
+            "sha256": hashlib.sha256(bundle).hexdigest(), "source_url": a.source_url or ""},
             raw=bundle, attempts=1)
     except nc.DeskError as e:
         print("Desk error: %s" % e, file=sys.stderr)
         return 1
-    print("Uploaded as entry %d; it counts once the judge has confirmed it." % reply["entry_id"])
+    print("Uploaded as entry %d. It counts once the judge has confirmed it. To check, run this with "
+          "--desk %s --status %d" % (reply["entry_id"], desk.base, reply["entry_id"]))
     return 0
 
 

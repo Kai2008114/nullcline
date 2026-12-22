@@ -23,7 +23,8 @@ SOURCE = "https://example.com/source"
 TASK = {"id": "fixture-fill", "target_sha256": hashlib.sha256(b"A" * 100000).hexdigest(),
         "target_bytes": 100000, "baseline_bytes": 1000,
         "copies": 2, "max_memory_mib": 1, "max_seconds": 2}
-TASK_JSON = json.dumps(TASK, sort_keys=True, separators=(",", ":"))
+TASKS = [(t, json.dumps(t, sort_keys=True, separators=(",", ":")))
+         for t in (TASK, dict(TASK, id="warmup-fixture", copies=1))]
 
 
 def make_decoder(options="{}"):
@@ -39,8 +40,8 @@ def padded(decoder, extra):
 
 
 class HutterDesk(e2e.DeskHarness, unittest.TestCase):
-    extra_sql = "INSERT INTO hutter_tasks VALUES ('fixture-fill', '%s', '%s', 1000, 2);\n" % (
-        TASK_JSON, hashlib.sha256(TASK_JSON.encode()).hexdigest())
+    extra_sql = "".join("INSERT INTO hutter_tasks VALUES ('%s', '%s', '%s', 1000, %d);\n" % (
+        t["id"], text, hashlib.sha256(text.encode()).hexdigest(), t["copies"]) for t, text in TASKS)
     extra_vars = ("JUDGE_TOKEN:" + JUDGE_TOKEN,)
 
     @classmethod
@@ -88,9 +89,12 @@ class HutterDesk(e2e.DeskHarness, unittest.TestCase):
         worse = self.accept("bob", self.decoder, b"A" * 600)
         wrong = self.accept("mallory", self.decoder, b"B" * 100)
 
-        # Before judging: only a count is public.
+        # Before judging: who, which task and when are public, but nothing that helps a copy.
         public = self.call("GET", "/api/hutter")[1]
         self.assertEqual((public["tasks"][0]["pending"], public["entries"]), (3, []))
+        self.assertEqual([q["handle"] for q in public["queue"]], ["alice", "bob", "mallory"])
+        self.assertEqual(set(public["queue"][0]), {"handle", "task_id", "created_at"})
+        self.assertIsNone(public["judge_seen_at"])
         self.assertEqual(public["tasks"][0]["best_bytes"], 1000)
         self.assertEqual(self.raw("GET", "/api/hutter/bundle?entry=%d" % first)[0], 404)
         self.assertEqual(self.call("GET", "/desk/hutter/entry?id=%d" % first,
@@ -129,7 +133,9 @@ class HutterDesk(e2e.DeskHarness, unittest.TestCase):
         public = self.call("GET", "/api/hutter")[1]
         self.assertEqual((public["tasks"][0]["best_bytes"], public["tasks"][0]["best_entry_id"]), (total, first))
         self.assertEqual(public["leaderboard"],
-                         [{"handle": "alice", "credit_bytes": credit, "verified_entries": 1}])
+                         [{"handle": "alice", "credit_bytes": credit, "verified_entries": 1, "warmups": 0}])
+        self.assertEqual(public["queue"], [])
+        self.assertGreater(public["judge_seen_at"], 0)
         self.assertIsNone(next(e for e in public["entries"] if e["entry_id"] == wrong)["source_url"])
 
         # Moving blob bytes into the decoder must neither earn credit by itself nor
@@ -215,9 +221,9 @@ class HutterDesk(e2e.DeskHarness, unittest.TestCase):
                 with open(path, "wb") as f:
                     f.write(data)
 
-            def run(blob, task="fixture-fill"):
+            def run(blob, task="fixture-fill", source=("--source-url", SOURCE)):
                 r = subprocess.run(
-                    [sys.executable, SUBMIT, "--desk", self.base, "--task", task, "--source-url", SOURCE,
+                    [sys.executable, SUBMIT, "--desk", self.base, "--task", task, *source,
                      "--decoder", paths["d.wasm"], "--blob", paths[blob]], timeout=100,
                     env=dict(os.environ, NULLCLINE_CREDENTIALS=creds),
                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -233,7 +239,40 @@ class HutterDesk(e2e.DeskHarness, unittest.TestCase):
             self.assertIn("duplicate", out)
             code, out = run("good", "nope")
             self.assertEqual(code, 2, out)
+            code, out = run("good", "warmup-fixture", source=())
+            self.assertEqual(code, 0, out)
+            r = subprocess.run([sys.executable, SUBMIT, "--desk", self.base, "--status",
+                                out.split("--status ")[1].strip()], timeout=100,
+                               env=dict(os.environ, NULLCLINE_CREDENTIALS=creds), stdout=subprocess.PIPE)
+            self.assertIn(b"warmup-fixture: pending, ", r.stdout)
+            self.assertEqual(run("good", source=())[0], 2)
 
+
+    def test_h_warmups(self):
+        task = "warmup-fixture"
+        first = self.accept("greedy", self.decoder, b"AB", task=task, source="")
+        same = self.accept("bob", self.decoder, b"AB", task=task)  # identical bytes, another person
+        self.assertEqual(self.upload("greedy", self.decoder, b"AB", task=task)[1]["error"], "duplicate")
+        before = self.call("GET", "/api/hutter")[1]
+        self.judge()
+        for handle, entry_id in (("greedy", first), ("bob", same)):
+            got = self.entry(handle, entry_id)
+            self.assertEqual((got["status"], got["credit_bytes"]), ("verified", 0))
+        # Only the account's own best counts, and one byte is enough.
+        self.assertEqual(self.upload("greedy", self.decoder, b"AC", task=task)[1]["error"], "no_gain")
+        self.accept("greedy", self.decoder, b"A", task=task)
+        self.accept("mallory", self.decoder, b"A" * 400, task=task)
+        self.judge()
+        after = self.call("GET", "/api/hutter")[1]
+        got = next(t for t in after["tasks"] if t["id"] == task)
+        self.assertEqual((got["warmup"], got["solvers"], got["best_bytes"], got["best_entry_id"]),
+                         (True, 4, len(self.decoder) + 1, None))  # these three and grace, from test_d
+        board = {r["handle"]: (r["warmups"], r["credit_bytes"], r["verified_entries"]) for r in after["leaderboard"]}
+        self.assertEqual([board[h] for h in ("greedy", "bob", "mallory")], [(1, 0, 0)] * 3)
+        # Solutions stay private, and the main task's lists do not change.
+        self.assertEqual(self.raw("GET", "/api/hutter/bundle?entry=%d" % first)[0], 404)
+        self.assertEqual((after["entries"], after["history"]), (before["entries"], before["history"]))
+        self.assertEqual(self.upload("mallory", self.decoder, b"A", source="")[1]["error"], "bad_source_url")
 
     def test_g_pages_and_public_copy(self):
         for path, kind, text in (("/", "text/html", b"Nullcline"), ("/hutter", "text/html", b"join.txt"),
@@ -269,6 +308,23 @@ class Site(unittest.TestCase):
         site, join = json.loads(self.read("site.json")), self.read("join.txt")
         self.assertEqual(site["open"], "STATUS: NOT OPEN YET" not in join)
         self.assertNotIn("_REPO>", join)
+
+    def test_page_and_join_know_every_warmup(self):
+        tasks = os.path.join(e2e.ROOT, "causes", "hutter", "tasks")
+        names = [n for n in os.listdir(tasks) if n.startswith("warmup-")]
+        self.assertEqual(len(names), 3)
+        for name in names:
+            with open(os.path.join(tasks, name), encoding="utf-8") as f:
+                task = json.load(f)
+            self.assertIn('"%s"' % task["id"], self.read("app.js"))
+            self.assertRegex(self.read("join.txt"),
+                             r"%s +at most %s bytes" % (task["id"], "{:,}".format(task["baseline_bytes"] - 1)))
+
+    def test_warmup_targets_match_their_tasks(self):
+        with tempfile.TemporaryDirectory() as tmp:  # the script checks sizes and hashes itself
+            subprocess.run(["node", os.path.join(e2e.ROOT, "causes", "hutter", "warmups.mjs"), tmp],
+                           check=True, stdout=subprocess.DEVNULL)
+            self.assertEqual(len(os.listdir(tmp)), 2)
 
     def test_join_quotes_the_published_task(self):
         join = self.read("join.txt")

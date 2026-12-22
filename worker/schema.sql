@@ -101,9 +101,18 @@ CREATE TABLE IF NOT EXISTS hutter_entries (
   queue_no      INTEGER,                 -- set when the upload is complete; judging order
   judged_at     INTEGER
 );
-CREATE UNIQUE INDEX IF NOT EXISTS idx_hutter_entries_bundle
-  ON hutter_entries (task_id, bundle_sha256, decoder_bytes)
+DROP INDEX IF EXISTS idx_hutter_entries_bundle; -- before the warm-ups
+-- Everyone may solve a warm-up, and two people can find the same few bytes.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_hutter_entries_bundle_2
+  ON hutter_entries (task_id, bundle_sha256, decoder_bytes,
+                     CASE WHEN substr(task_id, 1, 7) = 'warmup-' THEN github_id ELSE 0 END)
   -- The judge's machine may be to blame for these two, so they can be sent again.
   WHERE status <> 'failed' AND COALESCE(reason, '') NOT IN ('timeout', 'decoder_crash');
 CREATE INDEX IF NOT EXISTS idx_hutter_entries_status ON hutter_entries (status, queue_no);
 CREATE INDEX IF NOT EXISTS idx_hutter_entries_github_id ON hutter_entries (github_id, created_at);
+
+-- When the judge last asked for work, so the page can say if it has stopped.
+CREATE TABLE IF NOT EXISTS hutter_judge (
+  id           INTEGER PRIMARY KEY CHECK (id = 1),
+  last_seen_at INTEGER NOT NULL
+);

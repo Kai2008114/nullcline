@@ -1,0 +1,9 @@
+{
+  "id": "warmup-1-squares",
+  "target_sha256": "d88078a9b5916b91835a78616284faf0c9b82e2911535bce09af523679334e65",
+  "target_bytes": 65536,
+  "baseline_bytes": 1024,
+  "copies": 1,
+  "max_memory_mib": 16,
+  "max_seconds": 10
+}

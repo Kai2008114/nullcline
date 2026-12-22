@@ -35,6 +35,10 @@ For the operator of `nullcline.taiwancapex.com`. Run everything from `worker/`.
 7. Start the judge: `gh variable set JUDGE_ENABLED --body true --repo OWNER/REPO`.
    GitHub may start it late, and stops schedules after 60 days without repository activity.
 
+## Later deploys
+
+If `schema.sql` or a seed file changed, load it as in step 3 before `npx wrangler@4 deploy`.
+
 ## Check
 
 - `/`, `/hutter`, `/hutter/join.txt` and `/api/hutter` answer 200.

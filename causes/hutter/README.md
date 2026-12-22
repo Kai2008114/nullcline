@@ -54,10 +54,23 @@ Task file:
 | Task | Target | Baseline |
 |---|---|---|
 | `tasks/hutter-weights-1.json` | Transformer weights of cmix-neif-brainfreeze, 9,530,220 B | 3,231,847 B |
+| `tasks/warmup-1-squares.json` | Formula, 65,536 B | 1,024 B |
+| `tasks/warmup-2-rule110.json` | Cellular automaton as text, 65,792 B | 1,024 B |
+| `tasks/warmup-3-weights.json` | 36,864 weights of the first task's target | 13,000 B |
 
-The target, the baseline blob and its decoder source are in the separate GPL-3.0
+The first task's target, its baseline blob and decoder source are in the separate GPL-3.0
 repository `nullcline-hutter`. Reaching the 1% award threshold from this task alone
 would take a blob about 14% smaller, so it is one contribution among several.
+
+### Warm-ups
+
+Tasks whose id starts with `warmup-` give newcomers a first result. They use the same
+verifier and judge, with other scoring: every account can solve each one, it only has to
+beat the baseline and then its own best by 1 byte, and it earns no byte credit. Solutions
+and source links are never published, and a source link is optional.
+
+`warmups.mjs` writes the target files. `starter/` is a small Rust decoder to build on.
+A warm-up baseline is a limit that is known to be reachable, not a measured entry.
 
 ### From upload to credit
 
@@ -67,7 +80,8 @@ python cli/hutter_submit.py --desk URL --task hutter-weights-1 --decoder d.wasm 
 
 1. The client verifies on your computer, then uploads decoder and blob as one bundle.
    It must already be at least 64 bytes smaller than the best verified one.
-2. The entry waits, visible to others only as a number.
+2. The entry waits in line. Others see who sent it, for which task and when, but not its
+   size, hash or source.
 3. The judge, run by the project, takes entries in the order they arrived and runs
    `verify.mjs` itself. No volunteer has to run a stranger's decoder.
 4. An exact entry that still saves 64 bytes becomes `verified`: bundle and source link

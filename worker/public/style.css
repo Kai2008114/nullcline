@@ -75,6 +75,10 @@ th, td { padding: .45rem 1rem .45rem 0; border-bottom: 1px solid var(--line); ve
 table ~ p, .scroll ~ p, button + p { margin-top: 1rem; }
 .join p:last-child:empty { display: none; }
 #entry-table td:nth-child(2) { white-space: nowrap; }
+.num:last-child { padding-right: 0; }
+.open-seat td { border: 2px dashed var(--strip); padding: .7rem .8rem; }
+.open-seat a { font-weight: 600; margin-right: .6rem; }
+.late { border-left: 4px solid var(--goal); padding-left: .8rem; }
 .num { text-align: right; white-space: nowrap; }
 details { margin-top: 1rem; }
 summary { cursor: pointer; padding: .4rem 0; }

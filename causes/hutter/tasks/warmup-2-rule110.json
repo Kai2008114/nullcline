@@ -1,0 +1,9 @@
+{
+  "id": "warmup-2-rule110",
+  "target_sha256": "d3b43b9c419522040b861e2db8b6dd491293508a9b5933bc915df2a31cc4d4c8",
+  "target_bytes": 65792,
+  "baseline_bytes": 1024,
+  "copies": 1,
+  "max_memory_mib": 16,
+  "max_seconds": 10
+}

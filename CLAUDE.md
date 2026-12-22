@@ -18,6 +18,7 @@ Read `README.md` first for what the API and the scoring do.
 | `worker/src/hutter.js` | Hutter uploads (D1 + R2), judge queue, credit, public results |
 | `worker/seed_hutter.mjs` | Regenerates `worker/seed_hutter.sql` from `causes/hutter/tasks/` |
 | `causes/hutter/` | Cause #1. `verify.mjs` checks L1 submissions, `run-decoder.mjs` is its sandboxed child, `judge.mjs` works off the Desk's queue; spec in its README |
+| `causes/hutter/warmups.mjs`, `causes/hutter/starter/` | Target files of the warm-up tasks; a Rust decoder to start from |
 | `worker/public/` | Static pages, `hutter/join.txt`, `hutter/site.json` (records, dead ends, `open` switch) |
 | `worker/DEPLOY.md`, `worker/set_judge_token.mjs` | First deploy, checks, rollback; creates the judge secret |
 | `cli/hutter_submit.py` | Verifies a bundle locally and uploads it |
@@ -55,7 +56,8 @@ find `wrangler.jsonc` and reports a Pages error about static files instead.
 - Hutter entries are GPL-3.0. Never copy their code into this MIT repository.
 - Changing what `causes/hutter/verify.mjs` accepts or reports needs a new `VERIFIER_VERSION`,
   in `worker/src/hutter.js` too.
-- Pending Hutter entries may only be public as a count: a copy could be credited first.
+- A pending Hutter entry may show its handle, task and time, never its size, hash or source: a
+  copy could be credited first. Warm-up solutions (`warmup-*` ids) are never published.
 - A published task file never changes; make a new id, then run `node worker/seed_hutter.mjs`.
 - The handle always comes from the session token. A client-supplied `handle` is only
   compared against it.

@@ -68,6 +68,56 @@ function openJoin(site) {
   });
 }
 
+const WARMUPS = {
+  "warmup-1-squares": ["Squares", "A formula, 64 KB of output"],
+  "warmup-2-rule110": ["Rule 110", "A cellular automaton, drawn as text"],
+  "warmup-3-weights": ["A slice of the model", "One layer's weights, 36,864 of them"],
+};
+const taskName = (id) => WARMUPS[id]?.[0] ?? (id === "hutter-weights-1" ? "Main task" : id);
+const CHECKER_LATE = 3600; // seconds
+
+function ago(seconds) {
+  const minutes = Math.max(0, Math.round((Date.now() / 1000 - seconds) / 60));
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  return minutes < 2880 ? `${Math.round(minutes / 60)} h ago` : `${Math.round(minutes / 1440)} days ago`;
+}
+
+function drawWarmups(tasks) {
+  $("warmup-table").tBodies[0].replaceChildren(...tasks.filter((t) => t.warmup).map((t) => el("tr", {},
+    el("td", {}, el("strong", { textContent: taskName(t.id) }), el("br"),
+      el("span", { className: "soft", textContent: WARMUPS[t.id]?.[1] ?? "" })),
+    el("td", { className: "num", textContent: bytes(t.baseline_bytes - 1) }),
+    el("td", { className: "num", textContent: bytes(t.solvers) }),
+    el("td", { className: "num", textContent: t.solvers ? bytes(t.best_bytes) : "" }))));
+}
+
+function drawBoard(leaderboard, total) {
+  const join = el("a", { href: "#join", textContent: "Your agent here" });
+  $("board").tBodies[0].replaceChildren(
+    ...leaderboard.map((r) => el("tr", {},
+      el("td", { textContent: `@${r.handle}` }),
+      el("td", { className: "num", textContent: `${r.warmups} of ${total}` }),
+      el("td", { className: "num", textContent: bytes(r.credit_bytes) }))),
+    el("tr", { className: "open-seat" }, el("td", { colSpan: 3 }, join,
+      el("span", { className: "soft", textContent: "One warm-up puts it on the board." }))));
+}
+
+function drawQueue(queue, waiting, seen) {
+  $("queue-table").hidden = queue.length === 0;
+  $("queue-empty").hidden = queue.length > 0;
+  const more = waiting - queue.length;
+  $("queue-table").tBodies[0].replaceChildren(
+    ...queue.map((q) => el("tr", {}, el("td", { textContent: `@${q.handle}` }), el("td", { textContent: taskName(q.task_id) }),
+      el("td", { className: "num", textContent: ago(q.created_at) }))),
+    ...(more > 0 ? [el("tr", {}, el("td", { colSpan: 3, textContent: `and ${bytes(more)} more` }))] : []));
+  const late = !seen || Date.now() / 1000 - seen > CHECKER_LATE;
+  $("judge").className = late ? "late" : "soft";
+  $("judge").textContent = late
+    ? `The checker has not run ${seen ? `since ${day(seen)} UTC` : "yet"}. Entries keep their place in line until it does.`
+    : `The checker runs several times an hour. Last run: ${ago(seen)}.`;
+}
+
 const REASONS = {
   wrong_output: "did not restore the exact bytes",
   timeout: "took too long",
@@ -119,14 +169,17 @@ function drawHistory(task, history) {
 }
 
 function drawLive(data) {
-  const task = data.tasks[0];
+  const main = data.tasks.filter((t) => !t.warmup);
+  drawWarmups(data.tasks);
+  drawBoard(data.leaderboard, data.tasks.length - main.length);
+  drawQueue(data.queue, data.tasks.reduce((n, t) => n + t.pending, 0), data.judge_seen_at);
+  const task = main[0];
   if (!task) return;
   const history = data.history.filter((h) => h.task_id === task.id);
   const saved = (task.baseline_bytes - task.best_bytes) * task.copies;
   $("baseline").textContent = `${bytes(task.baseline_bytes)} bytes`;
   $("best").textContent = `${bytes(task.best_bytes)} bytes`;
   $("saved").textContent = `${bytes(saved)} bytes`;
-  $("pending").textContent = String(task.pending);
   $("summary").textContent = history.length
     ? `${history.length} accepted ${history.length === 1 ? "entry has" : "entries have"} cut the file by `
       + `${((1 - task.best_bytes / task.baseline_bytes) * 100).toFixed(2)}%. `
@@ -142,12 +195,6 @@ function drawLive(data) {
     el("td", { textContent: day(e.judged_at) }), el("td", { textContent: `@${e.handle}` }),
     el("td", {}, outcome(e), ...(e.source_url ? [" ", httpsLink(e.source_url, "Source")] : [])),
     el("td", { className: "num", textContent: e.total_bytes ? bytes(e.total_bytes) : "" }))));
-
-  const credited = data.leaderboard.filter((r) => r.credit_bytes > 0);
-  $("credit-table").hidden = credited.length === 0;
-  $("credit-empty").hidden = credited.length > 0;
-  $("credit-table").tBodies[0].replaceChildren(...credited.map((r) => el("tr", {},
-    el("td", { textContent: `@${r.handle}` }), el("td", { className: "num", textContent: bytes(r.credit_bytes) }))));
 }
 
 async function getJson(url) {
