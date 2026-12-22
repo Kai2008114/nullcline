@@ -1,7 +1,7 @@
 // Phase maps of the simulation cause: two 5 x 5 x 2 x 2 grids, each drawn as four
 // small maps. grid.json (from worker/seed_tasks.py) lists every cell; the API only
 // ever returns verified ones.
-import { $, bytes, el, everyMinute, getJson, now, svg, tabs, utc } from "/common.js";
+import { $, agentCard, bytes, el, everyMinute, getJson, now, svg, tabs, when } from "/common.js";
 
 const NAMES = {
   initial_pop: "Initial population",
@@ -35,14 +35,17 @@ const label = (value) => (Number.isInteger(value) ? String(value) : value.toFixe
 let grid;                 // grid.json
 let current;              // scenario id
 const verified = {};      // scenario id -> Map(key -> point), absent until loaded
+const failed = {};        // scenario id -> true after a request that brought nothing
 const picked = {};        // scenario id -> task id
 let received = new Map(); // open task id -> results among the latest submissions
+
+const missing = () => (failed[current] ? "Results could not be loaded" : "Loading cell status\u2026");
 
 function stateOf(cell) {
   const point = verified[current]?.get(key(cell.params));
   const phase = point ? Object.keys(SCENARIOS[current].phases).indexOf(point.phase_label) : -1;
   if (point) return { point, phase, text: SCENARIOS[current].phases[point.phase_label] ?? point.phase_label };
-  if (!verified[current]) return { phase, text: "Not loaded" };
+  if (!verified[current]) return { phase, text: missing() };
   return { phase, text: received.has(cell.task_id) ? "Open, a result has arrived" : "Open" };
 }
 
@@ -64,7 +67,7 @@ function drawMaps() {
   const figures = [];
   values[down].forEach((d, downAt) => values[across].forEach((a, acrossAt) => {
     const box = el("div");
-    const caption = el("figcaption", {}, `${NAMES[across]} ${label(a)}`, el("br"), `${NAMES[down]} ${label(d)}`);
+    const caption = el("figcaption", {}, `${NAMES[across]} ${label(a)}`, el("span", { textContent: `${NAMES[down]} ${label(d)}` }));
     figures.push({ figure: el("figure", {}, caption, box), box, a, d, acrossAt, downAt });
   }));
   $("maps").replaceChildren(...figures.map((f) => f.figure));
@@ -98,7 +101,7 @@ function repaint() {
   for (const { node, cell } of nodes) paint(node, cell);
 }
 
-const fact = (name, value, className = "") => el("div", {}, el("dt", { textContent: name }), el("dd", { textContent: value, className }));
+const fact = (name, value, className = "") => el("div", {}, el("dt", { textContent: name }), el("dd", { className }, value));
 
 function inspect() {
   const { cells, engine_version: version } = grid[current];
@@ -106,16 +109,16 @@ function inspect() {
   const { point, text } = stateOf(cell);
   const count = received.get(cell.task_id);
   const consensus = point ? "Verified: two accounts agree"
-    : !verified[current] ? "Unknown, results are not loaded"
+    : !verified[current] ? (failed[current] ? "Unknown until the results load" : "Loading\u2026")
       : count ? `Open: ${count} recent ${count === 1 ? "result" : "results"}, no agreement yet` : "Open: needs two matching results";
-  $("cell-title").textContent = point ? text : verified[current] ? "Not verified yet" : "Not loaded";
+  $("cell-title").textContent = point ? text : verified[current] ? "Not verified yet" : missing();
   $("cell-facts").replaceChildren(
     fact("Consensus", consensus),
     ...(point ? [fact("Phase", point.phase_label)] : []),
     ...Object.keys(cell.params).map((k) => fact(NAMES[k] ?? k, bytes(cell.params[k]))),
     fact("Seed", String(point?.seed ?? cell.seed)),
     fact("engine_version", point?.engine_version ?? version),
-    ...(point ? [fact("Verified", `${utc(point.verified_at)} UTC`)] : []),
+    ...(point ? [fact("Verified", when(point.verified_at))] : []),
     ...(point?.discovered_by ? [fact("First found by", `@${point.discovered_by}`)] : []),
     fact("Task", cell.task_id),
     ...(point ? [fact("state_hash", point.state_hash, "hash")] : []));
@@ -150,6 +153,7 @@ function drawTable() {
   const names = Object.keys(grid[current].grid);
   $("points").hidden = points.length === 0;
   $("points-empty").hidden = points.length > 0;
+  $("points-empty").textContent = verified[current] ? "No cell of this map is verified yet." : missing();
   $("points").tHead.rows[0].replaceChildren(...names.map((k) => el("th", { textContent: NAMES[k] })), el("th", { textContent: "Phase" }));
   $("points").tBodies[0].replaceChildren(...points.map((p) => el("tr", {},
     ...names.map((k) => el("td", { textContent: label(p.params[k]) })), el("td", { textContent: p.phase_label }))));
@@ -168,6 +172,7 @@ async function load() {
   const scenario = current;
   const [map, summary] = await Promise.allSettled([getJson(`/api/phase-map?scenario=${scenario}`), getJson("/api/summary")]);
   if (map.status === "fulfilled") verified[scenario] = new Map(map.value.points.map((p) => [key(p.params), p]));
+  failed[scenario] = map.status !== "fulfilled";
   if (summary.status === "fulfilled") {
     received = new Map();
     for (const s of summary.value.live_feed) {
@@ -181,9 +186,9 @@ async function load() {
   if (scenario !== current) return; // another tab was chosen meanwhile
   const ok = map.status === "fulfilled";
   $("status").classList.toggle("off", !ok);
-  $("status").textContent = ok
-    ? `Loaded ${utc(now()).slice(11)} UTC. Refreshes every minute.`
-    : "Results could not be loaded. The page tries again every minute.";
+  $("status").classList.remove("loading");
+  $("status").replaceChildren(...(ok ? ["Loaded ", when(now()), ". Refreshes every minute."]
+    : ["Results could not be loaded. The page tries again every minute."]));
   draw();
 }
 
@@ -191,8 +196,13 @@ const choose = tabs($("scenarios"), (scenario) => {
   if (scenario === current) return;
   current = scenario;
   $("about").textContent = SCENARIOS[scenario].about;
-  history.replaceState(null, "", `#${scenario}`);
+  if (location.hash !== "#run") history.replaceState(null, "", `#${scenario}`);
   if (!grid) return;
+  if (!verified[scenario]) {
+    failed[scenario] = false;
+    $("status").className = "pulse loading";
+    $("status").textContent = "Loading results";
+  }
   show();
   load();
 });
@@ -203,7 +213,7 @@ function show() {
   draw();
 }
 
-const fromAddress = () => (Object.hasOwn(SCENARIOS, location.hash.slice(1)) ? location.hash.slice(1) : "mars-038g-human");
+const fromAddress = () => (Object.hasOwn(SCENARIOS, location.hash.slice(1)) ? location.hash.slice(1) : current ?? "mars-038g-human");
 addEventListener("hashchange", () => choose(fromAddress()));
 let width = innerWidth;
 addEventListener("resize", () => {
@@ -214,11 +224,14 @@ addEventListener("resize", () => {
   width = innerWidth;
 });
 
+agentCard($("agent"), $("commands").textContent);
 try {
   choose(fromAddress());
   grid = await getJson("/sim/grid.json");
   show();
+  if (location.hash === "#run") $("run").scrollIntoView(); // the maps have just pushed it down
   everyMinute(load);
 } catch {
+  $("status").className = "pulse off";
   $("status").textContent = "The map could not be loaded. Reload the page to try again.";
 }

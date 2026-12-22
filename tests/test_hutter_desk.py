@@ -502,6 +502,23 @@ class Site(unittest.TestCase):
         with open(os.path.join(self.PUBLIC, name), encoding="utf-8") as f:
             return f.read()
 
+    def test_every_page_has_the_shared_header_and_agent_card(self):
+        public = os.path.dirname(self.PUBLIC)
+        for name in (n for n in os.listdir(public) if n.endswith(".html")):
+            with open(os.path.join(public, name), encoding="utf-8") as f:
+                html = f.read()
+            header = html[html.index("<header>"):html.index("</header>")]
+            self.assertIn('aria-label="Nullcline home"', header, name)
+            self.assertIn('<a href="/#causes"', header, name)
+            if name == "index.html":
+                self.assertIn('id="causes"', html)
+                continue
+            self.assertEqual(header.count("aria-current="), 1, name)
+            # common.js builds the card from this address, so the guide has to exist.
+            guide = re.search(r'id="agent" data-guide="https://nullcline\.taiwancapex\.com/([\w/-]+\.txt)"', html)
+            self.assertIsNotNone(guide, name)
+            self.assertTrue(os.path.exists(os.path.join(public, guide.group(1))), guide.group(1))
+
     def test_join_is_either_closed_or_complete(self):
         site, join = json.loads(self.read("site.json")), self.read("join.txt")
         self.assertEqual(site["open"], "STATUS: NOT OPEN YET" not in join)
@@ -591,6 +608,9 @@ class Generator(unittest.TestCase):
         data = re.search(r'<script type="application/ld\+json">(.*?)</script>', out["demo.html"]).group(1)
         self.assertEqual(json.loads(data)["itemListElement"][1]["name"], "It's <b>")
         self.assertIn("--cause demo", out["join.txt"])
+        self.assertIn('data-guide="https://nullcline.taiwancapex.com/demo/join.txt"', out["demo.html"])
+        self.assertIn('href="/demo#join"', out["index.html"])
+        self.assertIn("Loading tasks", out["demo.html"])
 
     def test_hosted_limits(self):
         for cause, task in ((dict(self.CAUSE, license="MIT; already approved"), TASK),

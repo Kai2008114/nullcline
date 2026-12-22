@@ -1,5 +1,5 @@
 import {
-  $, ago, bytes, everyMinute, getHutter, getJson, judgeLate, mainTask, mb, savedBytes, waiting, warmupSolvers,
+  $, bytes, everyMinute, getHutter, getJson, judgeLate, mainTask, mb, savedBytes, waiting, warmupSolvers, when,
 } from "/common.js";
 
 const loaded = { hutter: false, summary: false };
@@ -25,7 +25,7 @@ async function loadHutter(site) {
     const warmups = data.tasks.filter((t) => t.warmup).reduce((n, t) => n + t.solvers, 0);
     const queued = waiting(data);
     judge = { late: judgeLate(data), waiting: queued ? `${bytes(queued)} waiting` : "nothing waiting" };
-    $("tele-judge").textContent = data.judge_seen_at ? ago(data.judge_seen_at) : "Not yet";
+    $("tele-judge").replaceChildren(data.judge_seen_at ? when(data.judge_seen_at) : "Not yet");
     $("tele-entries").textContent = bytes(data.history.length + warmups);
     $("tele-split").textContent = `${bytes(data.history.length)} main task, ${bytes(warmups)} warm-up`;
     $("hutter-solvers").textContent = warmupSolvers(data);

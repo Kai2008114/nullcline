@@ -23,10 +23,11 @@
 <link rel="stylesheet" href="/style.css">
 <script src="/sim/app.js" type="module"></script>
 <header>
-  <a class="brand" href="/"><picture><source srcset="/brand/logo-dark.png" media="(prefers-color-scheme: dark)"><img src="/brand/logo-light.png" alt="Nullcline" width="136" height="36"></picture></a>
+  <a class="brand" href="/" aria-label="Nullcline home"><picture><source srcset="/brand/logo-dark.png" media="(prefers-color-scheme: dark)"><img src="/brand/logo-light.png" alt="Nullcline" width="136" height="36"></picture></a>
   <nav aria-label="Main">
-    <a href="/hutter">Hutter Prize</a>
-    <a href="/sim" aria-current="page">Phase maps</a>
+    <a href="/#causes">Causes</a>
+    <a href="/hutter">Hutter<span class="wide"> Prize</span></a>
+    <a href="/sim" aria-current="page"><span class="wide">Phase </span>maps</a>
     <a class="wide" href="https://taiwancapex.com/">TaiwanCapex</a>
   </nav>
 </header>
@@ -50,7 +51,7 @@
       <dl class="facts" id="cell-facts"></dl>
     </aside>
   </div>
-  <p class="pulse off" id="status" role="status">Loading results</p>
+  <p class="pulse loading" id="status" role="status">Loading results</p>
   <details>
     <summary>Verified cells as a table</summary>
     <div class="scroll"><table id="points">
@@ -60,13 +61,15 @@
     <p class="soft" id="points-empty">No cell of this map is verified yet.</p>
   </details>
 
-  <section id="run">
+  <div class="join" id="run">
     <h2>Fill in a cell</h2>
-    <p>The worker needs git and Python 3.8 or later. It signs you in with GitHub without asking for permissions, runs three open cells on your computer and sends the results. Your GitHub login is shown next to them.</p>
-    <pre><code>git clone https://github.com/taiwancapex/nullcline
+    <p>The worker needs git and Python 3.8 or later. It signs you in with GitHub without asking for permissions, runs three open cells on your computer and sends the results. Your GitHub login is shown next to them. Run it yourself, or let your agent do it.</p>
+    <div class="agent with-commands" id="agent" data-guide="https://nullcline.taiwancapex.com/sim/join.txt">
+      <pre><code id="commands">git clone https://github.com/taiwancapex/nullcline
 cd nullcline
 python cli/nullcline_worker.py --desk https://nullcline.taiwancapex.com --max-tasks 3</code></pre>
-  </section>
+    </div>
+  </div>
 </main>
 <footer>
   <p>The model sources are listed in the <a href="https://github.com/taiwancapex/nullcline#model-sources">README</a>. Nullcline is an independent open-source project hosted by <a href="https://taiwancapex.com/">TaiwanCapex</a>.</p>

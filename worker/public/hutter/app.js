@@ -1,7 +1,7 @@
 // Live page of the Hutter cause.
 import {
-  $, ago, bytes, copyButton, el, everyMinute, getHutter, getJson, judgeLate, mainTask, mb, now, savedBytes, svg, tabs, utc,
-  waiting, warmupSolvers,
+  $, agentCard, ago, bytes, el, everyMinute, getHutter, getJson, judgeLate, mainTask, mb, now, savedBytes, svg, utc,
+  waiting, warmupSolvers, when,
 } from "/common.js";
 import { TRACKS, recommend } from "/hutter/tracks.js";
 
@@ -39,33 +39,22 @@ function drawRecords(site) {
     el("p", {}, `${d.text} `, d.source ? httpsLink(d.source, "Source") : ""))));
 }
 
-const AGENTS = {
-  claude: ["Run this in a terminal, in an empty folder.", (prompt) => `claude "${prompt}"`, "your terminal"],
-  cursor: ["Open an empty folder in Cursor and paste this into the agent chat.", (prompt) => prompt, "Cursor's agent chat"],
-  codex: ["Run this in a terminal, in an empty folder.", (prompt) => `codex "${prompt}"`, "your terminal"],
-  gemini: ["Run this in a terminal, in an empty folder.", (prompt) => `gemini -i "${prompt}"`, "your terminal"],
-};
-let agent;
-let prompt = $("prompt").textContent; // join.txt, which covers everything, until a track is selected
-function drawPrompt() {
-  $("where").textContent = agent[0];
-  $("prompt").textContent = agent[1](prompt);
-  if (!$("copy").disabled) $("join-note").textContent = "";
-}
-const chooseAgent = tabs($("agents"), (value) => {
-  agent = AGENTS[value];
-  drawPrompt();
-});
-chooseAgent("claude");
-
-// Enabled from the start, so that an open cause does not look closed while site.json loads.
-copyButton($("copy"), $("prompt"), $("join-note"), () => `Copied. Paste it into ${agent[2]}.`);
+// Can be copied from the start, so that an open cause does not look closed while site.json loads.
+const card = agentCard($("agent")); // join.txt, which covers everything, until a track is selected
 
 // The suggested track is selected until the visitor picks one.
 let picked = false;
+let advice; // [track, reason]
+function drawAdvice() {
+  if (!advice) return;
+  const [best, reason] = advice;
+  const viewed = $("tracks").querySelector(":checked").value;
+  $("track-why").textContent = viewed === best ? `${TRACKS[best][0]} is recommended now. ${reason}`
+    : `Viewing ${TRACKS[viewed][0]} \u00b7 Recommended: ${TRACKS[best][0]}. ${reason}`;
+}
 function selectTrack(id) {
-  prompt = `Read https://nullcline.taiwancapex.com/hutter/${id}.txt and follow it.`;
-  drawPrompt();
+  card.setGuide(`https://nullcline.taiwancapex.com/hutter/${id}.txt`);
+  drawAdvice();
 }
 $("tracks").append(...Object.entries(TRACKS).map(([id, [name, text]]) => {
   const input = el("input", { type: "radio", name: "track", value: id });
@@ -77,8 +66,8 @@ $("tracks").append(...Object.entries(TRACKS).map(([id, [name, text]]) => {
 let opened; // seconds, from site.json
 function drawTracks(task, history) {
   if (!opened) return;
-  const [best, reason] = recommend(task, history, opened, now());
-  $("track-why").textContent = `${TRACKS[best][0]} is recommended now. ${reason}`;
+  advice = recommend(task, history, opened, now());
+  const [best] = advice;
   for (const input of $("tracks").querySelectorAll("input")) {
     input.parentElement.querySelector("em").hidden = input.value !== best;
     if (!picked && input.value === best && !input.checked) {
@@ -86,11 +75,11 @@ function drawTracks(task, history) {
       selectTrack(best);
     }
   }
+  drawAdvice();
 }
 
 function openJoin(site) {
-  $("copy").disabled = !site.open;
-  if (!site.open) $("join-note").textContent = "Joining opens when sign-in is ready.";
+  if (!site.open) card.close("Joining opens when sign-in is ready.");
 }
 
 const WARMUPS = {
@@ -153,12 +142,12 @@ function drawQueue(queue, pending, seen, late) {
   const more = pending - queue.length;
   $("queue-table").tBodies[0].replaceChildren(
     ...queue.map((q) => el("tr", {}, el("td", { textContent: `@${q.handle}` }), el("td", { textContent: taskName(q.task_id) }),
-      el("td", { className: "num", textContent: ago(q.created_at) }))),
+      el("td", { className: "num" }, when(q.created_at)))),
     ...(more > 0 ? [el("tr", {}, el("td", { colSpan: 3, textContent: `and ${bytes(more)} more` }))] : []));
   $("judge").className = late ? "late" : "soft";
-  $("judge").textContent = late
-    ? `The checker has not run ${seen ? `since ${utc(seen)} UTC` : "yet"}. Entries keep their place in line until it does.`
-    : `The checker starts when an entry arrives. Last run: ${ago(seen)}.`;
+  $("judge").replaceChildren(...(late
+    ? [...(seen ? ["The checker is late. Last run: ", when(seen)] : ["The checker has not run yet"]), ". Entries keep their place in line until it runs."]
+    : ["The checker starts when an entry arrives. Last run: ", when(seen), "."]));
 }
 
 const REASONS = {
@@ -179,7 +168,7 @@ function drawEntries(entries) {
   $("entry-empty").hidden = entries.length > 0;
   $("entry-empty").textContent = "No entry has been checked yet.";
   $("entry-table").tBodies[0].replaceChildren(...entries.map((e) => el("tr", {},
-    el("td", { textContent: utc(e.judged_at) }), el("td", { textContent: `@${e.handle}` }),
+    el("td", {}, when(e.judged_at)), el("td", { textContent: `@${e.handle}` }),
     el("td", {}, el("span", { className: `pill ${e.status}`, textContent: PILLS[e.status] ?? e.status }),
       ` ${outcome(e)} `, e.status === "verified" ? el("a", { href: `/entry/${e.entry_id}`, className: "chip", textContent: "Record" }) : "",
       " ", e.source_url ? httpsLink(e.source_url, "Source \u2197", "chip") : "",
@@ -227,11 +216,11 @@ function drawHistory(task, history) {
     dots[at].classList.remove("on");
     at = Math.min(Math.max(index, 0), history.length - 1);
     const h = history[at];
-    const text = [`${utc(h.judged_at)} UTC`, ...(h.handle ? [`@${h.handle}`] : []),
+    const text = [...(h.handle ? [`@${h.handle}`] : []),
       `${bytes(h.total_bytes)} bytes`, ...(h.credit_bytes ? [`saves ${bytes(h.credit_bytes)} in the prize total`] : [])].join(", ");
-    readout.textContent = text;
+    readout.replaceChildren(when(h.judged_at), `, ${text}`);
     chart.setAttribute("aria-valuenow", at + 1);
-    chart.setAttribute("aria-valuetext", text);
+    chart.setAttribute("aria-valuetext", `${ago(h.judged_at)}, ${text}`);
     for (const line of [vertical, horizontal]) line.style.display = cross ? "" : "none";
     if (!cross) return;
     dots[at].classList.add("on");
@@ -272,7 +261,7 @@ function drawLive(data) {
   drawQueue(queue, pending, data.judge_seen_at, late);
   drawEntries(data.entries);
   $("kpi-solvers").textContent = warmupSolvers(data);
-  $("kpi-judge").textContent = data.judge_seen_at ? ago(data.judge_seen_at) : "Not yet";
+  $("kpi-judge").replaceChildren(data.judge_seen_at ? when(data.judge_seen_at) : "Not yet");
   $("kpi-judge").classList.toggle("alert", late);
   $("kpi-queue").textContent = `${late ? "Late, " : ""}${pending ? bytes(pending) : "nothing"} waiting`;
   const task = mainTask(data);
@@ -302,15 +291,16 @@ let latest; // { data, at }
 let failed = false;
 function drawAge() {
   const stale = latest && now() - latest.at > STALE;
+  $("pulse").classList.remove("loading");
   $("pulse").classList.toggle("off", !latest || failed || Boolean(stale));
-  $("pulse").textContent = latest
-    ? `Data from ${ago(latest.at)}. ${failed ? "The last refresh failed; the page tries again every minute." : "Refreshes every minute."}`
-    : "Live numbers could not be loaded. The page tries again every minute.";
+  $("pulse").replaceChildren(...(latest
+    ? ["Data from ", when(latest.at), failed ? ". The last refresh failed; the page tries again every minute." : ". Refreshes every minute."]
+    : ["Live numbers could not be loaded. The page tries again every minute."]));
   $("stale").hidden = !stale;
   if (stale) {
-    $("stale").textContent = `These numbers are from ${utc(latest.at)} UTC. The snapshot is late, so newer entries may be missing.`;
+    $("stale").replaceChildren("These numbers are from ", when(latest.at), ". The snapshot is late, so newer entries may be missing.");
   }
-  $("freshness").textContent = latest ? `Snapshot written ${utc(latest.at)} UTC.` : "";
+  $("freshness").replaceChildren(...(latest ? ["Snapshot written ", when(latest.at), "."] : []));
 }
 
 everyMinute(async () => {
@@ -337,4 +327,4 @@ getJson("/hutter/site.json").then((site) => {
   openJoin(site);
   opened = Date.parse(site.opened) / 1000;
   if (latest) drawLive(latest.data);
-}).catch(() => { $("join-note").textContent = "The page could not load completely. Reload it to try again."; });
+}).catch(() => { $("track-why").textContent = "The page could not load completely. Reload it to try again."; });

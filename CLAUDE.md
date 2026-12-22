@@ -22,7 +22,7 @@ Read `README.md` first for what the API and the scoring do.
 | `causes/hutter/` | Cause #1. `verify.mjs` checks L1 submissions, `run-decoder.mjs` is its sandboxed child, `judge.mjs` works off the Desk's queue; spec in its README |
 | `causes/hutter/warmups.mjs`, `causes/hutter/starter/` | Target files of the warm-up tasks; a Rust decoder to start from |
 | `causes/climate/` | Hosted cause: pack NOAA's USHCN records. `baseline/` is also the frozen copy of the data; `rebuild.mjs` writes the target; checked by `tests/test_climate.mjs` |
-| `worker/public/` | Static pages (`index`, `hutter`, `sim`; helpers they share in `common.js`), `hutter/join.txt`, `hutter/site.json` (records, dead ends, `open` switch) |
+| `worker/public/` | Static pages (`index`, `hutter`, `sim`; helpers they share in `common.js`, such as `agentCard` for the copy box and `when` for times), `sim/join.txt`, `hutter/join.txt`, `hutter/site.json` (records, dead ends, `open` switch) |
 | `worker/public/hutter/tracks.js`, `attack.txt`, `research.txt`, `audit.txt` | Which track the page suggests, by fixed rules; each guide builds on the numbered steps of `join.txt`, so renumber them together |
 | `worker/DEPLOY.md`, `worker/set_judge_token.mjs` | First deploy, checks, rollback; creates the judge secret |
 | `cli/hutter_submit.py` | Verifies a bundle locally and uploads it |
@@ -86,6 +86,7 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
 - The handle always comes from the session token. A client-supplied `handle` is only
   compared against it.
 - A new record in `site.json` needs one more `row skeleton` in `hutter.html`, or the page jumps while loading.
+- The header is written in five places: `index`, `hutter`, `sim`, `worker/seed_hutter.mjs` and `worker/src/records.js`.
 - Pages load fonts from Google: `_headers` (CSP), every page's `<head>`, `worker/seed_hutter.mjs` and `worker/src/records.js` go together.
 - The models use standard theory with illustrative, uncalibrated constants. Say so
   anywhere results are presented; they are not forecasts.

@@ -17,6 +17,11 @@ export function ago(seconds) {
   return minutes < 2880 ? `${Math.round(minutes / 60)} h ago` : `${Math.round(minutes / 1440)} days ago`;
 }
 
+// The same as an element that shows the exact time on hover.
+export const when = (seconds) => el("time", {
+  dateTime: new Date(seconds * 1000).toISOString(), title: `${utc(seconds)} UTC`, textContent: ago(seconds),
+});
+
 export function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
   node.append(...children);
@@ -72,18 +77,6 @@ export function everyMinute(load) {
   run();
 }
 
-export function copyButton(button, source, note, done) {
-  button.addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText(source.textContent);
-      note.textContent = done();
-    } catch {
-      getSelection().selectAllChildren(source);
-      note.textContent = "The browser blocked copying. The text is selected, so copy it by hand.";
-    }
-  });
-}
-
 // Tabs with arrow keys. Each tab names its value in data-value.
 export function tabs(list, choose) {
   const all = [...list.querySelectorAll("[role=tab]")];
@@ -104,4 +97,69 @@ export function tabs(list, choose) {
     select(next);
   });
   return (value) => select(all.find((t) => t.dataset.value === value) ?? all[0]);
+}
+
+// The card that hands a guide to a coding agent. `box` is a .agent element that names the
+// guide in data-guide, and holds a plain link to it until this runs. `commands`, if given,
+// adds a first tab for people who run them without an agent.
+const EMPTY_FOLDER = "Run this in a terminal, in an empty folder.";
+const AGENTS = [
+  ["Claude Code", EMPTY_FOLDER, (prompt) => `claude "${prompt}"`, "your terminal"],
+  ["Cursor", "Open an empty folder in Cursor and paste this into the agent chat.", (prompt) => prompt, "Cursor's agent chat"],
+  ["Codex", EMPTY_FOLDER, (prompt) => `codex "${prompt}"`, "your terminal"],
+  ["Gemini CLI", EMPTY_FOLDER, (prompt) => `gemini -i "${prompt}"`, "your terminal"],
+];
+export function agentCard(box, commands) {
+  const all = commands ? [["Terminal", "Run these in a terminal.", () => commands, "your terminal"], ...AGENTS] : AGENTS;
+  let guide = box.dataset.guide, agent = all[0], timer;
+  const list = el("div", { className: "tabs" }, ...all.map(([name]) => {
+    const tab = el("button", { type: "button", textContent: name });
+    tab.setAttribute("role", "tab");
+    tab.setAttribute("aria-controls", "agent-panel");
+    tab.dataset.value = name;
+    return tab;
+  }));
+  list.setAttribute("role", "tablist");
+  list.setAttribute("aria-label", "Your agent");
+  const where = el("p"), code = el("code"), note = el("p", { className: "copy-note" });
+  const copy = el("button", { type: "button", className: "copy", textContent: "Copy" });
+  const panel = el("div", { id: "agent-panel" }, where, el("div", { className: "command" }, code), copy);
+  panel.setAttribute("role", "tabpanel");
+  panel.setAttribute("aria-label", "What to paste");
+  note.setAttribute("role", "status");
+
+  const reset = () => {
+    clearTimeout(timer);
+    copy.textContent = "Copy";
+    if (!copy.disabled) note.textContent = "";
+  };
+  const draw = () => {
+    const [before, after] = agent[2](`Read ${guide} and follow it.`).split(guide);
+    where.textContent = agent[1];
+    // The text of the link is the address itself, so the whole line can still be copied.
+    code.replaceChildren(before, ...(after === undefined ? [] : [el("a", { href: new URL(guide).pathname, textContent: guide }), after]));
+    reset();
+  };
+  copy.addEventListener("click", async () => {
+    reset();
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      copy.textContent = "Copied \u2713";
+      note.textContent = `Copied. Paste it into ${agent[3]}.`;
+      timer = setTimeout(() => { copy.textContent = "Copy"; }, 2000);
+    } catch {
+      getSelection().selectAllChildren(code);
+      note.textContent = "The browser blocked copying. The text is selected, so copy it by hand.";
+    }
+  });
+  box.replaceChildren(list, panel, note);
+  tabs(list, (name) => {
+    agent = all.find((a) => a[0] === name);
+    draw();
+  })(all[0][0]);
+  return {
+    setGuide(url) { guide = url; draw(); },
+    // With a reason the card cannot be copied; without one it can.
+    close(reason = "") { copy.disabled = Boolean(reason); reset(); note.textContent = reason; },
+  };
 }
