@@ -50,7 +50,7 @@ For the operator, in `.claude/commands/` (tracked, so every worktree has them):
 
 - `/nc-fast <fix>`: one small fix in its own worktree, then ship.
 - `/nc-parallel <a; b; c>`: groups that share no file, one worktree and subagent each, shipped once.
-- `/nc-ship [message]`: all three suites, push to `main`, deploy if the Desk changed, live checks.
+- `/nc-ship [message]`: pull request, all suites in CI, push to `main`, deploy if the Desk changed, live checks.
 
 The `nc-` prefix is needed: Claude Code has its own `/fast` and `/ship`, and does not load a project's `ship`.
 Keep machine paths and tokens out of these files. Pull requests never deploy.
