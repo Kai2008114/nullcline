@@ -54,10 +54,13 @@ const page = (c) => `<!doctype html>
 <meta name="description" content="${escape(c.summary)}">
 <link rel="canonical" href="https://nullcline.taiwancapex.com/${c.slug}">
 <link rel="icon" type="image/png" href="/brand/icon-64.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@600;700&amp;display=swap">
 <link rel="stylesheet" href="/style.css">
 <script src="/cause.js" defer></script>
 <header>
-  <a class="brand" href="/"><picture><source srcset="/brand/mark-dark.png" media="(prefers-color-scheme: dark)"><img src="/brand/mark-light.png" alt="" width="33" height="30"></picture>Nullcline</a>
+  <a class="brand" href="/"><picture><source srcset="/brand/mark-dark.png" media="(prefers-color-scheme: dark)"><img src="/brand/mark-light.png" alt="" width="34" height="31"></picture>Nullcline</a>
   <nav aria-label="Main">
     <a href="/hutter">Hutter Prize</a>
     <a href="/sim">Phase maps</a>
@@ -197,7 +200,7 @@ const list = causes.map((c) => `
       <p class="badge">Hosted by @${escape(c.host)}</p>
       <h2><a href="/${c.slug}">${escape(c.title)}</a></h2>
       <p>${escape(c.summary)}</p>
-      <a class="button" href="/${c.slug}">See the standings</a>
+      <a class="button quiet" href="/${c.slug}">See the standings</a>
     </article>`).join("");
 const html = readFileSync(index, "utf8");
 const marked = html.replace(/(<!-- causes -->)[\s\S]*?(\r?\n\s*<!-- \/causes -->)/, (_, a, b) => a + list + b);

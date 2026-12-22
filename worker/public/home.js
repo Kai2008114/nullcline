@@ -1,6 +1,10 @@
-import { $, bytes, everyMinute, getHutter, getJson, mainTask, mb, now, savedBytes, utc } from "/common.js";
+import {
+  $, ago, bytes, everyMinute, getHutter, getJson, judgeLate, mainTask, mb, now, savedBytes, utc, waiting, warmupSolvers,
+} from "/common.js";
 
 const loaded = { hutter: null, summary: null }; // last good time of each source
+
+let judge = null; // { late, waiting }
 
 function badge(id, text) {
   $(id).textContent = text;
@@ -9,10 +13,10 @@ function badge(id, text) {
 
 function drawStatus() {
   const times = Object.values(loaded).filter(Boolean);
-  $("tele-updated").textContent = times.length ? `${utc(Math.max(...times)).slice(11)} UTC` : "Offline";
-  $("tele-note").textContent = times.length
-    ? `${utc(Math.max(...times)).slice(0, 10)}${times.length < 2 ? ", some numbers are missing" : ""}`
-    : "Trying again every minute";
+  if (!judge) $("tele-judge").textContent = "Offline";
+  $("tele-note").textContent = !judge ? "Trying again every minute"
+    : judge.late ? `Late, ${judge.waiting}` : `${judge.waiting}, updated ${utc(Math.max(...times)).slice(11)} UTC`;
+  $("tele-judge").classList.toggle("alert", Boolean(judge?.late));
 }
 
 async function loadHutter(site) {
@@ -20,7 +24,13 @@ async function loadHutter(site) {
     const { data, at } = await getHutter();
     const task = mainTask(data);
     loaded.hutter = at;
-    $("tele-entries").textContent = bytes(data.history.length);
+    const warmups = data.tasks.filter((t) => t.warmup).reduce((n, t) => n + t.solvers, 0);
+    const queued = waiting(data);
+    judge = { late: judgeLate(data), waiting: queued ? `${bytes(queued)} waiting` : "nothing waiting" };
+    $("tele-judge").textContent = data.judge_seen_at ? ago(data.judge_seen_at) : "Not yet";
+    $("tele-entries").textContent = bytes(data.history.length + warmups);
+    $("tele-split").textContent = `${bytes(data.history.length)} main task, ${bytes(warmups)} warm-up`;
+    $("hutter-solvers").textContent = warmupSolvers(data);
     if (task) {
       $("hutter-best").textContent = `${bytes(task.best_bytes)} bytes`;
       $("hutter-saved").textContent = `${bytes(savedBytes(task))} bytes`;

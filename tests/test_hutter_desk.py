@@ -348,6 +348,12 @@ class HutterDesk(e2e.DeskHarness, unittest.TestCase):
 
 
 class Site(unittest.TestCase):
+    def test_placeholder_rows_match_the_records(self):
+        """A different number would move the page when site.json arrives."""
+        with open(os.path.join(e2e.WORKER, "public", "hutter.html"), encoding="utf-8") as f:
+            rows = f.read().count('class="row skeleton"')
+        self.assertEqual(rows, len(json.loads(self.read("site.json"))["records"]))
+
     PUBLIC = os.path.join(e2e.WORKER, "public", "hutter")
 
     def read(self, name):

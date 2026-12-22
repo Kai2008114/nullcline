@@ -69,7 +69,7 @@ function drawMaps() {
   }));
   $("maps").replaceChildren(...figures.map((f) => f.figure));
   // One unit is one pixel, so the labels stay readable on a phone.
-  const W = figures[0].box.clientWidth, left = W < 220 ? 30 : 38, gap = 2;
+  const W = figures[0].box.clientWidth, left = W < 220 ? 36 : 42, gap = 2;
   const size = (W - left) / 5, top = 20, H = top + size * 5 + 40;
   for (const { box, a, d, acrossAt, downAt } of figures) {
     const map = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "group",
