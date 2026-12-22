@@ -13,6 +13,7 @@ not forecasts about Mars settlers or real oceans.**
 | `sim/engine.py` | Deterministic engine (Python 3.8+, standard library) |
 | `worker/` | Cloudflare Worker + D1 Desk API, schema and 200 seed tasks |
 | `cli/nullcline_worker.py` | Contributor worker (standard library) |
+| `causes/hutter/` | Hutter Prize cause: verifier for lossless repacking tasks (not on the Desk yet) |
 | `tests/test_e2e.py` | End-to-end tests against a local Worker |
 
 ## Run a simulation
@@ -107,6 +108,7 @@ that submitted the agreed hash.
 
 ```sh
 python tests/test_e2e.py
+node --test tests/test_hutter_verify.mjs
 ```
 
 ## Model sources

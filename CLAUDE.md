@@ -15,6 +15,8 @@ Read `README.md` first for what the API and the scoring do.
 | `worker/schema.sql` (72) | D1 tables. `github_id` is the identity; `handle` is display only |
 | `worker/seed_tasks.py` (75) | Builds the 200-cell parameter grid; regenerates `worker/seed.sql` |
 | `tests/test_e2e.py` (575) | Everything, including a real `wrangler dev` and a fake GitHub |
+| `causes/hutter/` | Cause #1. `verify.mjs` checks L1 submissions, `run-decoder.mjs` is its sandboxed child; spec in its README |
+| `tests/test_hutter_verify.mjs` | Cheating and corruption tests for that verifier; decoders are assembled by hand |
 | `cli/nullcline_worker.py` (292) | Contributor worker: sign-in, lease, run, heartbeat, submit |
 
 ## Commands
@@ -22,6 +24,7 @@ Read `README.md` first for what the API and the scoring do.
 ```sh
 python tests/test_e2e.py                 # all of it, about 35 s; needs Node + wrangler 4
 python tests/test_e2e.py Test3Desk       # the server tests alone
+node --test tests/test_hutter_verify.mjs # Hutter verifier, about 4 s
 python sim/engine.py --scenario ocean-plus4c --params - --seed 42 < params.json
 python worker/seed_tasks.py              # rewrite worker/seed.sql
 ```
@@ -42,6 +45,8 @@ find `wrangler.jsonc` and reports a Pages error about static files instead.
   both invalidate results that contributors already verified.
 - Results and hashes of unverified tasks must stay out of `/api/*`, or anyone could
   copy one and "agree" without running the simulation.
+- Hutter entries are GPL-3.0. Never copy their code into this MIT repository.
+- Changing what `causes/hutter/verify.mjs` accepts or reports needs a new `VERIFIER_VERSION`.
 - The handle always comes from the session token. A client-supplied `handle` is only
   compared against it.
 - The models use standard theory with illustrative, uncalibrated constants. Say so
@@ -57,6 +62,9 @@ find `wrangler.jsonc` and reports a Pages error about static files instead.
 
 ## Not done yet
 
+- Hutter: the verifier is not connected to the Desk. The first task is
+  `causes/hutter/tasks/hutter-weights-1.json`; its GPL-3.0 baseline lives in the sibling
+  repository `../nullcline-hutter` (local only, never pushed).
 - No frontend. `/api/phase-map` returns verified points and their phase, ready to plot.
 - Never deployed, never pushed. Two things are needed first: a GitHub OAuth app with
   device flow enabled (its client id goes in `wrangler.jsonc`), and the custom domain
