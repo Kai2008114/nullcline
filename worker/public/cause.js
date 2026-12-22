@@ -34,7 +34,7 @@ async function refresh() {
   try {
     let res = await fetch(LIVE, { credentials: "omit" }).catch(() => null);
     // A new cause has no file until its first entry.
-    if (!res?.ok) res = await fetch(`/api/cause?slug=${slug}`, { credentials: "omit" });
+    if (!res?.ok) res = await fetch(`/api/cause?slug=${slug}`, { credentials: "omit", cache: "no-cache" });
     if (!res.ok) throw new Error(res.status);
     const data = await res.json();
     fill("tasks", data.tasks.map((t) => [t.id, t.baseline_bytes, t.best_bytes, t.pending]), "No tasks yet.");

@@ -34,8 +34,9 @@ export function svg(tag, attributes, text) {
   return node;
 }
 
+// "no-cache": Cloudflare lets browsers keep a cached API reply for four hours, whatever the Desk says.
 async function get(url) {
-  const res = await fetch(url, { credentials: "omit" });
+  const res = await fetch(url, { credentials: "omit", cache: "no-cache" });
   if (!res.ok) throw new Error(`${url}: ${res.status}`);
   return res;
 }
