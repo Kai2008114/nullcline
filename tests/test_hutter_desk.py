@@ -6,6 +6,7 @@ import hashlib
 import http.client
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -436,7 +437,7 @@ class Generator(unittest.TestCase):
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
             out = {}
             for path in ("worker/seed_hutter.sql", "worker/public/demo.html", "worker/public/demo/join.txt",
-                         "worker/public/index.html"):
+                         "worker/public/index.html", "worker/public/sitemap.xml"):
                 if r.returncode == 0:
                     with open(os.path.join(tmp, path), encoding="utf-8") as f:
                         out[path.rsplit("/", 1)[1]] = f.read()
@@ -449,6 +450,9 @@ class Generator(unittest.TestCase):
         self.assertIn("It's &lt;b&gt;", out["demo.html"])
         self.assertNotIn("<b>", out["index.html"])
         self.assertIn('href="/demo"', out["index.html"])
+        self.assertIn("<loc>https://nullcline.taiwancapex.com/demo</loc>", out["sitemap.xml"])
+        data = re.search(r'<script type="application/ld\+json">(.*?)</script>', out["demo.html"]).group(1)
+        self.assertEqual(json.loads(data)["itemListElement"][1]["name"], "It's <b>")
         self.assertIn("--cause demo", out["join.txt"])
 
     def test_hosted_limits(self):
@@ -468,6 +472,24 @@ class Seed(unittest.TestCase):
         subprocess.run(["node", os.path.join(e2e.WORKER, "seed_hutter.mjs")], check=True)
         with open(path, "rb") as f:
             self.assertEqual(f.read(), before)
+
+    def test_search_engines_can_find_every_page(self):
+        public = os.path.join(e2e.WORKER, "public")
+        site = "https://nullcline.taiwancapex.com/"
+        pages = {}
+        for name in os.listdir(public):
+            if name.endswith(".html"):
+                with open(os.path.join(public, name), encoding="utf-8") as f:
+                    pages[site + ("" if name == "index.html" else name[:-5])] = f.read()
+        with open(os.path.join(public, "sitemap.xml"), encoding="utf-8") as f:
+            self.assertEqual(sorted(re.findall("<loc>(.*?)</loc>", f.read())), sorted(pages))
+        with open(os.path.join(public, "robots.txt"), encoding="utf-8") as f:
+            self.assertIn("Sitemap: %ssitemap.xml" % site, f.read())
+        for url, html in pages.items():
+            self.assertIn('<link rel="canonical" href="%s">' % url, html)
+            self.assertIn('<meta name="description"', html)
+            for data in re.findall(r'<script type="application/ld\+json">(.*?)</script>', html):
+                json.loads(data)
 
 
 if __name__ == "__main__":

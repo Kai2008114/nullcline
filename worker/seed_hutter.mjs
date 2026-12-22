@@ -1,5 +1,5 @@
 // Rewrites worker/seed_hutter.sql from causes/*/tasks/*.json, and the pages of every
-// hosted cause (a folder with a cause.json) under worker/public/.
+// hosted cause (a folder with a cause.json) and sitemap.xml under worker/public/.
 //   node worker/seed_hutter.mjs [repository root]
 // A published task never changes: a changed file only takes effect under a new id.
 // cause.json may change; see causes/README.md.
@@ -12,6 +12,8 @@ const root = resolve(process.argv[2] ?? fileURLToPath(new URL("..", import.meta.
 const causesDir = join(root, "causes");
 const publicDir = join(root, "worker", "public");
 
+const SITE = "https://nullcline.taiwancapex.com";
+const PAGES = ["", "hutter", "sim"]; // written by hand; hosted causes are added to the sitemap below
 const RESERVED = ["hutter", "api", "auth", "brand", "cause", "desk", "index", "judge", "style", "favicon", "common", "home", "sim"];
 const FIELDS = { title: 80, summary: 600, host: 39, prize: 600, license: 40 };
 
@@ -46,6 +48,14 @@ const escape = (text) => text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&
 // No-break spaces keep a date and its time on one line.
 const readable = (iso) => `${iso.slice(0, 10).replaceAll("-", "\u2011")}\u00a0${iso.slice(11, 16)}\u00a0UTC`;
 
+// "<" is escaped so that a title cannot close the script element.
+const breadcrumbs = (c) => JSON.stringify({
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: [["Nullcline", ""], [c.title, c.slug]].map(([name, path], i) => (
+    { "@type": "ListItem", position: i + 1, name, item: `${SITE}/${path}` })),
+}).replaceAll("<", "\\u003c");
+
 const page = (c) => `<!doctype html>
 <html lang="en">
 <meta charset="utf-8">
@@ -54,13 +64,24 @@ const page = (c) => `<!doctype html>
 <meta name="description" content="${escape(c.summary)}">
 <link rel="canonical" href="https://nullcline.taiwancapex.com/${c.slug}">
 <link rel="icon" type="image/png" href="/brand/icon-64.png">
+<link rel="apple-touch-icon" href="/brand/icon-180.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Nullcline">
+<meta property="og:title" content="${escape(c.title)}">
+<meta property="og:description" content="${escape(c.summary)}">
+<meta property="og:url" content="${SITE}/${c.slug}">
+<meta property="og:image" content="${SITE}/brand/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="675">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">${breadcrumbs(c)}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@600;700&amp;display=swap">
 <link rel="stylesheet" href="/style.css">
 <script src="/cause.js" defer></script>
 <header>
-  <a class="brand" href="/"><picture><source srcset="/brand/mark-dark.png" media="(prefers-color-scheme: dark)"><img src="/brand/mark-light.png" alt="" width="34" height="31"></picture>Nullcline</a>
+  <a class="brand" href="/"><picture><source srcset="/brand/logo-dark.png" media="(prefers-color-scheme: dark)"><img src="/brand/logo-light.png" alt="Nullcline" width="136" height="36"></picture></a>
   <nav aria-label="Main">
     <a href="/hutter">Hutter Prize</a>
     <a href="/sim">Phase maps</a>
@@ -192,6 +213,12 @@ for (const slug of readdirSync(causesDir, { withFileTypes: true }).filter((d) =>
   writeFileSync(join(publicDir, slug, "join.txt"), joinText(cause, tasks));
 }
 writeFileSync(join(root, "worker", "seed_hutter.sql"), [...taskRows, ...causeRows].join(""));
+
+writeFileSync(join(publicDir, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${[...PAGES, ...causes.map((c) => c.slug)].map((path) => `  <url><loc>${SITE}/${path}</loc></url>`).join("\n")}
+</urlset>
+`);
 
 // The front page lists the hosted causes between two markers.
 const index = join(publicDir, "index.html");
