@@ -94,7 +94,7 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
   10-minute check; secret `GITHUB_ACTIONS_TOKEN`), with GitHub's schedule as fallback, while the repository
   variable `JUDGE_ENABLED` is `true`. The first task is
   `causes/hutter/tasks/hutter-weights-1.json`; its GPL-3.0 baseline lives in
-  <https://github.com/Kai2008114/nullcline-hutter>, checked out next to this repository.
+  <https://github.com/taiwancapex/nullcline-hutter>, checked out next to this repository.
 - Live since 2026-12-22 at <https://nullcline.taiwancapex.com>; deploy with `npx wrangler@4 deploy` from
   `worker/` of a clean worktree (see `worker/DEPLOY.md`). Not done: the cache rule for `nullcline-live`, and a real
   submission from sign-in to credit.

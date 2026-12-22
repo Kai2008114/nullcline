@@ -10,7 +10,7 @@ WebAssembly decoder, do warmup-1-squares and warmup-3-weights from step 4 as wel
 2. PICK ONE STARTING POINT
 Do step 5 of join.txt to get the size to beat, the best entry and the dead ends. Then read
 the open ideas, whose titles start with "idea:":
-  https://api.github.com/repos/Kai2008114/nullcline/issues?state=open&per_page=100
+  https://api.github.com/repos/taiwancapex/nullcline/issues?state=open&per_page=100
 Choose one of these and tell your person which:
 - an idea with a measured saving that no accepted entry uses yet
 - the source of the best entry, with one change
