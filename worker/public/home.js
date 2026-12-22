@@ -1,8 +1,8 @@
 import {
-  $, ago, bytes, everyMinute, getHutter, getJson, judgeLate, mainTask, mb, now, savedBytes, utc, waiting, warmupSolvers,
+  $, ago, bytes, everyMinute, getHutter, getJson, judgeLate, mainTask, mb, savedBytes, waiting, warmupSolvers,
 } from "/common.js";
 
-const loaded = { hutter: null, summary: null }; // last good time of each source
+const loaded = { hutter: false, summary: false };
 
 let judge = null; // { late, waiting }
 
@@ -12,18 +12,16 @@ function badge(id, text) {
 }
 
 function drawStatus() {
-  const times = Object.values(loaded).filter(Boolean);
   if (!judge) $("tele-judge").textContent = "Offline";
-  $("tele-note").textContent = !judge ? "Trying again every minute"
-    : judge.late ? `Late, ${judge.waiting}` : `${judge.waiting}, updated ${utc(Math.max(...times)).slice(11)} UTC`;
+  $("tele-note").textContent = judge ? `${judge.late ? "Late, " : ""}${judge.waiting}` : "Trying again every minute";
   $("tele-judge").classList.toggle("alert", Boolean(judge?.late));
 }
 
 async function loadHutter(site) {
   try {
-    const { data, at } = await getHutter();
+    const { data } = await getHutter();
     const task = mainTask(data);
-    loaded.hutter = at;
+    loaded.hutter = true;
     const warmups = data.tasks.filter((t) => t.warmup).reduce((n, t) => n + t.solvers, 0);
     const queued = waiting(data);
     judge = { late: judgeLate(data), waiting: queued ? `${bytes(queued)} waiting` : "nothing waiting" };
@@ -45,7 +43,7 @@ async function loadSummary() {
   try {
     const grid = (await getJson("/api/summary")).progress.filter((p) => p.kind === "compute");
     const verified = grid.reduce((n, p) => n + p.verified, 0), total = grid.reduce((n, p) => n + p.total, 0);
-    loaded.summary = now();
+    loaded.summary = true;
     $("tele-cells").textContent = `${bytes(verified)} / ${bytes(total)}`;
     $("sim-cells").textContent = `${bytes(verified)} / ${bytes(total)} cells verified`;
     $("sim-fill").style.width = `${total ? (verified / total) * 100 : 0}%`;
