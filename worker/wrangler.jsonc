@@ -12,7 +12,7 @@
   "vars": {
     // Public id of the GitHub OAuth app (not a secret). Sign-in answers 503
     // while it is empty. The app must have "Enable Device Flow" ticked.
-    "GITHUB_CLIENT_ID": "",
+    "GITHUB_CLIENT_ID": "Ov23liyY7uAGRoWyvSZ7",
     "PUBLIC_CACHE_SECONDS": "30",
     "GITHUB_WEB_URL": "https://github.com",
     "GITHUB_API_URL": "https://api.github.com"
