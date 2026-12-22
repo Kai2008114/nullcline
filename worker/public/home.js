@@ -56,6 +56,7 @@ function drawSite(site) {
     + `${mb(best - site.goal_bytes)} above the 90 MB goal`;
 }
 
+$("tele-causes").textContent = document.querySelectorAll(".cards > .card").length;
 const site = getJson("/hutter/site.json").catch(() => null);
 site.then(drawSite);
 everyMinute(async () => {

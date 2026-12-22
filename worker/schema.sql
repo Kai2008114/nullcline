@@ -111,8 +111,32 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_hutter_entries_bundle_2
 CREATE INDEX IF NOT EXISTS idx_hutter_entries_status ON hutter_entries (status, queue_no);
 CREATE INDEX IF NOT EXISTS idx_hutter_entries_github_id ON hutter_entries (github_id, created_at);
 
+-- Hosted causes, from causes/<slug>/cause.json through worker/seed_hutter.mjs.
+-- They use the Hutter task, entry and judging tables. A task with no row in
+-- cause_tasks belongs to Hutter. Times are unix seconds; NULL means no limit.
+CREATE TABLE IF NOT EXISTS causes (
+  slug      TEXT PRIMARY KEY,
+  title     TEXT NOT NULL,
+  summary   TEXT NOT NULL,
+  host      TEXT NOT NULL,   -- GitHub login, display only
+  prize     TEXT NOT NULL,   -- the host's own words; Nullcline pays nothing
+  license   TEXT NOT NULL,
+  starts_at INTEGER,
+  ends_at   INTEGER
+);
+CREATE TABLE IF NOT EXISTS cause_tasks (
+  task_id TEXT PRIMARY KEY REFERENCES hutter_tasks (id),
+  cause   TEXT NOT NULL REFERENCES causes (slug)
+);
+
 -- When the judge last asked for work, so the page can say if it has stopped.
 CREATE TABLE IF NOT EXISTS hutter_judge (
   id           INTEGER PRIMARY KEY CHECK (id = 1),
   last_seen_at INTEGER NOT NULL
+);
+
+-- When the Desk last asked GitHub to start the judge, so a burst of uploads asks once.
+CREATE TABLE IF NOT EXISTS hutter_wake (
+  id           INTEGER PRIMARY KEY CHECK (id = 1),
+  last_sent_at INTEGER NOT NULL
 );

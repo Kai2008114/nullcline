@@ -103,7 +103,7 @@ function drawQueue(queue, waiting, seen) {
   $("judge").className = late ? "late" : "soft";
   $("judge").textContent = late
     ? `The checker has not run ${seen ? `since ${utc(seen)} UTC` : "yet"}. Entries keep their place in line until it does.`
-    : `The checker runs several times an hour. Last run: ${ago(seen)}.`;
+    : `The checker starts when an entry arrives. Last run: ${ago(seen)}.`;
 }
 
 const REASONS = {

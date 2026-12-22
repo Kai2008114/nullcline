@@ -163,6 +163,8 @@ class FakeGitHub(http.server.BaseHTTPRequestHandler):
     approved = {}
     errors = {}
     seen = []
+    dispatches = []  # requests to start the judge
+    dispatch_status = 204
 
     def reply(self, data, status=200):
         body = json.dumps(data).encode()
@@ -175,6 +177,12 @@ class FakeGitHub(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         cls = FakeGitHub
         raw = self.rfile.read(int(self.headers["content-length"])).decode()
+        if self.path.endswith("/dispatches"):
+            cls.dispatches.append((self.path, self.headers.get("authorization"), json.loads(raw)))
+            self.send_response(cls.dispatch_status)
+            if cls.dispatch_status != 204:
+                self.send_header("content-length", "0")
+            return self.end_headers()
         form = dict(urllib.parse.parse_qsl(raw))
         cls.seen.append((self.path, form))
         if form.get("client_id") != "test-client":

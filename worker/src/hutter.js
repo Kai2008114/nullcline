@@ -10,6 +10,8 @@ const MAX_OPEN_PER_ACCOUNT = 3;
 const MAX_PER_DAY = 20;
 const MAX_TIMEOUTS_PER_DAY = 2; // each one costs the judge the full time limit
 const MIN_GAIN = 64; // bytes, so one saving cannot be split into many entries
+const WAKE_SECONDS = 60; // at most one request to start the judge in this time
+const IDLE_SECONDS = 30 * 60; // with an empty queue the judge still runs this often; the page warns after an hour
 const UPLOAD_SECONDS = 15 * 60; // an upload still unfinished after this is dead
 const HASH_RE = /^[0-9a-f]{64}$/;
 const COUNT_RE = /^[1-9]\d{0,9}$/;
@@ -27,6 +29,10 @@ const best = (account) => `COALESCE((SELECT MIN(b.total_bytes) FROM hutter_entri
     AND (NOT ${warmup("t.id")} OR b.github_id = ${account})), t.baseline_bytes)`;
 const NEXT_PENDING = `(SELECT id FROM hutter_entries WHERE status = 'pending'
   ORDER BY queue_no LIMIT 1)`;
+
+// A task belongs to the cause that cause_tasks names, and to Hutter otherwise.
+const inCause = (column) =>
+  `COALESCE((SELECT ct.cause FROM cause_tasks ct WHERE ct.task_id = ${column}), 'hutter') = ?1`;
 
 function count(raw, name) {
   if (!COUNT_RE.test(raw ?? "")) throw new HttpError(400, "bad_request", `${name} must be a positive integer`);
@@ -64,9 +70,15 @@ async function receive(request, url, env, session) {
   if (decoderBytes >= total) {
     throw new HttpError(400, "bad_request", "the body must hold the decoder and then the blob");
   }
-  const task = await env.DB.prepare(`SELECT t.id, ${best("?2")} AS best FROM hutter_tasks t WHERE t.id = ?1`)
-    .bind(taskId, session.github_id).first();
+  const task = await env.DB.prepare(
+    `SELECT t.id, ${best("?2")} AS best, c.starts_at, c.ends_at FROM hutter_tasks t
+       LEFT JOIN cause_tasks ct ON ct.task_id = t.id LEFT JOIN causes c ON c.slug = ct.cause
+      WHERE t.id = ?1`).bind(taskId, session.github_id).first();
   if (!task) throw new HttpError(404, "no_task", "no such task");
+  const time = nowSeconds();
+  if (time < (task.starts_at ?? 0) || time >= (task.ends_at ?? Infinity)) {
+    throw new HttpError(403, "cause_closed", "this cause is not taking entries now");
+  }
   // This also caps the size of an upload.
   const limit = task.best - (isWarmup(taskId) ? 1 : MIN_GAIN);
   if (total > limit) {
@@ -132,7 +144,8 @@ async function receive(request, url, env, session) {
 export async function hutterSubmit({ request, url, env, ctx, session }) {
   try {
     const response = await receive(request, url, env, session);
-    ctx.waitUntil(publishSnapshot(env));
+    const published = response.clone().json().then((r) => publishCauseOf(env, r.entry_id));
+    ctx.waitUntil(Promise.all([published, wakeJudge(env)]));
     return response;
   } catch (err) {
     // An unread body stalls the next request on the same connection.
@@ -161,6 +174,41 @@ export async function requireJudge(request, env) {
   // Comparing hashes keeps the timing independent of the token.
   if (await sha256Hex(given) !== await sha256Hex(expected)) {
     throw new HttpError(401, "bad_token", "judge token required");
+  }
+}
+
+// Starts .github/workflows/judge.yml if an entry waits or the judge has been quiet for
+// long. Runs after an upload and every ten minutes, which also covers a failed request.
+// GITHUB_ACTIONS_TOKEN is a Worker secret; without it only GitHub's own schedule remains.
+export async function wakeJudge(env) {
+  if (!env.GITHUB_ACTIONS_TOKEN) return;
+  const now = nowSeconds();
+  // One statement, so two uploads at the same moment cannot both send a request.
+  const due = await env.DB.prepare(
+    `INSERT INTO hutter_wake SELECT 1, ?1
+      WHERE EXISTS (SELECT 1 FROM hutter_entries WHERE status = 'pending')
+         OR NOT EXISTS (SELECT 1 FROM hutter_judge WHERE last_seen_at > ?2)
+     ON CONFLICT (id) DO UPDATE SET last_sent_at = excluded.last_sent_at WHERE last_sent_at <= ?3`,
+  ).bind(now, now - IDLE_SECONDS, now - WAKE_SECONDS).run();
+  if (due.meta.changes !== 1) return;
+  try {
+    const res = await fetch(
+      `${env.GITHUB_API_URL}/repos/${env.JUDGE_REPO}/actions/workflows/judge.yml/dispatches`, {
+        method: "POST",
+        redirect: "manual",
+        signal: AbortSignal.timeout(10_000),
+        headers: {
+          authorization: `Bearer ${env.GITHUB_ACTIONS_TOKEN}`,
+          accept: "application/vnd.github+json",
+          "content-type": "application/json",
+          "user-agent": "nullcline-desk",
+        },
+        body: JSON.stringify({ ref: "main" }),
+      });
+    await res.body?.cancel();
+    if (!res.ok) throw new Error(`status ${res.status}`);
+  } catch (err) {
+    console.error(JSON.stringify({ judge_wake: "failed", error: String(err) }));
   }
 }
 
@@ -248,7 +296,7 @@ export async function judgeVerdict({ request, env, ctx }) {
 
   const row = (await update.all()).results[0];
   if (!row) throw new HttpError(409, "not_next", "this entry is not the next one to judge");
-  ctx.waitUntil(publishSnapshot(env));
+  ctx.waitUntil(publishCauseOf(env, id));
   if (row.status !== "verified") await env.BUNDLES.delete(objectKey(id));
   return json({ entry_id: id, ...row });
 }
@@ -257,7 +305,7 @@ export async function judgeVerdict({ request, env, ctx }) {
 // Public. A pending entry shows who sent it, for which task and when. Its size, hash
 // and source stay private, so nobody can copy it and be credited first.
 
-export async function hutterSummary({ env }) {
+async function summary(env, slug) {
   const [tasks, entries, leaderboard, history, queue, judge] = await env.DB.batch([
     env.DB.prepare(
       `SELECT t.task_json, ${warmup("t.id")} AS warmup, COALESCE(MIN(b.total_bytes), t.baseline_bytes) AS best_bytes,
@@ -266,7 +314,8 @@ export async function hutterSummary({ env }) {
                   AND NOT ${warmup("t.id")} ORDER BY v.total_bytes LIMIT 1) AS best_entry_id,
               (SELECT COUNT(*) FROM hutter_entries p WHERE p.task_id = t.id AND p.status = 'pending') AS pending
          FROM hutter_tasks t LEFT JOIN hutter_entries b ON b.task_id = t.id AND b.status = 'verified'
-        GROUP BY t.id ORDER BY t.id`),
+        WHERE ${inCause("t.id")}
+        GROUP BY t.id ORDER BY t.id`).bind(slug),
     // Warm-ups are left out, or a busy day of them would push the real entries off the list.
     env.DB.prepare(
       `SELECT e.id AS entry_id, e.task_id, a.handle, e.status, e.reason, e.judged_at,
@@ -277,21 +326,22 @@ export async function hutterSummary({ env }) {
               CASE WHEN e.status = 'verified' THEN e.state_hash END AS state_hash,
               e.credit_bytes
          FROM hutter_entries e JOIN accounts a ON a.github_id = e.github_id
-        WHERE e.judged_at IS NOT NULL AND NOT ${warmup("e.task_id")}
-        ORDER BY e.judged_at DESC, e.id DESC LIMIT 50`),
+        WHERE e.judged_at IS NOT NULL AND NOT ${warmup("e.task_id")} AND ${inCause("e.task_id")}
+        ORDER BY e.judged_at DESC, e.id DESC LIMIT 50`).bind(slug),
     env.DB.prepare(
       `SELECT a.handle, SUM(e.credit_bytes) AS credit_bytes, SUM(NOT ${warmup("e.task_id")}) AS verified_entries,
               COUNT(DISTINCT CASE WHEN ${warmup("e.task_id")} THEN e.task_id END) AS warmups
          FROM hutter_entries e JOIN accounts a ON a.github_id = e.github_id
-        WHERE e.status = 'verified' GROUP BY e.github_id
-        ORDER BY credit_bytes DESC, warmups DESC, MIN(e.judged_at), a.handle LIMIT 50`),
+        WHERE e.status = 'verified' AND ${inCause("e.task_id")} GROUP BY e.github_id
+        ORDER BY credit_bytes DESC, warmups DESC, MIN(e.judged_at), a.handle LIMIT 50`).bind(slug),
     env.DB.prepare(
       `SELECT * FROM (SELECT e.id AS entry_id, e.task_id, a.handle, e.total_bytes, e.credit_bytes, e.judged_at
          FROM hutter_entries e JOIN accounts a ON a.github_id = e.github_id
-        WHERE e.status = 'verified' AND NOT ${warmup("e.task_id")} ORDER BY e.queue_no DESC LIMIT 500) ORDER BY entry_id`),
+        WHERE e.status = 'verified' AND NOT ${warmup("e.task_id")} AND ${inCause("e.task_id")}
+        ORDER BY e.queue_no DESC LIMIT 500) ORDER BY entry_id`).bind(slug),
     env.DB.prepare(
       `SELECT a.handle, e.task_id, e.created_at FROM hutter_entries e JOIN accounts a ON a.github_id = e.github_id
-        WHERE e.status = 'pending' ORDER BY e.queue_no LIMIT 20`),
+        WHERE e.status = 'pending' AND ${inCause("e.task_id")} ORDER BY e.queue_no LIMIT 20`).bind(slug),
     env.DB.prepare("SELECT last_seen_at FROM hutter_judge"),
   ]);
   return {
@@ -304,17 +354,37 @@ export async function hutterSummary({ env }) {
   };
 }
 
-// Spectators read this copy from the public bucket's own domain, so watching does
-// not use up the Worker's daily requests. A failure only delays the page: the
-// hourly run writes it again.
-async function publishSnapshot(env) {
+export const hutterSummary = ({ env }) => summary(env, "hutter");
+
+// GET /api/cause?slug=  (a hosted cause; Hutter keeps /api/hutter)
+export async function causeSummary({ url, env }) {
+  const cause = await env.DB.prepare("SELECT * FROM causes WHERE slug = ?1")
+    .bind(url.searchParams.get("slug") ?? "").first();
+  if (!cause) throw new HttpError(404, "no_cause", "no such cause");
+  return { cause, ...await summary(env, cause.slug) };
+}
+
+// Spectators read these copies from the public bucket's own domain, so watching does
+// not use up the Worker's daily requests. One call writes one cause, to stay within
+// D1's queries per request. A failure only delays a page.
+export async function publishSnapshot(env, slug = "hutter") {
   try {
-    await env.PUBLIC.put("hutter.json", JSON.stringify(await hutterSummary({ env })), {
+    const cause = slug === "hutter" ? null
+      : await env.DB.prepare("SELECT * FROM causes WHERE slug = ?1").bind(slug).first();
+    const data = { ...(cause && { cause }), ...await summary(env, slug) };
+    await env.PUBLIC.put(`${slug}.json`, JSON.stringify(data), {
       httpMetadata: { contentType: "application/json; charset=utf-8", cacheControl: "public, max-age=30" },
     });
   } catch (err) {
-    console.error(JSON.stringify({ snapshot: "hutter", error: String(err?.message ?? err) }));
+    console.error(JSON.stringify({ snapshot: slug, error: String(err?.message ?? err) }));
   }
+}
+
+async function publishCauseOf(env, entryId) {
+  const row = await env.DB.prepare(
+    `SELECT ct.cause FROM hutter_entries e JOIN cause_tasks ct ON ct.task_id = e.task_id
+      WHERE e.id = ?1`).bind(entryId).first();
+  await publishSnapshot(env, row?.cause);
 }
 
 // GET /api/hutter/bundle?entry=  (verified entries, so others can build on them)
@@ -330,7 +400,6 @@ export async function hutterBundle({ url, env }) {
 // entry. An entry's row always exists before its object, so listing the objects
 // first cannot catch an upload in progress.
 export async function hutterCleanup(env) {
-  await publishSnapshot(env);
   await env.DB.prepare(
     `UPDATE hutter_entries SET status = 'failed', reason = 'upload_failed'
       WHERE status = 'uploading' AND created_at < ?1`).bind(nowSeconds() - UPLOAD_SECONDS).run();
@@ -346,4 +415,9 @@ export async function hutterCleanup(env) {
     if (orphans.length) await env.BUNDLES.delete(orphans);
     cursor = page.truncated ? page.cursor : null;
   } while (cursor);
+  // Last, so that a failure here cannot stop the cleanup. Hutter every time, and the
+  // hosted causes one per hour in turn.
+  await publishSnapshot(env);
+  const { results } = await env.DB.prepare("SELECT slug FROM causes ORDER BY slug").all();
+  if (results.length) await publishSnapshot(env, results[Math.floor(nowSeconds() / 3600) % results.length].slug);
 }
