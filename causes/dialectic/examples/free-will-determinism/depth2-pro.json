@@ -1,0 +1,27 @@
+{
+  "topic_id": "free-will-determinism",
+  "side": "pro",
+  "parent_collision_id": "e23d7a72f6ce28155cfed0f1ff1eaf00c9dfdcf51ad09e97e84706b04e43cf06",
+  "contested_axiom": "k4",
+  "predicates": {
+    "UltimateSource": {
+      "args": [
+        "Act"
+      ],
+      "plain": "the person is the first source of the act, with nothing before it that settles it"
+    }
+  },
+  "axioms": [
+    {
+      "name": "SourceNeeded",
+      "formula": "(forall ((a Act)) (=> (Responsible a) (UltimateSource a)))",
+      "plain": "Only the first source of an act is responsible for it."
+    },
+    {
+      "name": "SourceHasAlternatives",
+      "formula": "(forall ((a Act)) (=> (UltimateSource a) (CouldDoOtherwise a)))",
+      "plain": "A first source could always have done otherwise."
+    }
+  ],
+  "claim": "(forall ((x0 Act)) (=> (Responsible x0) (CouldDoOtherwise x0)))"
+}

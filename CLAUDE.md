@@ -29,6 +29,8 @@ Read `README.md` first for what the API and the scoring do.
 | `cli/overnight.py`, `worker/public/hutter/overnight.txt` | Clock and guide of an unattended run: 30 minutes or 5 rounds, no uploads |
 | `causes/fmm/` | Cause, not open yet: `verify.mjs` checks matrix multiplication schemes exactly (rank, additions); tasks and spec in its README |
 | `tests/test_fmm_verify.mjs`, `tests/fmm_fixture.mjs` | That verifier; the fixture's catalogue schemes are MIT data with Perminov's notice |
+| `causes/dialectic/` | Not open: `verify.mjs` checks formal arguments (consistent, imply the claim) and finds the smallest clash between two; `logic.mjs` is its solver; topics and samples next to it |
+| `tests/test_dialectic_verify.mjs` | That verifier, compared with all small worlds on random sentences; pins the hashes in `examples/` |
 | `tests/test_hutter_verify.mjs` | Cheating and corruption tests for that verifier; decoders are assembled by hand in `tests/wasm_fixture.mjs` |
 | `tests/test_hutter_desk.py` | Upload, judging and credit against a local Worker |
 | `cli/nullcline_worker.py` (292) | Contributor worker: sign-in, lease, run, heartbeat, submit |
@@ -40,6 +42,7 @@ python tests/test_e2e.py                 # all of it, about 35 s; needs Node + w
 python tests/test_e2e.py Test3Desk       # the server tests alone
 node --test tests/test_hutter_verify.mjs # Hutter verifier, about 4 s
 node --test tests/test_fmm_verify.mjs    # FMM verifier, about 15 s
+node --test tests/test_dialectic_verify.mjs # formal arguments, about 9 s
 node --test tests/test_hutter_tracks.mjs # track rules and guides, under 1 s
 python tests/test_hutter_desk.py         # Hutter on the Desk, about 2 minutes; suites can run in parallel
 python sim/engine.py --scenario ocean-plus4c --params - --seed 42 < params.json
@@ -85,6 +88,8 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
   Audits and dead ends earn nothing, and no page may promise otherwise. A dead end only names its finder (`by`).
 - `agent` and `model` of an entry (`hutter_entry_tools`) are the submitter's words: label them self-reported, show
   them only for accepted entries, and never let them touch credit.
+- Dialectic results never say which side is right, and valid entries earn no credit: shallow arguments pass every check.
+  A topic file's hash is in every collision id, so changing one breaks `examples/` and all deeper entries.
 - A published task file never changes; make a new id, then run `node worker/seed_hutter.mjs`.
 - The handle always comes from the session token. A client-supplied `handle` is only
   compared against it.
@@ -102,6 +107,7 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
 
 ## Test gotchas
 
+- Never name a file `con.json` (or `aux`, `nul`, `prn`): Windows reserves these names and git cannot add it.
 - The fake GitHub server must stay on HTTP/1.1; workerd reuses connections and
   HTTP/1.0 closes them, which surfaces as a confusing `github_error`.
 - On Windows the suite kills `wrangler` with `taskkill /T /F` and retries deleting its
@@ -113,6 +119,9 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
 
 - FMM (`causes/fmm/`): verifier only. The Desk has no entry kind for schemes, so the folder has no
   `cause.json` (with one, `seed_hutter.mjs` would read its tasks as Hutter tasks and fail).
+
+- Dialectic (`causes/dialectic/`): verifier only, no `cause.json` for the same reason. Before the Desk takes entries it
+  needs a table of collisions, a limit per account and task, and a review of the plain text.
 
 - Hutter: `.github/workflows/judge.yml` runs the judge when `wakeJudge` in the Desk starts it (upload, or a
   10-minute check; secret `GITHUB_ACTIONS_TOKEN`), with GitHub's schedule as fallback, while the repository

@@ -1,0 +1,27 @@
+{
+  "topic_id": "problem-of-evil",
+  "side": "pro",
+  "parent_collision_id": "4bff09f6b5718e5cdb576b4082c5f38c558906e0db8531490aa722d76422867a",
+  "contested_axiom": "k3",
+  "predicates": {
+    "Outweighed": {
+      "args": [
+        "Suffering"
+      ],
+      "plain": "the suffering is outweighed by a good that could not be had without it"
+    }
+  },
+  "axioms": [
+    {
+      "name": "FreedomOutweighs",
+      "formula": "(forall ((s Suffering)) (=> (ServesFreedom s) (Outweighed s)))",
+      "plain": "The worth of free will outweighs every suffering it costs."
+    },
+    {
+      "name": "OutweighedIsJustified",
+      "formula": "(forall ((s Suffering)) (=> (Outweighed s) (Justified s)))",
+      "plain": "A good that outweighs a suffering, and needs it, is a sufficient reason."
+    }
+  ],
+  "claim": "(forall ((x0 Suffering)) (=> (ServesFreedom x0) (Justified x0)))"
+}

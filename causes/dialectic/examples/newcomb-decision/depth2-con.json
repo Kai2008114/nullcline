@@ -1,0 +1,27 @@
+{
+  "topic_id": "newcomb-decision",
+  "side": "con",
+  "parent_collision_id": "c77fa2cfd3725d26ada87e414fad80ecc8a7edaaa208d577aee16be042479e1e",
+  "contested_axiom": "k3",
+  "predicates": {
+    "LosesOnAverage": {
+      "args": [
+        "Choice"
+      ],
+      "plain": "people who make this choice leave with less money on average"
+    }
+  },
+  "axioms": [
+    {
+      "name": "TwoBoxersLose",
+      "formula": "(and (BetterEitherWay twoBox oneBox) (LosesOnAverage twoBox))",
+      "plain": "Two boxes pay more either way, and yet two-boxers leave with less."
+    },
+    {
+      "name": "LosingIsNotRational",
+      "formula": "(forall ((a Choice)) (=> (LosesOnAverage a) (not (Rational a))))",
+      "plain": "A choice whose takers do worse on average is not rational."
+    }
+  ],
+  "claim": "(not (forall ((x0 Choice)) (forall ((x1 Choice)) (=> (BetterEitherWay x0 x1) (Rational x0)))))"
+}

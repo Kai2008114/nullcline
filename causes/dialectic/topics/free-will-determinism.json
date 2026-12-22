@@ -1,0 +1,46 @@
+{
+  "id": "free-will-determinism",
+  "title": "Free will and determinism",
+  "question": "If every act is determined by earlier causes, is anybody morally responsible?",
+  "sorts": {
+    "Act": "something a person does"
+  },
+  "constants": {},
+  "predicates": {
+    "Determined": {
+      "args": [
+        "Act"
+      ],
+      "plain": "the act follows from earlier causes and the laws of nature"
+    },
+    "CouldDoOtherwise": {
+      "args": [
+        "Act"
+      ],
+      "plain": "the person could have done something else in exactly those circumstances"
+    },
+    "FromOwnReasons": {
+      "args": [
+        "Act"
+      ],
+      "plain": "the act flows from the person's own reasons, without force or manipulation"
+    },
+    "Responsible": {
+      "args": [
+        "Act"
+      ],
+      "plain": "the person is morally responsible for the act"
+    }
+  },
+  "claims": {
+    "pro": {
+      "formula": "(not (exists ((a Act)) (Responsible a)))",
+      "plain": "Nobody is morally responsible for anything."
+    },
+    "con": {
+      "formula": "(and (forall ((a Act)) (Determined a)) (exists ((a Act)) (Responsible a)))",
+      "plain": "Every act is determined, and people are responsible for some of them."
+    }
+  },
+  "notes": "Pro is hard determinism, con is compatibilism. Both accept determinism, so the clash lies elsewhere."
+}

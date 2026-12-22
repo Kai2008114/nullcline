@@ -1,0 +1,150 @@
+{
+  "relation": "collision",
+  "verifier_version": "dialectic/1",
+  "topic_id": "free-will-determinism",
+  "topic_sha256": "c7ecf6070821ccc02be4f34a3827b2e3af1b7b1fc07f1c35d530850745ec0ebe",
+  "depth": 2,
+  "parent_collision_id": "e23d7a72f6ce28155cfed0f1ff1eaf00c9dfdcf51ad09e97e84706b04e43cf06",
+  "entries": {
+    "pro": "e3f65cbda80c549bcfee9b8d2c047c002c78dabcbbd3f4e81cee720ab99e24e7",
+    "con": "1e7ca83c1faab99c7b5fa49c241be69ce9ba2a65cd79721a8da40801164ed144"
+  },
+  "contested_path": [
+    "(forall ((x0 Act)) (=> (Responsible x0) (CouldDoOtherwise x0)))"
+  ],
+  "predicates": {
+    "UltimateSource@e3f65cbda80c": {
+      "args": [
+        "Act"
+      ],
+      "plain": "the person is the first source of the act, with nothing before it that settles it"
+    },
+    "IdleBackup@1e7ca83c1faa": {
+      "args": [
+        "Act"
+      ],
+      "plain": "a device would have forced the act if the person had wavered, but it never had to step in"
+    }
+  },
+  "core": [
+    {
+      "id": "k1",
+      "formula": "(exists ((x0 Act)) (and (FromOwnReasons x0) (IdleBackup@1e7ca83c1faa x0)))",
+      "sides": [
+        "con"
+      ],
+      "stated_as": {
+        "con": {
+          "name": "FrankfurtCase",
+          "formula": "(exists ((a Act)) (and (IdleBackup a) (FromOwnReasons a)))",
+          "plain": "There can be an act from one's own reasons with an idle device behind it (Frankfurt's case)."
+        }
+      }
+    },
+    {
+      "id": "k2",
+      "formula": "(forall ((x0 Act)) (=> (IdleBackup@1e7ca83c1faa x0) (not (CouldDoOtherwise x0))))",
+      "sides": [
+        "con"
+      ],
+      "stated_as": {
+        "con": {
+          "name": "BackupRemovesAlternatives",
+          "formula": "(forall ((a Act)) (=> (IdleBackup a) (not (CouldDoOtherwise a))))",
+          "plain": "With such a device nobody could have done otherwise."
+        }
+      }
+    },
+    {
+      "id": "k3",
+      "formula": "(forall ((x0 Act)) (=> (Responsible x0) (UltimateSource@e3f65cbda80c x0)))",
+      "sides": [
+        "pro"
+      ],
+      "stated_as": {
+        "pro": {
+          "name": "SourceNeeded",
+          "formula": "(forall ((a Act)) (=> (Responsible a) (UltimateSource a)))",
+          "plain": "Only the first source of an act is responsible for it."
+        }
+      }
+    },
+    {
+      "id": "k4",
+      "formula": "(forall ((x0 Act)) (=> (UltimateSource@e3f65cbda80c x0) (CouldDoOtherwise x0)))",
+      "sides": [
+        "pro"
+      ],
+      "stated_as": {
+        "pro": {
+          "name": "SourceHasAlternatives",
+          "formula": "(forall ((a Act)) (=> (UltimateSource a) (CouldDoOtherwise a)))",
+          "plain": "A first source could always have done otherwise."
+        }
+      }
+    },
+    {
+      "id": "k5",
+      "formula": "(forall ((x0 Act)) (=> (and (FromOwnReasons x0) (IdleBackup@1e7ca83c1faa x0)) (Responsible x0)))",
+      "sides": [
+        "con"
+      ],
+      "stated_as": {
+        "con": {
+          "name": "IdleDeviceExcusesNobody",
+          "formula": "(forall ((a Act)) (=> (and (IdleBackup a) (FromOwnReasons a)) (Responsible a)))",
+          "plain": "A device that never stepped in does not take responsibility away."
+        }
+      }
+    }
+  ],
+  "shared_axioms": [],
+  "core_count": 1,
+  "cores": [
+    [
+      "con.FrankfurtCase",
+      "con.BackupRemovesAlternatives",
+      "pro.SourceNeeded",
+      "pro.SourceHasAlternatives",
+      "con.IdleDeviceExcusesNobody"
+    ]
+  ],
+  "collision_hash": "e98cdaee1951d8eddf50706275e7a39451f20f10a4b549fbe9d12c1abf0fb697",
+  "next_tasks": [
+    {
+      "topic_id": "free-will-determinism",
+      "parent_collision_id": "e98cdaee1951d8eddf50706275e7a39451f20f10a4b549fbe9d12c1abf0fb697",
+      "contested_axiom": "k1",
+      "pro_claim": "(exists ((x0 Act)) (and (FromOwnReasons x0) (IdleBackup@1e7ca83c1faa x0)))",
+      "con_claim": "(not (exists ((x0 Act)) (and (FromOwnReasons x0) (IdleBackup@1e7ca83c1faa x0))))"
+    },
+    {
+      "topic_id": "free-will-determinism",
+      "parent_collision_id": "e98cdaee1951d8eddf50706275e7a39451f20f10a4b549fbe9d12c1abf0fb697",
+      "contested_axiom": "k2",
+      "pro_claim": "(forall ((x0 Act)) (=> (IdleBackup@1e7ca83c1faa x0) (not (CouldDoOtherwise x0))))",
+      "con_claim": "(not (forall ((x0 Act)) (=> (IdleBackup@1e7ca83c1faa x0) (not (CouldDoOtherwise x0)))))"
+    },
+    {
+      "topic_id": "free-will-determinism",
+      "parent_collision_id": "e98cdaee1951d8eddf50706275e7a39451f20f10a4b549fbe9d12c1abf0fb697",
+      "contested_axiom": "k3",
+      "pro_claim": "(forall ((x0 Act)) (=> (Responsible x0) (UltimateSource@e3f65cbda80c x0)))",
+      "con_claim": "(not (forall ((x0 Act)) (=> (Responsible x0) (UltimateSource@e3f65cbda80c x0))))"
+    },
+    {
+      "topic_id": "free-will-determinism",
+      "parent_collision_id": "e98cdaee1951d8eddf50706275e7a39451f20f10a4b549fbe9d12c1abf0fb697",
+      "contested_axiom": "k4",
+      "pro_claim": "(forall ((x0 Act)) (=> (UltimateSource@e3f65cbda80c x0) (CouldDoOtherwise x0)))",
+      "con_claim": "(not (forall ((x0 Act)) (=> (UltimateSource@e3f65cbda80c x0) (CouldDoOtherwise x0))))"
+    },
+    {
+      "topic_id": "free-will-determinism",
+      "parent_collision_id": "e98cdaee1951d8eddf50706275e7a39451f20f10a4b549fbe9d12c1abf0fb697",
+      "contested_axiom": "k5",
+      "pro_claim": "(forall ((x0 Act)) (=> (and (FromOwnReasons x0) (IdleBackup@1e7ca83c1faa x0)) (Responsible x0)))",
+      "con_claim": "(not (forall ((x0 Act)) (=> (and (FromOwnReasons x0) (IdleBackup@1e7ca83c1faa x0)) (Responsible x0))))"
+    }
+  ]
+}

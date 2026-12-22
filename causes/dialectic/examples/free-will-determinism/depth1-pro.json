@@ -1,0 +1,22 @@
+{
+  "topic_id": "free-will-determinism",
+  "side": "pro",
+  "axioms": [
+    {
+      "name": "Determinism",
+      "formula": "(forall ((a Act)) (Determined a))",
+      "plain": "Every act is determined by earlier causes."
+    },
+    {
+      "name": "NoAlternatives",
+      "formula": "(forall ((a Act)) (=> (Determined a) (not (CouldDoOtherwise a))))",
+      "plain": "Whoever does a determined act could not have done otherwise."
+    },
+    {
+      "name": "AlternativesNeeded",
+      "formula": "(forall ((a Act)) (=> (Responsible a) (CouldDoOtherwise a)))",
+      "plain": "Only somebody who could have done otherwise is responsible."
+    }
+  ],
+  "claim": "(not (exists ((a Act)) (Responsible a)))"
+}

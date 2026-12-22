@@ -1,0 +1,17 @@
+{
+  "topic_id": "newcomb-decision",
+  "side": "pro",
+  "axioms": [
+    {
+      "name": "OneBoxIsBetterNews",
+      "formula": "(BetterNews oneBox twoBox)",
+      "plain": "One-boxers can expect more money than two-boxers."
+    },
+    {
+      "name": "BestNewsIsRational",
+      "formula": "(forall ((a Choice) (b Choice)) (=> (BetterNews a b) (Rational a)))",
+      "plain": "The choice with the better news is rational. Nothing is said about the other one."
+    }
+  ],
+  "claim": "(Rational oneBox)"
+}

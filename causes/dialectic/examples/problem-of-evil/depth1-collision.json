@@ -1,0 +1,100 @@
+{
+  "relation": "collision",
+  "verifier_version": "dialectic/1",
+  "topic_id": "problem-of-evil",
+  "topic_sha256": "b519fb2f2c802efad3a6e7c46ae3478d656a2d3f4881438783fb25d2ab82cd40",
+  "depth": 1,
+  "parent_collision_id": null,
+  "entries": {
+    "pro": "26b1f58f47016743ac07a21f6998d8d0bb6f657c9f38d8a7036c24ab964b864e",
+    "con": "0fb52d254e85723c00480f093be13661140020f881a92541e248f36339e7aed9"
+  },
+  "contested_path": [],
+  "predicates": {},
+  "core": [
+    {
+      "id": "k1",
+      "formula": "(exists ((x0 Suffering)) (and (Occurs x0) (not (Justified x0))))",
+      "sides": [
+        "con"
+      ],
+      "stated_as": {
+        "con": {
+          "name": "PointlessSuffering",
+          "formula": "(exists ((s Suffering)) (and (Occurs s) (not (Justified s))))",
+          "plain": "Some suffering occurs without a sufficient reason to permit it."
+        }
+      }
+    },
+    {
+      "id": "k2",
+      "formula": "(forall ((x0 Suffering)) (=> (Occurs x0) (ServesFreedom x0)))",
+      "sides": [
+        "pro"
+      ],
+      "stated_as": {
+        "pro": {
+          "name": "PriceOfFreedom",
+          "formula": "(forall ((s Suffering)) (=> (Occurs s) (ServesFreedom s)))",
+          "plain": "All suffering that occurs is a price of creatures having free will."
+        }
+      }
+    },
+    {
+      "id": "k3",
+      "formula": "(forall ((x0 Suffering)) (=> (ServesFreedom x0) (Justified x0)))",
+      "sides": [
+        "pro"
+      ],
+      "stated_as": {
+        "pro": {
+          "name": "FreedomJustifies",
+          "formula": "(forall ((s Suffering)) (=> (ServesFreedom s) (Justified s)))",
+          "plain": "Free will is a sufficient reason to permit the suffering it costs."
+        }
+      }
+    }
+  ],
+  "shared_axioms": [],
+  "core_count": 2,
+  "cores": [
+    [
+      "con.PointlessSuffering",
+      "pro.PriceOfFreedom",
+      "pro.FreedomJustifies"
+    ],
+    [
+      "pro.NecessaryBeing",
+      "con.PointlessSuffering",
+      "pro.NecessaryIsPerfect",
+      "con.PowerPrevents",
+      "con.KnowledgeIsComplete",
+      "con.PreventedIsAbsent",
+      "con.GoodnessActs"
+    ]
+  ],
+  "collision_hash": "4bff09f6b5718e5cdb576b4082c5f38c558906e0db8531490aa722d76422867a",
+  "next_tasks": [
+    {
+      "topic_id": "problem-of-evil",
+      "parent_collision_id": "4bff09f6b5718e5cdb576b4082c5f38c558906e0db8531490aa722d76422867a",
+      "contested_axiom": "k1",
+      "pro_claim": "(exists ((x0 Suffering)) (and (Occurs x0) (not (Justified x0))))",
+      "con_claim": "(not (exists ((x0 Suffering)) (and (Occurs x0) (not (Justified x0)))))"
+    },
+    {
+      "topic_id": "problem-of-evil",
+      "parent_collision_id": "4bff09f6b5718e5cdb576b4082c5f38c558906e0db8531490aa722d76422867a",
+      "contested_axiom": "k2",
+      "pro_claim": "(forall ((x0 Suffering)) (=> (Occurs x0) (ServesFreedom x0)))",
+      "con_claim": "(not (forall ((x0 Suffering)) (=> (Occurs x0) (ServesFreedom x0))))"
+    },
+    {
+      "topic_id": "problem-of-evil",
+      "parent_collision_id": "4bff09f6b5718e5cdb576b4082c5f38c558906e0db8531490aa722d76422867a",
+      "contested_axiom": "k3",
+      "pro_claim": "(forall ((x0 Suffering)) (=> (ServesFreedom x0) (Justified x0)))",
+      "con_claim": "(not (forall ((x0 Suffering)) (=> (ServesFreedom x0) (Justified x0))))"
+    }
+  ]
+}
