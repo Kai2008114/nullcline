@@ -80,6 +80,8 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
 - A published task file never changes; make a new id, then run `node worker/seed_hutter.mjs`.
 - The handle always comes from the session token. A client-supplied `handle` is only
   compared against it.
+- A new record in `site.json` needs one more `row skeleton` in `hutter.html`, or the page jumps while loading.
+- Pages load fonts from Google: `_headers` (CSP), every page's `<head>`, `worker/seed_hutter.mjs` and `worker/src/records.js` go together.
 - The models use standard theory with illustrative, uncalibrated constants. Say so
   anywhere results are presented; they are not forecasts.
 
