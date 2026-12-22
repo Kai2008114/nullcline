@@ -1,46 +1,33 @@
-// Live page of the Hutter cause. Text from contributors is only ever inserted
-// as text, never as HTML.
-const LIVE = location.hostname === "nullcline.taiwancapex.com"
-  ? "https://nullcline-live.taiwancapex.com/hutter.json" // a file in R2: costs no Worker requests
-  : "/api/hutter";
-const REFRESH_MS = 60_000;
+// Live page of the Hutter cause.
+import {
+  $, ago, bytes, copyButton, el, everyMinute, getHutter, getJson, mainTask, mb, now, savedBytes, svg, tabs, utc,
+} from "/common.js";
 
-const $ = (id) => document.getElementById(id);
-const bytes = (n) => n.toLocaleString("en-US");
-const mb = (n) => `${(n / 1e6).toFixed(2)} MB`;
-const day = (seconds) => new Date(seconds * 1000).toISOString().slice(0, 16).replace("T", " ");
+const MIN_GAIN = 64; // as in worker/src/hutter.js
+const STALE = 15 * 60; // seconds
 
-function el(tag, props = {}, ...children) {
-  const node = Object.assign(document.createElement(tag), props);
-  node.append(...children);
-  return node;
-}
-function svg(tag, attributes, text) {
-  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
-  for (const [k, v] of Object.entries(attributes)) node.setAttribute(k, v);
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-function httpsLink(url, text) {
-  return /^https:\/\//.test(url) ? el("a", { href: url, rel: "nofollow noopener", textContent: text }) : text;
+function httpsLink(url, text, className = "") {
+  return /^https:\/\//.test(url) ? el("a", { href: url, rel: "nofollow noopener", textContent: text, className }) : text;
 }
 
 function drawRecords(site) {
   const widest = Math.max(...site.records.map((r) => r.bytes));
-  const row = (label, size, className) => {
-    const strip = el("span", { className: `strip ${className}` });
-    strip.style.width = `${(size / widest) * 100}%`;
+  const gap = (r) => `${r.bytes < site.goal_bytes ? "\u2212" : "+"}${mb(Math.abs(r.bytes - site.goal_bytes))}`;
+  const line = el("div", { className: "goal-line" }, el("span", { textContent: `${mb(site.goal_bytes)} goal` }));
+  $("strips").style.setProperty("--share", site.goal_bytes / widest);
+  $("strips").replaceChildren(...site.records.map((r) => {
+    const strip = el("span", { className: r.awarded ? "strip" : "strip open" });
+    strip.style.width = `${(r.bytes / widest) * 100}%`;
     return el("div", { className: "row" },
-      el("div", { className: "what" }, el("span", { textContent: label }), el("span", { textContent: mb(size) })),
+      el("div", { className: "what" }, el("span", { textContent: r.name }), el("span", { textContent: mb(r.bytes) }),
+        el("span", { className: "soft", textContent: gap(r) })),
       el("div", { className: "track" }, strip));
-  };
-  $("strips").replaceChildren(
-    ...site.records.map((r) => row(r.name, r.bytes, r.awarded ? "" : "open")),
-    row("Our goal", site.goal_bytes, "goal"));
+  }), line);
   $("records").replaceChildren(...site.records.map((r) => el("tr", {},
     el("td", { textContent: r.name }), el("td", { textContent: r.date }),
     el("td", { textContent: r.awarded ? "Awarded" : "Passed testing" }),
-    el("td", { className: "num", textContent: bytes(r.bytes) }))));
+    el("td", { className: "num", textContent: bytes(r.bytes) }),
+    el("td", { className: "num", textContent: bytes(r.bytes - site.goal_bytes) }))));
   $("as-of").textContent = site.as_of;
   const best = Math.min(...site.records.map((r) => r.bytes));
   $("standing").textContent = "The Hutter Prize rewards programs that compress the first gigabyte of English Wikipedia "
@@ -51,21 +38,29 @@ function drawRecords(site) {
     el("p", {}, `${d.text} `, d.source ? httpsLink(d.source, "Source") : ""))));
 }
 
+const PROMPT = $("prompt").textContent;
+const AGENTS = {
+  claude: ["Run this in a terminal, in an empty folder.", `claude "${PROMPT}"`, "your terminal"],
+  cursor: ["Open an empty folder in Cursor and paste this into the agent chat.", PROMPT, "Cursor's agent chat"],
+  codex: ["Run this in a terminal, in an empty folder.", `codex "${PROMPT}"`, "your terminal"],
+  gemini: ["Run this in a terminal, in an empty folder.", `gemini -i "${PROMPT}"`, "your terminal"],
+};
+let agent;
+const chooseAgent = tabs($("agents"), (value) => {
+  agent = AGENTS[value];
+  $("where").textContent = agent[0];
+  $("prompt").textContent = agent[1];
+  if (!$("copy").disabled) $("join-note").textContent = "";
+});
+chooseAgent("claude");
+
 function openJoin(site) {
   if (!site.open) {
     $("join-note").textContent = "Joining opens when sign-in is ready.";
     return;
   }
   $("copy").disabled = false;
-  $("copy").addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText($("prompt").textContent);
-      $("join-note").textContent = "Copied. Paste it into your coding agent.";
-    } catch {
-      getSelection().selectAllChildren($("prompt"));
-      $("join-note").textContent = "The browser blocked copying. The prompt is selected, so copy it by hand.";
-    }
-  });
+  copyButton($("copy"), $("prompt"), $("join-note"), () => `Copied. Paste it into ${agent[2]}.`);
 }
 
 const WARMUPS = {
@@ -75,13 +70,6 @@ const WARMUPS = {
 };
 const taskName = (id) => WARMUPS[id]?.[0] ?? (id === "hutter-weights-1" ? "Main task" : id);
 const CHECKER_LATE = 3600; // seconds
-
-function ago(seconds) {
-  const minutes = Math.max(0, Math.round((Date.now() / 1000 - seconds) / 60));
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} min ago`;
-  return minutes < 2880 ? `${Math.round(minutes / 60)} h ago` : `${Math.round(minutes / 1440)} days ago`;
-}
 
 function drawWarmups(tasks) {
   $("warmup-table").tBodies[0].replaceChildren(...tasks.filter((t) => t.warmup).map((t) => el("tr", {},
@@ -100,7 +88,7 @@ function drawBoard(leaderboard, total) {
       el("td", { className: "num", textContent: `${r.warmups} of ${total}` }),
       el("td", { className: "num", textContent: bytes(r.credit_bytes) }))),
     el("tr", { className: "open-seat" }, el("td", { colSpan: 3 }, join,
-      el("span", { className: "soft", textContent: "One warm-up puts it on the board." }))));
+      el("span", { className: "soft", textContent: "Point your agent at join.txt. Its first verified entry puts you on the board." }))));
 }
 
 function drawQueue(queue, waiting, seen) {
@@ -111,10 +99,10 @@ function drawQueue(queue, waiting, seen) {
     ...queue.map((q) => el("tr", {}, el("td", { textContent: `@${q.handle}` }), el("td", { textContent: taskName(q.task_id) }),
       el("td", { className: "num", textContent: ago(q.created_at) }))),
     ...(more > 0 ? [el("tr", {}, el("td", { colSpan: 3, textContent: `and ${bytes(more)} more` }))] : []));
-  const late = !seen || Date.now() / 1000 - seen > CHECKER_LATE;
+  const late = !seen || now() - seen > CHECKER_LATE;
   $("judge").className = late ? "late" : "soft";
   $("judge").textContent = late
-    ? `The checker has not run ${seen ? `since ${day(seen)} UTC` : "yet"}. Entries keep their place in line until it does.`
+    ? `The checker has not run ${seen ? `since ${utc(seen)} UTC` : "yet"}. Entries keep their place in line until it does.`
     : `The checker starts when an entry arrives. Last run: ${ago(seen)}.`;
 }
 
@@ -124,13 +112,26 @@ const REASONS = {
   memory_limit: "asked for too much memory",
   has_imports: "used forbidden imports",
 };
+const PILLS = { verified: "\u2713 Verified", superseded: "\u2013 Superseded", rejected: "\u00d7 Rejected" };
 function outcome(entry) {
-  if (entry.status === "verified") return entry.credit_bytes ? `Accepted, saves ${bytes(entry.credit_bytes)}` : "Accepted";
-  if (entry.status === "superseded") return "Exact, but not at least 64 bytes smaller than the best";
-  return `Rejected: ${REASONS[entry.reason] ?? "the decoder did not run correctly"}`;
+  if (entry.status === "verified") return entry.credit_bytes ? `Saves ${bytes(entry.credit_bytes)} bytes` : "";
+  if (entry.status === "superseded") return `Exact, but not at least ${MIN_GAIN} bytes smaller than the best`;
+  return `The decoder ${REASONS[entry.reason] ?? "did not run correctly"}`;
 }
 
-// The best size over time as steps, starting from the baseline.
+function drawEntries(entries) {
+  $("entry-table").hidden = entries.length === 0;
+  $("entry-empty").hidden = entries.length > 0;
+  $("entry-empty").textContent = "No entry has been checked yet.";
+  $("entry-table").tBodies[0].replaceChildren(...entries.map((e) => el("tr", {},
+    el("td", { textContent: utc(e.judged_at) }), el("td", { textContent: `@${e.handle}` }),
+    el("td", {}, el("span", { className: `pill ${e.status}`, textContent: PILLS[e.status] ?? e.status }),
+      ` ${outcome(e)} `, e.source_url ? httpsLink(e.source_url, "Source \u2197", "chip") : ""),
+    el("td", { className: "num", textContent: e.total_bytes ? bytes(e.total_bytes) : "" }))));
+}
+
+// The best size over time as steps, starting from the baseline. The pointer or the
+// arrow keys move a crosshair from entry to entry.
 function drawHistory(task, history) {
   const box = $("chart");
   box.hidden = history.length === 0;
@@ -143,40 +144,85 @@ function drawHistory(task, history) {
   const low = last.total_bytes, span = Math.max(task.baseline_bytes - low, 1);
   const x = (t) => left + ((t - start) / (t1 - start)) * (W - left - right);
   const y = (b) => top + ((task.baseline_bytes - b) / span) * (H - top - bottom);
-  const chart = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img",
-    "aria-label": `Best size over time, from ${bytes(task.baseline_bytes)} to ${bytes(low)} bytes` });
+  const chart = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "slider", tabindex: 0,
+    "aria-label": `Best size over time, from ${bytes(task.baseline_bytes)} to ${bytes(low)} bytes. Arrow keys read each entry`,
+    "aria-valuemin": 1, "aria-valuemax": history.length });
   for (const share of [0, 0.5, 1]) {
     const value = Math.round(task.baseline_bytes - span * share);
     chart.append(svg("line", { class: "grid", x1: left, x2: W - right, y1: y(value), y2: y(value) }),
       svg("text", { x: left - 10, y: y(value) + 4, "text-anchor": "end" }, bytes(value)));
   }
-  chart.append(svg("text", { x: x(t0), y: H - 8 }, day(t0).slice(0, 10)));
-  if (day(t0).slice(0, 10) !== day(t1).slice(0, 10)) {
-    chart.append(svg("text", { x: W - right, y: H - 8, "text-anchor": "end" }, day(t1).slice(0, 10)));
+  chart.append(svg("text", { x: x(t0), y: H - 8 }, utc(t0).slice(0, 10)));
+  if (utc(t0).slice(0, 10) !== utc(t1).slice(0, 10)) {
+    chart.append(svg("text", { x: W - right, y: H - 8, "text-anchor": "end" }, utc(t1).slice(0, 10)));
   }
   let path = `M${left} ${y(task.baseline_bytes)}`;
   for (const h of history) path += `H${x(h.judged_at)}V${y(h.total_bytes)}`;
   chart.append(svg("path", { class: "path", d: `${path}H${W - right}` }));
-  const readout = el("output", { textContent: `Now ${bytes(low)} bytes` });
-  for (const h of history) {
-    const at = { cx: x(h.judged_at), cy: y(h.total_bytes) };
-    const text = `${day(h.judged_at)} UTC: entry ${h.entry_id}, ${bytes(h.total_bytes)} bytes`;
-    const hit = svg("circle", { class: "hit", ...at, r: 14, tabindex: 0, role: "img", "aria-label": text });
-    for (const type of ["pointerenter", "focus"]) hit.addEventListener(type, () => { readout.textContent = text; });
-    chart.append(svg("circle", { ...at, r: 5 }), hit);
-  }
+  const dots = history.map((h) => svg("circle", { cx: x(h.judged_at), cy: y(h.total_bytes), r: 5 }));
+  const vertical = svg("line", { class: "cross", y1: top, y2: H - bottom });
+  const horizontal = svg("line", { class: "cross", x1: left, x2: W - right });
+  chart.append(vertical, horizontal, ...dots);
+
+  const readout = el("output");
+  let at = history.length - 1;
+  const read = (index, cross = true) => {
+    dots[at].classList.remove("on");
+    at = Math.min(Math.max(index, 0), history.length - 1);
+    const h = history[at];
+    const text = [`${utc(h.judged_at)} UTC`, ...(h.handle ? [`@${h.handle}`] : []),
+      `${bytes(h.total_bytes)} bytes`, ...(h.credit_bytes ? [`saves ${bytes(h.credit_bytes)} in the prize total`] : [])].join(", ");
+    readout.textContent = text;
+    chart.setAttribute("aria-valuenow", at + 1);
+    chart.setAttribute("aria-valuetext", text);
+    for (const line of [vertical, horizontal]) line.style.display = cross ? "" : "none";
+    if (!cross) return;
+    dots[at].classList.add("on");
+    for (const end of ["x1", "x2"]) vertical.setAttribute(end, x(h.judged_at));
+    for (const end of ["y1", "y2"]) horizontal.setAttribute(end, y(h.total_bytes));
+  };
+  const rest = () => { if (document.activeElement !== chart) read(history.length - 1, false); };
+  const follow = (event) => {
+    const area = chart.getBoundingClientRect();
+    const px = ((event.clientX - area.left) / area.width) * W;
+    let nearest = 0;
+    history.forEach((h, i) => {
+      if (Math.abs(x(h.judged_at) - px) < Math.abs(x(history[nearest].judged_at) - px)) nearest = i;
+    });
+    read(nearest);
+  };
+  chart.addEventListener("pointermove", follow);
+  chart.addEventListener("pointerdown", follow);
+  chart.addEventListener("pointerleave", rest);
+  chart.addEventListener("focus", () => read(at));
+  chart.addEventListener("blur", rest);
+  chart.addEventListener("keydown", (event) => {
+    const to = { ArrowRight: at + 1, ArrowUp: at + 1, ArrowLeft: at - 1, ArrowDown: at - 1, Home: 0, End: history.length - 1 }[event.key];
+    if (to === undefined) return;
+    event.preventDefault();
+    read(to);
+  });
+  read(at, false);
   box.replaceChildren(readout, chart);
 }
 
 function drawLive(data) {
-  const main = data.tasks.filter((t) => !t.warmup);
+  // A snapshot written before the last deploy can lack the newer lists.
+  const queue = data.queue ?? [], pending = data.tasks.reduce((n, t) => n + t.pending, 0);
+  const warmups = data.tasks.filter((t) => t.warmup).length;
   drawWarmups(data.tasks);
-  drawBoard(data.leaderboard, data.tasks.length - main.length);
-  drawQueue(data.queue, data.tasks.reduce((n, t) => n + t.pending, 0), data.judge_seen_at);
-  const task = main[0];
+  drawBoard(data.leaderboard, warmups);
+  drawQueue(queue, pending, data.judge_seen_at);
+  drawEntries(data.entries);
+  $("kpi-queue").textContent = bytes(pending);
+  $("kpi-queue-note").textContent = queue.length ? `oldest sent ${ago(queue[0].created_at)}` : "main task and warm-ups";
+  const task = mainTask(data);
   if (!task) return;
   const history = data.history.filter((h) => h.task_id === task.id);
-  const saved = (task.baseline_bytes - task.best_bytes) * task.copies;
+  const saved = savedBytes(task);
+  $("kpi-best").textContent = bytes(task.best_bytes);
+  $("kpi-saved").textContent = bytes(saved);
+  $("kpi-next").textContent = `\u2264 ${bytes(task.best_bytes - MIN_GAIN)}`;
   $("baseline").textContent = `${bytes(task.baseline_bytes)} bytes`;
   $("best").textContent = `${bytes(task.best_bytes)} bytes`;
   $("saved").textContent = `${bytes(saved)} bytes`;
@@ -186,48 +232,47 @@ function drawLive(data) {
       + `The next one needs at most ${bytes(task.best_bytes - 64)} bytes.`
     : `No entry has beaten the starting size yet. The first one needs at most ${bytes(task.best_bytes - 64)} bytes.`;
   // Leave the chart alone while someone is reading it.
-  if (!$("chart").contains(document.activeElement)) drawHistory(task, history);
-
-  $("entry-table").hidden = data.entries.length === 0;
-  $("entry-empty").hidden = data.entries.length > 0;
-  $("entry-empty").textContent = "No entry has been checked yet.";
-  $("entry-table").tBodies[0].replaceChildren(...data.entries.map((e) => el("tr", {},
-    el("td", { textContent: day(e.judged_at) }), el("td", { textContent: `@${e.handle}` }),
-    el("td", {}, outcome(e), ...(e.source_url ? [" ", httpsLink(e.source_url, "Source")] : [])),
-    el("td", { className: "num", textContent: e.total_bytes ? bytes(e.total_bytes) : "" }))));
+  const chart = $("chart").querySelector("svg");
+  if (!chart?.matches(":focus, :hover") || chart.viewBox.baseVal.width !== Math.max($("chart").clientWidth - 32, 240)) {
+    drawHistory(task, history);
+  }
 }
 
-async function getJson(url) {
-  const res = await fetch(url, { credentials: "omit" });
-  if (!res.ok) throw new Error(`${url}: ${res.status}`);
-  return res.json();
+let latest; // { data, at }
+let failed = false;
+function drawAge() {
+  const stale = latest && now() - latest.at > STALE;
+  $("pulse").classList.toggle("off", !latest || failed || Boolean(stale));
+  $("pulse").textContent = latest
+    ? `Data from ${ago(latest.at)}. ${failed ? "The last refresh failed; the page tries again every minute." : "Refreshes every minute."}`
+    : "Live numbers could not be loaded. The page tries again every minute.";
+  $("stale").hidden = !stale;
+  if (stale) {
+    $("stale").textContent = `These numbers are from ${utc(latest.at)} UTC. The snapshot is late, so newer entries may be missing.`;
+  }
+  $("freshness").textContent = latest ? `Snapshot written ${utc(latest.at)} UTC.` : "";
 }
 
-let timer, latest;
-async function refresh() {
-  clearTimeout(timer);
-  if (document.hidden) return; // resumes on visibilitychange
+everyMinute(async () => {
   try {
-    latest = await getJson(LIVE);
-    drawLive(latest);
-    $("freshness").textContent = `Updated ${day(Date.now() / 1000)} UTC. Refreshes every minute.`;
+    latest = await getHutter();
+    drawLive(latest.data);
+    failed = false;
   } catch {
-    $("freshness").textContent = "Live numbers could not be loaded. The page tries again every minute.";
+    failed = true;
     if ($("entry-empty").textContent === "Loading entries.") {
       $("entry-empty").textContent = "Entries could not be loaded. The page tries again every minute.";
     }
   }
-  timer = setTimeout(refresh, REFRESH_MS);
-}
-
-document.addEventListener("visibilitychange", refresh);
+  drawAge();
+});
+setInterval(() => { if (latest) drawAge(); }, 15_000);
 let width = innerWidth;
 addEventListener("resize", () => {
-  if (latest && innerWidth !== width) drawLive(latest);
+  if (latest && innerWidth !== width) drawLive(latest.data);
   width = innerWidth;
 });
-refresh();
 getJson("/hutter/site.json").then((site) => {
   drawRecords(site);
   openJoin(site);
-});
+}).catch(() => { $("join-note").textContent = "The page could not load completely. Reload it to try again."; });

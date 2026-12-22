@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Generate the first 200 compute tasks (two 100-cell parameter grids) as SQL.
 
-    python worker/seed_tasks.py            # writes worker/seed.sql
+    python worker/seed_tasks.py            # writes worker/seed.sql and public/sim/grid.json
     python worker/seed_tasks.py --out -    # prints to stdout
 
 The output is deterministic and idempotent (INSERT OR IGNORE, stable ids).
 """
 import argparse
 import itertools
+import json
 import os
 import sys
 
@@ -15,6 +16,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "sim"))
 import engine  # noqa: E402
 
+PAGE = os.path.join(ROOT, "worker", "public", "sim", "grid.json")
 SEED = 42  # shared, so differences between cells come from the parameters
 
 GRIDS = {
@@ -57,6 +59,16 @@ def to_sql(tasks):
     return "\n".join(lines) + "\n"
 
 
+def to_page(tasks):
+    """The grid as the phase map page needs it, to draw cells without a result."""
+    page = {}
+    for scenario, grid in GRIDS.items():
+        own = [t for t in tasks if t["scenario_id"] == scenario]
+        page[scenario] = {"engine_version": engine.scenario_version(scenario), "grid": grid,
+                          "cells": [{"task_id": t["id"], "seed": t["seed"], "params": t["params"]} for t in own]}
+    return json.dumps(page, sort_keys=True, separators=(",", ":")) + "\n"
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out", default=os.path.join(ROOT, "worker", "seed.sql"))
@@ -68,6 +80,8 @@ def main():
         return
     with open(a.out, "w", encoding="ascii", newline="\n") as f:
         f.write(sql)
+    with open(PAGE, "w", encoding="ascii", newline="\n") as f:
+        f.write(to_page(tasks))
     print("wrote %d tasks to %s" % (len(tasks), a.out))
 
 
