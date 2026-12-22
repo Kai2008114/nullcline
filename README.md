@@ -37,6 +37,9 @@ rounded to 6 decimals) without the `state_hash` key. Rounding alone does not mak
 runs portable, so the engine also avoids libm functions, `random` and float
 `sum()`; see the header of `sim/engine.py` before editing it.
 
+The desk is meant to run at `https://nullcline.taiwancapex.com`. It is not
+deployed yet.
+
 ## Run the Desk locally
 
 Needs Node and wrangler 4.

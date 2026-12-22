@@ -5,6 +5,9 @@
   "compatibility_date": "2026-05-01",
   // Only our own error lines: invocation logs would record request metadata.
   "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
+  // Add the custom domain to the taiwancapex.com zone in the Cloudflare
+  // dashboard before the first deploy; until then `wrangler deploy` fails here.
+  "routes": [{ "pattern": "nullcline.taiwancapex.com", "custom_domain": true }],
   "vars": {
     // Public id of the GitHub OAuth app (not a secret). Sign-in answers 503
     // while it is empty. The app must have "Enable Device Flow" ticked.
