@@ -107,6 +107,9 @@ function page(title, description, path, body, status = 200) {
 <meta property="og:url" content="${SITE}${escape(path)}">
 <meta property="og:image" content="${SITE}/brand/og.jpg">
 <meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@600;700&amp;display=swap">
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/records.css">
 <header>
@@ -130,7 +133,7 @@ ${body}
     headers: {
       "content-type": "text/html; charset=utf-8",
       "cache-control": status === 200 ? "public, max-age=60" : "no-store",
-      "content-security-policy": "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+      "content-security-policy": "default-src 'none'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
       "x-content-type-options": "nosniff",
       "referrer-policy": "strict-origin-when-cross-origin",
     },
