@@ -1,0 +1,294 @@
+// Hutter cause: uploads, the judge's queue and the public results.
+//
+// Workers cannot compile uploaded WebAssembly, so nothing is trusted here until
+// the judge (causes/hutter/judge.mjs) has run the bundle through verify.mjs.
+
+import { HttpError, isObject, json, nowSeconds, readJsonBody, sha256Hex } from "./http.js";
+
+const VERIFIER_VERSION = "hutter-l1/1";
+const MAX_OPEN_PER_ACCOUNT = 3;
+const MAX_PER_DAY = 20;
+const MAX_TIMEOUTS_PER_DAY = 2; // each one costs the judge the full time limit
+const MIN_GAIN = 64; // bytes, so one saving cannot be split into many entries
+const UPLOAD_SECONDS = 15 * 60; // an upload still unfinished after this is dead
+const HASH_RE = /^[0-9a-f]{64}$/;
+const COUNT_RE = /^[1-9]\d{0,9}$/;
+
+const objectKey = (id) => `hutter/${id}`;
+
+// The smallest verified total so far, or the baseline.
+const BEST_TOTAL = `COALESCE((SELECT MIN(b.total_bytes) FROM hutter_entries b
+  WHERE b.task_id = t.id AND b.status = 'verified'), t.baseline_bytes)`;
+const NEXT_PENDING = `(SELECT id FROM hutter_entries WHERE status = 'pending'
+  ORDER BY queue_no LIMIT 1)`;
+
+function count(raw, name) {
+  if (!COUNT_RE.test(raw ?? "")) throw new HttpError(400, "bad_request", `${name} must be a positive integer`);
+  return Number(raw);
+}
+
+function parseSourceUrl(raw) {
+  let url;
+  try {
+    url = new URL(raw ?? "");
+  } catch {
+    url = null;
+  }
+  if (!url || url.protocol !== "https:" || url.username || url.password || url.href.length > 300) {
+    throw new HttpError(400, "bad_source_url", "source_url must be an https link to the decoder's source");
+  }
+  return url.href;
+}
+
+// ---------------------------------------------------------------------------
+// POST /desk/hutter/submit?task=&decoder_bytes=&sha256=&source_url=
+// The body is the decoder module followed by the blob.
+
+async function receive(request, url, env, session) {
+  const query = url.searchParams;
+  const sha256 = query.get("sha256") ?? "";
+  if (!HASH_RE.test(sha256)) {
+    throw new HttpError(400, "bad_hash", "sha256 must be 64 lowercase hex characters");
+  }
+  const decoderBytes = count(query.get("decoder_bytes"), "decoder_bytes");
+  const sourceUrl = parseSourceUrl(query.get("source_url"));
+  const total = count(request.headers.get("content-length"), "content-length");
+  if (decoderBytes >= total) {
+    throw new HttpError(400, "bad_request", "the body must hold the decoder and then the blob");
+  }
+  const task = await env.DB.prepare(`SELECT t.id, ${BEST_TOTAL} AS best FROM hutter_tasks t WHERE t.id = ?1`)
+    .bind(query.get("task") ?? "").first();
+  if (!task) throw new HttpError(404, "no_task", "no such task");
+  // This also caps the size of an upload.
+  if (total > task.best - MIN_GAIN) {
+    throw new HttpError(422, "no_gain", `decoder and blob must total at most ${task.best - MIN_GAIN} bytes`);
+  }
+
+  const now = nowSeconds();
+  let reserved;
+  try {
+    [, reserved] = await env.DB.batch([
+      env.DB.prepare(
+        `UPDATE hutter_entries SET status = 'failed', reason = 'upload_failed'
+          WHERE status = 'uploading' AND created_at < ?1`).bind(now - UPLOAD_SECONDS),
+      env.DB.prepare(
+        `INSERT INTO hutter_entries
+           (task_id, github_id, bundle_sha256, decoder_bytes, total_bytes, source_url, created_at)
+         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
+          WHERE (SELECT COUNT(*) FROM hutter_entries
+                  WHERE github_id = ?2 AND status IN ('uploading', 'pending')) < ?8
+            AND (SELECT COUNT(*) FROM hutter_entries WHERE github_id = ?2 AND created_at > ?9) < ?10
+            AND (SELECT COUNT(*) FROM hutter_entries WHERE github_id = ?2 AND created_at > ?9
+                  AND reason = 'timeout') < ?11
+         RETURNING id`,
+      ).bind(task.id, session.github_id, sha256, decoderBytes, total, sourceUrl, now,
+        MAX_OPEN_PER_ACCOUNT, now - 86400, MAX_PER_DAY, MAX_TIMEOUTS_PER_DAY),
+    ]);
+  } catch (err) {
+    if (/UNIQUE constraint failed/i.test(String(err?.message))) {
+      throw new HttpError(409, "duplicate", "this bundle was already submitted");
+    }
+    throw err;
+  }
+  const id = reserved.results[0]?.id;
+  if (!id) {
+    throw new HttpError(429, "entry_limit",
+      `per account: ${MAX_OPEN_PER_ACCOUNT} open entries, ${MAX_PER_DAY} uploads and `
+        + `${MAX_TIMEOUTS_PER_DAY} timeouts a day`);
+  }
+
+  try {
+    // R2 checks the hash while storing, so the Worker never buffers the bundle.
+    const stored = await env.BUNDLES.put(objectKey(id), request.body, { sha256 });
+    if (stored?.size !== total) throw new Error("stored size differs from content-length");
+  } catch (err) {
+    await env.BUNDLES.delete(objectKey(id));
+    await env.DB.prepare(
+      "UPDATE hutter_entries SET status = 'failed', reason = 'upload_failed' WHERE id = ?1").bind(id).run();
+    console.error(JSON.stringify({ hutter_upload: id, error: String(err?.message ?? err) }));
+    throw new HttpError(422, "upload_failed", "the upload was incomplete or does not match sha256");
+  }
+  const done = await env.DB.prepare(
+    `UPDATE hutter_entries
+        SET status = 'pending', queue_no = (SELECT COALESCE(MAX(queue_no), 0) + 1 FROM hutter_entries)
+      WHERE id = ?1 AND status = 'uploading'`,
+  ).bind(id).run();
+  if (done.meta.changes !== 1) {
+    await env.BUNDLES.delete(objectKey(id));
+    throw new HttpError(408, "upload_failed", "the upload took too long");
+  }
+  return json({ entry_id: id, status: "pending", total_bytes: total }, 202);
+}
+
+export async function hutterSubmit({ request, url, env, session }) {
+  try {
+    return await receive(request, url, env, session);
+  } catch (err) {
+    // An unread body stalls the next request on the same connection.
+    if (request.body && !request.bodyUsed) await request.body.pipeTo(new WritableStream()).catch(() => {});
+    throw err;
+  }
+}
+
+// GET /desk/hutter/entry?id=  (the submitter's own entry, in any state)
+export async function hutterEntry({ url, env, session }) {
+  const row = await env.DB.prepare(
+    `SELECT id AS entry_id, task_id, status, reason, decoder_bytes, total_bytes, credit_bytes, state_hash
+       FROM hutter_entries WHERE id = ?1 AND github_id = ?2`,
+  ).bind(count(url.searchParams.get("id"), "id"), session.github_id).first();
+  if (!row) throw new HttpError(404, "no_entry", "no such entry");
+  return json(row);
+}
+
+// ---------------------------------------------------------------------------
+// Judge. JUDGE_TOKEN is a Worker secret; without it these routes are closed.
+
+export async function requireJudge(request, env) {
+  const expected = env.JUDGE_TOKEN ?? "";
+  if (expected.length < 32) throw new HttpError(503, "judge_disabled", "no judge is configured");
+  const given = /^Bearer (\S{1,200})$/.exec(request.headers.get("authorization") ?? "")?.[1] ?? "";
+  // Comparing hashes keeps the timing independent of the token.
+  if (await sha256Hex(given) !== await sha256Hex(expected)) {
+    throw new HttpError(401, "bad_token", "judge token required");
+  }
+}
+
+export async function judgeNext({ env }) {
+  const row = await env.DB.prepare(
+    `SELECT e.id AS entry_id, e.decoder_bytes, e.total_bytes, e.bundle_sha256, t.task_json
+       FROM hutter_entries e JOIN hutter_tasks t ON t.id = e.task_id WHERE e.id = ${NEXT_PENDING}`).first();
+  if (!row) return json({ entry: null });
+  const { task_json, ...entry } = row;
+  return json({ entry: { ...entry, task: JSON.parse(task_json) } });
+}
+
+async function bundle(env, id, status) {
+  const row = await env.DB.prepare("SELECT status FROM hutter_entries WHERE id = ?1").bind(id).first();
+  const object = row?.status === status ? await env.BUNDLES.get(objectKey(id)) : null;
+  if (!object) throw new HttpError(404, "no_entry", "no such bundle");
+  return new Response(object.body, {
+    headers: {
+      "content-type": "application/octet-stream",
+      "content-disposition": `attachment; filename="hutter-${id}.bundle"`,
+      "content-length": String(object.size),
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+    },
+  });
+}
+
+export const judgeBundle = ({ url, env }) => bundle(env, count(url.searchParams.get("entry"), "entry"), "pending");
+
+export async function judgeVerdict({ request, env }) {
+  const body = await readJsonBody(request);
+  const id = body.entry_id;
+  if (!Number.isSafeInteger(id)) throw new HttpError(400, "bad_request", "entry_id must be an integer");
+  const now = nowSeconds();
+  let update;
+
+  if (body.verdict === "rejected") {
+    if (!/^[a-z_]{1,32}$/.test(String(body.reason))) throw new HttpError(400, "bad_request", "bad reason");
+    update = env.DB.prepare(
+      `UPDATE hutter_entries SET status = 'rejected', reason = ?2, judged_at = ?3
+        WHERE id = ?1 AND id = ${NEXT_PENDING} RETURNING status, credit_bytes`,
+    ).bind(id, body.reason, now);
+  } else if (body.verdict === "exact") {
+    const entry = await env.DB.prepare(
+      `SELECT e.task_id, e.decoder_bytes, e.total_bytes, t.task_sha256
+         FROM hutter_entries e JOIN hutter_tasks t ON t.id = e.task_id WHERE e.id = ?1`).bind(id).first();
+    if (!entry) throw new HttpError(404, "no_entry", "no such entry");
+    let result;
+    try {
+      result = JSON.parse(body.result_json);
+    } catch {
+      result = null;
+    }
+    // Catches a judge that ran another verifier, task or bundle than this entry's.
+    if (!isObject(result) || await sha256Hex(body.result_json) !== body.state_hash
+        || result.verifier_version !== VERIFIER_VERSION || result.task_id !== entry.task_id
+        || result.task_sha256 !== entry.task_sha256 || result.decoder_bytes !== entry.decoder_bytes
+        || result.total_bytes !== entry.total_bytes) {
+      throw new HttpError(422, "bad_result", "the result does not describe this entry");
+    }
+    // One statement, so the comparison with the current best cannot race.
+    // Credit ignores how a bundle is split: the submitter chooses the split, and
+    // data can sit inside the decoder.
+    update = env.DB.prepare(
+      `UPDATE hutter_entries AS e
+          SET status = CASE WHEN e.total_bytes <= s.best - ?4 THEN 'verified' ELSE 'superseded' END,
+              credit_bytes = CASE WHEN e.total_bytes <= s.best - ?4
+                THEN s.copies * (s.best - e.total_bytes) ELSE 0 END,
+              state_hash = ?2, judged_at = ?3
+         FROM (SELECT t.id AS task_id, t.copies, ${BEST_TOTAL} AS best
+                 FROM hutter_tasks t) AS s
+        WHERE s.task_id = e.task_id AND e.id = ?1 AND e.id = ${NEXT_PENDING}
+       RETURNING status, credit_bytes`,
+    ).bind(id, body.state_hash, now, MIN_GAIN);
+  } else {
+    throw new HttpError(400, "bad_request", "verdict must be exact or rejected");
+  }
+
+  const row = (await update.all()).results[0];
+  if (!row) throw new HttpError(409, "not_next", "this entry is not the next one to judge");
+  if (row.status !== "verified") await env.BUNDLES.delete(objectKey(id));
+  return json({ entry_id: id, ...row });
+}
+
+// ---------------------------------------------------------------------------
+// Public. Pending entries appear only as a number, so nobody can copy one.
+
+export async function hutterSummary({ env }) {
+  const [tasks, entries, leaderboard] = await env.DB.batch([
+    env.DB.prepare(
+      `SELECT t.task_json, ${BEST_TOTAL} AS best_bytes,
+              (SELECT b.id FROM hutter_entries b WHERE b.task_id = t.id AND b.status = 'verified'
+                ORDER BY b.total_bytes LIMIT 1) AS best_entry_id,
+              (SELECT COUNT(*) FROM hutter_entries b WHERE b.task_id = t.id AND b.status = 'pending') AS pending
+         FROM hutter_tasks t ORDER BY t.id`),
+    env.DB.prepare(
+      `SELECT e.id AS entry_id, e.task_id, a.handle, e.status, e.reason, e.judged_at,
+              CASE WHEN e.status = 'verified' THEN e.decoder_bytes END AS decoder_bytes,
+              CASE WHEN e.status = 'verified' THEN e.total_bytes END AS total_bytes,
+              CASE WHEN e.status = 'verified' THEN e.bundle_sha256 END AS bundle_sha256,
+              CASE WHEN e.status = 'verified' THEN e.source_url END AS source_url,
+              CASE WHEN e.status = 'verified' THEN e.state_hash END AS state_hash,
+              e.credit_bytes
+         FROM hutter_entries e JOIN accounts a ON a.github_id = e.github_id
+        WHERE e.judged_at IS NOT NULL ORDER BY e.judged_at DESC, e.id DESC LIMIT 50`),
+    env.DB.prepare(
+      `SELECT a.handle, SUM(e.credit_bytes) AS credit_bytes, COUNT(*) AS verified_entries
+         FROM hutter_entries e JOIN accounts a ON a.github_id = e.github_id
+        WHERE e.status = 'verified' GROUP BY e.github_id
+        ORDER BY credit_bytes DESC, a.handle LIMIT 50`),
+  ]);
+  return {
+    tasks: tasks.results.map(({ task_json, ...row }) => ({ ...JSON.parse(task_json), ...row })),
+    entries: entries.results,
+    leaderboard: leaderboard.results,
+  };
+}
+
+// GET /api/hutter/bundle?entry=  (verified entries, so others can build on them)
+export const hutterBundle = ({ url, env }) => bundle(env, count(url.searchParams.get("entry"), "entry"), "verified");
+
+// ---------------------------------------------------------------------------
+// Hourly: removes bundles that a crash or a failed delete left without a live
+// entry. An entry's row always exists before its object, so listing the objects
+// first cannot catch an upload in progress.
+export async function hutterCleanup(env) {
+  await env.DB.prepare(
+    `UPDATE hutter_entries SET status = 'failed', reason = 'upload_failed'
+      WHERE status = 'uploading' AND created_at < ?1`).bind(nowSeconds() - UPLOAD_SECONDS).run();
+  let cursor;
+  do {
+    const page = await env.BUNDLES.list({ prefix: "hutter/", cursor });
+    const ids = page.objects.map((o) => Number(o.key.slice("hutter/".length)));
+    const { results } = await env.DB.prepare(
+      `SELECT id FROM hutter_entries WHERE status IN ('uploading', 'pending', 'verified')
+          AND id IN (SELECT value FROM json_each(?1))`).bind(JSON.stringify(ids)).all();
+    const live = new Set(results.map((r) => objectKey(r.id)));
+    const orphans = page.objects.map((o) => o.key).filter((key) => !live.has(key));
+    if (orphans.length) await env.BUNDLES.delete(orphans);
+    cursor = page.truncated ? page.cursor : null;
+  } while (cursor);
+}

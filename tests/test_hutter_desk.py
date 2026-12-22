@@ -1,0 +1,248 @@
+#!/usr/bin/env python3
+"""Hutter uploads, judging and credit against a real local Worker:
+python tests/test_hutter_desk.py   (needs Node 24 and wrangler 4)
+"""
+import hashlib
+import http.client
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+import urllib.error
+import urllib.parse
+import urllib.request
+
+import test_e2e as e2e
+
+JUDGE_TOKEN = "judge-token-for-tests-0123456789abcdef"
+JUDGE = os.path.join(e2e.ROOT, "causes", "hutter", "judge.mjs")
+SUBMIT = os.path.join(e2e.ROOT, "cli", "hutter_submit.py")
+SOURCE = "https://example.com/source"
+TASK = {"id": "fixture-fill", "target_sha256": hashlib.sha256(b"A" * 100000).hexdigest(),
+        "target_bytes": 100000, "baseline_bytes": 1000,
+        "copies": 2, "max_memory_mib": 1, "max_seconds": 2}
+TASK_JSON = json.dumps(TASK, sort_keys=True, separators=(",", ":"))
+
+
+def make_decoder(options="{}"):
+    code = "import {decoder} from './tests/wasm_fixture.mjs'; process.stdout.write(decoder(%s))" % options
+    return subprocess.run(["node", "--input-type=module", "-e", code], cwd=e2e.ROOT,
+                          stdout=subprocess.PIPE, check=True).stdout
+
+
+def padded(decoder, extra):
+    """The same decoder, `extra` bytes longer (a custom section with an empty name)."""
+    size = extra - 3
+    return decoder + bytes([0, size & 127 | 128, size >> 7, 0]) + b"\7" * (size - 1)
+
+
+class HutterDesk(e2e.DeskHarness, unittest.TestCase):
+    extra_sql = "INSERT INTO hutter_tasks VALUES ('fixture-fill', '%s', '%s', 1000, 2);\n" % (
+        TASK_JSON, hashlib.sha256(TASK_JSON.encode()).hexdigest())
+    extra_vars = ("JUDGE_TOKEN:" + JUDGE_TOKEN,)
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.decoder = make_decoder()
+
+    def upload(self, handle, decoder, blob, sha=None, source=SOURCE, task="fixture-fill", size=None):
+        body = decoder + blob
+        query = urllib.parse.urlencode({
+            "task": task, "decoder_bytes": len(decoder) if size is None else size,
+            "sha256": sha or hashlib.sha256(body).hexdigest(), "source_url": source})
+        return self.raw("POST", "/desk/hutter/submit?" + query, body, e2e.token_for(handle))
+
+    def raw(self, method, path, body=None, token=None):
+        headers = {"authorization": "Bearer " + token} if token else {}
+        req = urllib.request.Request(self.base + path, data=body, method=method, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                data = r.read()
+                return r.status, json.loads(data) if "json" in r.headers["content-type"] else data
+        except urllib.error.HTTPError as e:
+            with e:
+                return e.code, json.load(e)
+
+    def accept(self, *args, **kw):
+        status, r = self.upload(*args, **kw)
+        self.assertEqual(status, 202, r)
+        return r["entry_id"]
+
+    def judge(self):
+        r = subprocess.run(["node", JUDGE, "--desk", self.base], stdout=subprocess.PIPE,
+                           stderr=subprocess.STDOUT, timeout=100,
+                           env=dict(os.environ, NULLCLINE_JUDGE_TOKEN=JUDGE_TOKEN))
+        self.assertEqual(r.returncode, 0, r.stdout.decode("utf-8", "replace"))
+
+    def entry(self, handle, entry_id):
+        status, r = self.call("GET", "/desk/hutter/entry?id=%d" % entry_id, token=e2e.token_for(handle))
+        self.assertEqual(status, 200, r)
+        return r
+
+    def test_a_queue_judging_and_credit(self):
+        big = padded(self.decoder, 50)
+        first = self.accept("alice", big, b"A" * 500)
+        worse = self.accept("bob", self.decoder, b"A" * 600)
+        wrong = self.accept("mallory", self.decoder, b"B" * 100)
+
+        # Before judging: only a count is public.
+        public = self.call("GET", "/api/hutter")[1]
+        self.assertEqual((public["tasks"][0]["pending"], public["entries"]), (3, []))
+        self.assertEqual(public["tasks"][0]["best_bytes"], 1000)
+        self.assertEqual(self.raw("GET", "/api/hutter/bundle?entry=%d" % first)[0], 404)
+        self.assertEqual(self.call("GET", "/desk/hutter/entry?id=%d" % first,
+                                   token=e2e.token_for("bob"))[0], 404)
+        self.assertEqual(self.upload("zoe", big, b"A" * 500)[1]["error"], "duplicate")
+
+        # The judge routes need the judge's own token.
+        for token in (None, "wrong", e2e.token_for("alice")):
+            for path in ("next", "bundle?entry=%d" % first):
+                self.assertEqual(self.raw("GET", "/judge/hutter/" + path, token=token)[0], 401)
+            self.assertEqual(self.call("POST", "/judge/hutter/verdict", {}, token=token)[0], 401)
+
+        # Verdicts must describe the entry and follow the queue.
+        def verdict(**body):
+            status, r = self.call("POST", "/judge/hutter/verdict", body, token=JUDGE_TOKEN)
+            return status, r.get("error")
+        forged = json.dumps({"task_id": "fixture-fill"})
+        self.assertEqual(verdict(entry_id=first, verdict="exact", result_json=forged,
+                                 state_hash=hashlib.sha256(forged.encode()).hexdigest()),
+                         (422, "bad_result"))
+        self.assertEqual(verdict(entry_id=worse, verdict="rejected", reason="timeout"), (409, "not_next"))
+        self.assertEqual(verdict(entry_id=first, verdict="maybe"), (400, "bad_request"))
+
+        self.judge()
+        total = len(big) + 500
+        got = self.entry("alice", first)
+        credit = 2 * (1000 - total)
+        self.assertEqual((got["status"], got["credit_bytes"]), ("verified", credit))
+        self.assertEqual(self.entry("bob", worse)["status"], "superseded")
+        self.assertEqual((self.entry("mallory", wrong)["status"], self.entry("mallory", wrong)["reason"]),
+                         ("rejected", "wrong_output"))
+
+        self.assertEqual(self.raw("GET", "/api/hutter/bundle?entry=%d" % first), (200, big + b"A" * 500))
+        for hidden in (worse, wrong):
+            self.assertEqual(self.raw("GET", "/api/hutter/bundle?entry=%d" % hidden)[0], 404)
+        public = self.call("GET", "/api/hutter")[1]
+        self.assertEqual((public["tasks"][0]["best_bytes"], public["tasks"][0]["best_entry_id"]), (total, first))
+        self.assertEqual(public["leaderboard"],
+                         [{"handle": "alice", "credit_bytes": credit, "verified_entries": 1}])
+        self.assertIsNone(next(e for e in public["entries"] if e["entry_id"] == wrong)["source_url"])
+
+        # Moving blob bytes into the decoder must neither earn credit by itself nor
+        # take credit away from the next honest entry.
+        stuffed = padded(self.decoder, total - 64 - len(self.decoder) - 1)
+        self.accept("carol", stuffed, b"A")
+        self.judge()
+        self.accept("dan", self.decoder, b"A" * 400)
+        self.judge()
+        board = {r["handle"]: r["credit_bytes"] for r in self.call("GET", "/api/hutter")[1]["leaderboard"]}
+        self.assertEqual(board, {"alice": credit, "carol": 128,
+                                 "dan": 2 * (total - 64 - len(self.decoder) - 400)})
+
+    def test_b_bad_uploads(self):
+        d, blob = self.decoder, b"A" * 300
+        for want, kw in (
+                ((422, "no_gain"), dict(blob=b"A" * 900)),
+                ((422, "no_gain"), dict(blob=b"A" * 390)),  # smaller, but by less than 64 bytes
+                ((404, "no_task"), dict(task="nope")),
+                ((400, "bad_hash"), dict(sha="XYZ")),
+                ((422, "upload_failed"), dict(sha="0" * 64)),
+                ((400, "bad_request"), dict(size=0)),
+                ((400, "bad_request"), dict(size=len(d) + 300)),
+                ((400, "bad_source_url"), dict(source="http://example.com/")),
+                ((400, "bad_source_url"), dict(source="javascript:alert(1)")),
+                ((400, "bad_source_url"), dict(source="https://user:pw@example.com/"))):
+            status, r = self.upload("erin", **dict(dict(decoder=d, blob=blob), **kw))
+            self.assertEqual((status, r["error"]), want, kw)
+        self.assertEqual(self.raw("POST", "/desk/hutter/submit", b"x")[0], 401)
+        # A failed upload does not block the correct one.
+        self.accept("erin", d, blob)
+        # A refused upload leaves the connection usable.
+        conn = http.client.HTTPConnection("127.0.0.1", int(self.base.rsplit(":", 1)[1]), timeout=30)
+        head = {"authorization": "Bearer " + e2e.token_for("erin")}
+        for _ in range(2):
+            conn.request("POST", "/desk/hutter/submit?task=x", b"A" * 300000, head)
+            res = conn.getresponse()
+            self.assertEqual((res.status, len(res.read()) > 0), (400, True))
+        conn.close()
+
+    def test_e_open_entry_limit(self):
+        for n in (2, 3, 4):
+            self.accept("frank", self.decoder, b"A" * n)
+        status, r = self.upload("frank", self.decoder, b"A" * 5)
+        self.assertEqual((status, r["error"]), (429, "entry_limit"))
+        self.judge()  # leave an empty queue
+
+    def test_c_timeouts_are_limited(self):
+        def loop(n):
+            return padded(make_decoder("{code: [3, 0x40, 0x0c, 0, 0x0b, 0x41, 0]}"), n)
+        first = loop(5)
+        for handle in ("zoe", "zoe"):  # the same bundle may be retried after a timeout
+            entry_id = self.accept(handle, first, b"A")
+            self.judge()
+            self.assertEqual(self.entry(handle, entry_id)["reason"], "timeout")
+        self.assertEqual(self.upload("zoe", loop(6), b"A")[1]["error"], "entry_limit")
+
+    def test_f_cleanup_removes_only_orphans(self):
+        best = self.call("GET", "/api/hutter")[1]["tasks"][0]["best_entry_id"]
+
+        def r2(action, entry_id, *args):
+            return subprocess.run(
+                self.wrangler + ["r2", "object", action, "nullcline/hutter/%d" % entry_id, "--local",
+                                 "--persist-to", self.tmp, *args], cwd=e2e.WORKER, env=self.env,
+                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=100)
+        orphan = os.path.join(self.tmp, "orphan")
+        with open(orphan, "wb") as f:
+            f.write(b"left behind")
+        self.assertEqual(r2("put", 999999, "--file", orphan).returncode, 0)
+        self.assertEqual(r2("get", 999999, "--file", orphan).returncode, 0)
+        with urllib.request.urlopen(self.base + "/cdn-cgi/handler/scheduled", timeout=30) as r:
+            self.assertEqual(r.status, 200)
+        self.assertNotEqual(r2("get", 999999, "--file", orphan).returncode, 0)
+        self.assertEqual(self.raw("GET", "/api/hutter/bundle?entry=%d" % best)[0], 200)
+
+    def test_d_submit_client(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            creds = os.path.join(tmp, "credentials.json")
+            paths = {n: os.path.join(tmp, n) for n in ("d.wasm", "good", "bad")}
+            for path, data in ((creds, json.dumps({self.base: e2e.token_for("grace")}).encode()),
+                               (paths["d.wasm"], self.decoder[:]), (paths["good"], b"A"), (paths["bad"], b"B")):
+                with open(path, "wb") as f:
+                    f.write(data)
+
+            def run(blob, task="fixture-fill"):
+                r = subprocess.run(
+                    [sys.executable, SUBMIT, "--desk", self.base, "--task", task, "--source-url", SOURCE,
+                     "--decoder", paths["d.wasm"], "--blob", paths[blob]], timeout=100,
+                    env=dict(os.environ, NULLCLINE_CREDENTIALS=creds),
+                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                return r.returncode, r.stdout.decode("utf-8", "replace")
+            code, out = run("bad")
+            self.assertEqual(code, 1, out)
+            self.assertIn("wrong_output", out)
+            code, out = run("good")
+            self.assertEqual(code, 0, out)
+            self.assertIn("Uploaded as entry", out)
+            code, out = run("good")
+            self.assertEqual(code, 1, out)
+            self.assertIn("duplicate", out)
+            code, out = run("good", "nope")
+            self.assertEqual(code, 2, out)
+
+
+class Seed(unittest.TestCase):
+    def test_committed_sql_matches_the_task_files(self):
+        path = os.path.join(e2e.WORKER, "seed_hutter.sql")
+        with open(path, "rb") as f:
+            before = f.read()
+        subprocess.run(["node", os.path.join(e2e.WORKER, "seed_hutter.mjs")], check=True)
+        with open(path, "rb") as f:
+            self.assertEqual(f.read(), before)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

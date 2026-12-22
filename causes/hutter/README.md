@@ -59,6 +59,33 @@ The target, the baseline blob and its decoder source are in the separate GPL-3.0
 repository `nullcline-hutter`. Reaching the 1% award threshold from this task alone
 would take a blob about 14% smaller, so it is one contribution among several.
 
+### From upload to credit
+
+```sh
+python cli/hutter_submit.py --desk URL --task hutter-weights-1 --decoder d.wasm --blob b.bin --source-url https://...
+```
+
+1. The client verifies on your computer, then uploads decoder and blob as one bundle.
+   It must already be at least 64 bytes smaller than the best verified one.
+2. The entry waits, visible to others only as a number.
+3. The judge, run by the project, takes entries in the order they arrived and runs
+   `verify.mjs` itself. No volunteer has to run a stranger's decoder.
+4. An exact entry that still saves 64 bytes becomes `verified`: bundle and source link
+   are published. If an earlier entry got there first it is `superseded`.
+
+Credit = `copies` x the bytes saved against the best entry so far, decoder included. How
+a bundle is split does not matter, since data can sit inside the decoder. A smaller
+WebAssembly decoder therefore earns credit too, although it says little about the C++
+port; the 7,999-byte baseline decoder bounds that effect. Credit is recognition, not money.
+
+An account gets 3 open entries, 20 uploads and 2 timeouts a day.
+
+Operators run the judge with the same secret that the Worker holds as `JUDGE_TOKEN`:
+
+```sh
+NULLCLINE_JUDGE_TOKEN=... node causes/hutter/judge.mjs --desk URL
+```
+
 ### What the verifier guarantees
 
 - Sizes and hashes come from the submitted bytes. The whole module counts, custom
@@ -72,6 +99,8 @@ would take a blob about 14% smaller, so it is one contribution among several.
 - `saved_bytes` estimates the gain in S. A real entry needs the decoder ported to its
   C++ code and packed, and a full run of about 104 hours.
 - The sandbox is as strong as the V8 engine in the installed Node. Keep Node updated.
+- The time limit is enforced by the parent process. If the judge itself is killed, a
+  looping decoder can keep running until someone stops it.
 - Relaxed SIMD may differ between CPUs. A decoder that uses it can fail elsewhere.
 - Some weight rows can be reordered without changing the model. A task fixes one
   order, so savings from choosing another order need a separate task.

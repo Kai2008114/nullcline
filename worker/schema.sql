@@ -70,3 +70,40 @@ CREATE TABLE IF NOT EXISTS leaderboard (
   updated_at              INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_leaderboard_points ON leaderboard (points DESC);
+
+-- Hutter cause. Tasks come from causes/hutter/tasks/*.json through
+-- worker/seed_hutter.mjs. An entry is one uploaded bundle (decoder followed by
+-- blob), stored in R2 as hutter/<id> while it is pending or verified.
+CREATE TABLE IF NOT EXISTS hutter_tasks (
+  id             TEXT PRIMARY KEY,
+  task_json      TEXT NOT NULL,     -- canonical JSON, the form that is hashed
+  task_sha256    TEXT NOT NULL,
+  baseline_bytes INTEGER NOT NULL,  -- decoder + blob
+  copies         INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS hutter_entries (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  task_id       TEXT NOT NULL REFERENCES hutter_tasks (id),
+  github_id     INTEGER NOT NULL REFERENCES accounts (github_id),
+  bundle_sha256 TEXT NOT NULL,
+  decoder_bytes INTEGER NOT NULL,
+  total_bytes   INTEGER NOT NULL,
+  source_url    TEXT NOT NULL,
+  -- uploading -> pending -> verified | superseded | rejected; or uploading -> failed.
+  -- superseded: exact, but an entry received earlier left too little to gain.
+  status        TEXT NOT NULL DEFAULT 'uploading' CHECK (status IN
+                  ('uploading', 'pending', 'verified', 'superseded', 'rejected', 'failed')),
+  reason        TEXT,
+  credit_bytes  INTEGER NOT NULL DEFAULT 0,
+  state_hash    TEXT,
+  created_at    INTEGER NOT NULL,
+  queue_no      INTEGER,                 -- set when the upload is complete; judging order
+  judged_at     INTEGER
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_hutter_entries_bundle
+  ON hutter_entries (task_id, bundle_sha256, decoder_bytes)
+  -- The judge's machine may be to blame for these two, so they can be sent again.
+  WHERE status <> 'failed' AND COALESCE(reason, '') NOT IN ('timeout', 'decoder_crash');
+CREATE INDEX IF NOT EXISTS idx_hutter_entries_status ON hutter_entries (status, queue_no);
+CREATE INDEX IF NOT EXISTS idx_hutter_entries_github_id ON hutter_entries (github_id, created_at);

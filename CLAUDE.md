@@ -15,8 +15,12 @@ Read `README.md` first for what the API and the scoring do.
 | `worker/schema.sql` (72) | D1 tables. `github_id` is the identity; `handle` is display only |
 | `worker/seed_tasks.py` (75) | Builds the 200-cell parameter grid; regenerates `worker/seed.sql` |
 | `tests/test_e2e.py` (575) | Everything, including a real `wrangler dev` and a fake GitHub |
-| `causes/hutter/` | Cause #1. `verify.mjs` checks L1 submissions, `run-decoder.mjs` is its sandboxed child; spec in its README |
-| `tests/test_hutter_verify.mjs` | Cheating and corruption tests for that verifier; decoders are assembled by hand |
+| `worker/src/hutter.js` | Hutter uploads (D1 + R2), judge queue, credit, public results |
+| `worker/seed_hutter.mjs` | Regenerates `worker/seed_hutter.sql` from `causes/hutter/tasks/` |
+| `causes/hutter/` | Cause #1. `verify.mjs` checks L1 submissions, `run-decoder.mjs` is its sandboxed child, `judge.mjs` works off the Desk's queue; spec in its README |
+| `cli/hutter_submit.py` | Verifies a bundle locally and uploads it |
+| `tests/test_hutter_verify.mjs` | Cheating and corruption tests for that verifier; decoders are assembled by hand in `tests/wasm_fixture.mjs` |
+| `tests/test_hutter_desk.py` | Upload, judging and credit against a local Worker |
 | `cli/nullcline_worker.py` (292) | Contributor worker: sign-in, lease, run, heartbeat, submit |
 
 ## Commands
@@ -25,6 +29,7 @@ Read `README.md` first for what the API and the scoring do.
 python tests/test_e2e.py                 # all of it, about 35 s; needs Node + wrangler 4
 python tests/test_e2e.py Test3Desk       # the server tests alone
 node --test tests/test_hutter_verify.mjs # Hutter verifier, about 4 s
+python tests/test_hutter_desk.py         # Hutter on the Desk, about 50 s; suites can run in parallel
 python sim/engine.py --scenario ocean-plus4c --params - --seed 42 < params.json
 python worker/seed_tasks.py              # rewrite worker/seed.sql
 ```
@@ -46,7 +51,10 @@ find `wrangler.jsonc` and reports a Pages error about static files instead.
 - Results and hashes of unverified tasks must stay out of `/api/*`, or anyone could
   copy one and "agree" without running the simulation.
 - Hutter entries are GPL-3.0. Never copy their code into this MIT repository.
-- Changing what `causes/hutter/verify.mjs` accepts or reports needs a new `VERIFIER_VERSION`.
+- Changing what `causes/hutter/verify.mjs` accepts or reports needs a new `VERIFIER_VERSION`,
+  in `worker/src/hutter.js` too.
+- Pending Hutter entries may only be public as a count: a copy could be credited first.
+- A published task file never changes; make a new id, then run `node worker/seed_hutter.mjs`.
 - The handle always comes from the session token. A client-supplied `handle` is only
   compared against it.
 - The models use standard theory with illustrative, uncalibrated constants. Say so
@@ -62,7 +70,8 @@ find `wrangler.jsonc` and reports a Pages error about static files instead.
 
 ## Not done yet
 
-- Hutter: the verifier is not connected to the Desk. The first task is
+- Hutter: nothing schedules the judge yet, and production needs the R2 bucket and the
+  `JUDGE_TOKEN` secret (see `wrangler.jsonc`). The first task is
   `causes/hutter/tasks/hutter-weights-1.json`; its GPL-3.0 baseline lives in the sibling
   repository `../nullcline-hutter` (local only, never pushed).
 - No frontend. `/api/phase-map` returns verified points and their phase, ready to plot.

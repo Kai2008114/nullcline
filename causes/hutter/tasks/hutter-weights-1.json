@@ -5,5 +5,5 @@
   "baseline_bytes": 3231847,
   "copies": 2,
   "max_memory_mib": 1024,
-  "max_seconds": 600
+  "max_seconds": 120
 }

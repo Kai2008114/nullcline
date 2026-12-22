@@ -1,0 +1,1 @@
+INSERT OR IGNORE INTO hutter_tasks VALUES ('hutter-weights-1', '{"baseline_bytes":3231847,"copies":2,"id":"hutter-weights-1","max_memory_mib":1024,"max_seconds":120,"target_bytes":9530220,"target_sha256":"fc4e4acc3f52937e88a513d33c7d75d36635b67d4ef0a4b88f43427a34acdaf2"}', 'b34078e556bd401cf71961c1be86ceb6abf797d9a323bdb562aa07ec84ee2880', 3231847, 2);

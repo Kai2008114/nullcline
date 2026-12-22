@@ -5,6 +5,9 @@ import { authDevice, authLogout, authMe, authToken, requireSession } from "./aut
 import {
   HttpError, clientNetwork, isObject, json, nowSeconds, rateLimit, readJsonBody, sha256Hex,
 } from "./http.js";
+import {
+  hutterBundle, hutterCleanup, hutterEntry, hutterSubmit, hutterSummary, judgeBundle, judgeNext, judgeVerdict, requireJudge,
+} from "./hutter.js";
 
 const LEASE_SECONDS = 20 * 60;
 const MAX_LEASE_LIFETIME = 24 * 3600; // renewals stop here, so no task is held forever
@@ -389,6 +392,7 @@ async function cached({ url, env, ctx }, load) {
 //   login:  anonymous sign-in calls, limited per IP address
 //   member: needs a Desk token, limited per account (and loosely per IP address,
 //           so guessed tokens cannot cause unlimited database lookups)
+//   judge:  needs the JUDGE_TOKEN secret
 //   public: anonymous reads, limited per IP address
 const ROUTES = {
   "/auth/device": ["POST", "login", ({ env }) => authDevice(env)],
@@ -398,6 +402,13 @@ const ROUTES = {
   "/desk/next": ["GET", "member", ({ url, env, session }) => deskNext(url, env, session)],
   "/desk/beat": ["POST", "member", ({ url, env, session }) => deskBeat(url, env, session)],
   "/desk/submit": ["POST", "member", ({ request, env, session }) => deskSubmit(request, env, session)],
+  "/desk/hutter/submit": ["POST", "member", hutterSubmit],
+  "/desk/hutter/entry": ["GET", "member", hutterEntry],
+  "/judge/hutter/next": ["GET", "judge", judgeNext],
+  "/judge/hutter/bundle": ["GET", "judge", judgeBundle],
+  "/judge/hutter/verdict": ["POST", "judge", judgeVerdict],
+  "/api/hutter": ["GET", "public", (c) => cached(c, hutterSummary)],
+  "/api/hutter/bundle": ["GET", "public", hutterBundle],
   "/api/summary": ["GET", "public", (c) => cached(c, apiSummary)],
   "/api/phase-map": ["GET", "public", (c) => cached(c, apiPhaseMap)],
 };
@@ -405,14 +416,21 @@ const ROUTES = {
 async function authorize(access, request, env) {
   if (access === "login") await rateLimit(env.LOGIN_LIMITER, clientNetwork(request));
   if (access === "public") await rateLimit(env.PUBLIC_LIMITER, clientNetwork(request));
-  if (access !== "member") return null;
+  if (access !== "member" && access !== "judge") return null;
   await rateLimit(env.TOKEN_LIMITER, clientNetwork(request));
+  if (access === "judge") {
+    await requireJudge(request, env);
+    return null;
+  }
   const session = await requireSession(request, env);
   await rateLimit(env.MEMBER_LIMITER, String(session.github_id));
   return session;
 }
 
 export default {
+  async scheduled(controller, env) {
+    await hutterCleanup(env);
+  },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     // The read API is public and may be called from any origin.

@@ -25,10 +25,10 @@ export class Rejected extends Error {
   }
 }
 
-const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
+export const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
 // Sorted keys and no spaces, as in sim/engine.py: equal results hash equally.
-function canonicalJson(value) {
+export function canonicalJson(value) {
   if (value === null || typeof value !== "object") return JSON.stringify(value);
   return `{${Object.keys(value).sort()
     .map((k) => `${JSON.stringify(k)}:${canonicalJson(value[k])}`).join(",")}}`;

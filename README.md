@@ -13,7 +13,7 @@ not forecasts about Mars settlers or real oceans.**
 | `sim/engine.py` | Deterministic engine (Python 3.8+, standard library) |
 | `worker/` | Cloudflare Worker + D1 Desk API, schema and 200 seed tasks |
 | `cli/nullcline_worker.py` | Contributor worker (standard library) |
-| `causes/hutter/` | Hutter Prize cause: verifier for lossless repacking tasks (not on the Desk yet) |
+| `causes/hutter/` | Hutter Prize cause: verifier, judge and tasks for lossless repacking |
 | `tests/test_e2e.py` | End-to-end tests against a local Worker |
 
 ## Run a simulation
@@ -49,6 +49,7 @@ Needs Node and wrangler 4.
 cd worker
 npx wrangler d1 execute nullcline --local --file schema.sql
 npx wrangler d1 execute nullcline --local --file seed.sql
+npx wrangler d1 execute nullcline --local --file seed_hutter.sql
 npx wrangler dev
 ```
 
@@ -85,6 +86,11 @@ checked for a match (403).
 | `POST /desk/submit` | `{lease_id, state_hash, result_json, doi_citations}`. `result_json` is the canonical JSON **string** that was hashed |
 | `GET /api/summary` | Totals, progress, latest 30 submissions, top 50 contributors (cached 30 s) |
 | `GET /api/phase-map?scenario=` | Verified parameter points and their phase (cached 30 s) |
+| `POST /desk/hutter/submit?task=&decoder_bytes=&sha256=&source_url=` | Body: decoder, then blob. At most 3 open entries and 20 uploads a day per account |
+| `GET /desk/hutter/entry?id=` | State of your own entry |
+| `GET /api/hutter` | Tasks with the current best, judged entries, credit (cached 30 s) |
+| `GET /api/hutter/bundle?entry=` | A verified bundle |
+| `/judge/hutter/*` | For the judge only, see `causes/hutter/README.md` |
 
 Evidence tasks take `result_json` of exactly
 `{"task_id":"...","verdict":"supported|contradicted|inconclusive"}` plus 1-10 DOIs,
@@ -109,6 +115,7 @@ that submitted the agreed hash.
 ```sh
 python tests/test_e2e.py
 node --test tests/test_hutter_verify.mjs
+python tests/test_hutter_desk.py
 ```
 
 ## Model sources

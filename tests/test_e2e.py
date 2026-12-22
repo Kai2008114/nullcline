@@ -210,8 +210,12 @@ def token_for(handle):
     return hashlib.sha256(("test-token-" + handle).encode()).hexdigest()
 
 
-class Test3Desk(unittest.TestCase):
+class DeskHarness:
+    """Runs the Worker under `wrangler dev`; also used by tests/test_hutter_desk.py."""
+
     TASK = "test-consensus"  # created_at = 0, so it is dispatched first
+    extra_sql = ""
+    extra_vars = ()
 
     @classmethod
     def setUpClass(cls):
@@ -238,6 +242,7 @@ class Test3Desk(unittest.TestCase):
         sql += leases_sql  # after the accounts they refer to
         expired = hashlib.sha256(token_for("expired").encode()).hexdigest()
         sql += "INSERT INTO sessions VALUES ('%s', 1, 1, 0);\n" % expired
+        sql += cls.extra_sql
         sql_file = os.path.join(cls.tmp, "init.sql")
         with open(sql_file, "w", encoding="ascii") as f:
             f.write(sql)
@@ -264,7 +269,8 @@ class Test3Desk(unittest.TestCase):
                 cls.wrangler + ["dev", "--local", "--ip", "127.0.0.1", "--port", str(port),
                                 "--persist-to", cls.tmp, "--var", "GITHUB_CLIENT_ID:test-client",
                                 "PUBLIC_CACHE_SECONDS:0",
-                                "GITHUB_WEB_URL:" + github_url, "GITHUB_API_URL:" + github_url],
+                                "GITHUB_WEB_URL:" + github_url, "GITHUB_API_URL:" + github_url,
+                                *cls.extra_vars],
                 cwd=WORKER, env=cls.env, stdin=subprocess.DEVNULL, stdout=log,
                 stderr=subprocess.STDOUT, start_new_session=os.name != "nt")
         deadline = time.time() + 120
@@ -308,6 +314,8 @@ class Test3Desk(unittest.TestCase):
             with e:
                 return e.code, json.load(e)
 
+
+class Test3Desk(DeskHarness, unittest.TestCase):
     def lease(self, handle, kind="compute"):
         status, r = self.call("GET", "/desk/next?handle=%s&kind=%s" % (handle, kind),
                               token=token_for(handle.lower()))

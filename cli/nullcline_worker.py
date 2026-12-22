@@ -61,20 +61,20 @@ class Desk:
         self.token = None
         self._opener = urllib.request.build_opener(NoRedirect)
 
-    def call(self, method, path, query=None, body=None, attempts=4):
+    def call(self, method, path, query=None, body=None, attempts=4, raw=None):
         url = self.base + path
         if query:
             url += "?" + urllib.parse.urlencode(query)
-        data = None if body is None else json.dumps(body).encode("utf-8")
+        data = raw if body is None else json.dumps(body).encode("utf-8")
         if method == "POST" and data is None:
             data = b""
-        headers = {"User-Agent": USER_AGENT, "Content-Type": "application/json"}
+        headers = {"User-Agent": USER_AGENT, "Content-Type": "application/octet-stream" if raw else "application/json"}
         if self.token:
             headers["Authorization"] = "Bearer " + self.token
         req = urllib.request.Request(url, data=data, method=method, headers=headers)
         for attempt in range(1, attempts + 1):
             try:
-                with self._opener.open(req, timeout=30) as res:
+                with self._opener.open(req, timeout=300 if raw else 30) as res:
                     return printable(json.load(res))
             except urllib.error.HTTPError as e:
                 try:
