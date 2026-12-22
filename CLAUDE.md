@@ -40,6 +40,17 @@ python worker/seed_tasks.py              # rewrite worker/seed.sql
 Run wrangler from `worker/`, never from the repository root: elsewhere it fails to
 find `wrangler.jsonc` and reports a Pages error about static files instead.
 
+## Workflow commands
+
+For the operator, in `.claude/commands/` (tracked, so every worktree has them):
+
+- `/nc-fast <fix>`: one small fix in its own worktree, then ship.
+- `/nc-parallel <a; b; c>`: groups that share no file, one worktree and subagent each, shipped once.
+- `/nc-ship [message]`: all three suites, push to `main`, deploy if the Desk changed, live checks.
+
+The `nc-` prefix is needed: Claude Code has its own `/fast` and `/ship`, and does not load a project's `ship`.
+Keep machine paths and tokens out of these files. Pull requests never deploy.
+
 ## Rules that are easy to break
 
 - **Determinism.** `sim/engine.py` may not use `math.exp`/`log`/`sin`, float `**`,
