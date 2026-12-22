@@ -339,6 +339,8 @@ node causes/hutter/verify.mjs --task causes/*/tasks/${escape(e.task_id)}.json --
   </section>`);
 }
 
+const RINGS = { ZT: "-1, 0 and 1", Z: "integers", Q: "rational numbers", Z2: "integers modulo 2" };
+
 async function schemePage(env, e) {
   const { task_json, license, best_id } = await env.DB.prepare(
     `SELECT t.task_json, c.license, (SELECT b.id FROM hutter_entries b JOIN scheme_results r ON r.entry_id = b.id
@@ -365,10 +367,11 @@ ${table([
     row("Entry", e.id),
     row("GitHub account", `${escape(who)}, permanent id ${e.github_id}`),
     row("Checked", `${day(e.judged_at)} (UTC)`),
-    row("Format", `${format}, coefficients ${escape(ring)}`),
+    row("Format", format),
+    row("Coefficients", RINGS[ring]),
     row("Multiplications", bytes(e.rank)),
     row("Additions", bytes(e.additions)),
-    row("Credit", credit ? `${credit} saved` : "None: additions count only below the task's published start"),
+    row("Credit", credit ? `${credit} saved` : "None: additions count only below the task's start and every accepted entry before"),
     row("Standing", best_id === e.id ? "Best on Nullcline so far" : `Improved on since by <a href="/entry/${best_id}">entry ${best_id}</a>`),
     e.source_url && row("Source", `<a href="${escape(e.source_url)}" rel="nofollow noopener">${escape(e.source_url)}</a>`),
     license && row("License", escape(license)),

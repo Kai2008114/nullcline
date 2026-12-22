@@ -141,7 +141,7 @@ starts from a published scheme earns only its own gain.
 python cli/hutter_submit.py --desk https://nullcline.taiwancapex.com --cause fmm --task fmm-4x4x4-zt --scheme s.json
 ```
 
-- An entry is one file of at most 16 MiB. It goes through the uploads, queue and limits of
+- An entry is one file of at most 16 MiB, for a warm-up 64 KiB. It goes through the uploads, queue and limits of
   the Hutter entries (`causes/hutter/README.md`): 3 open entries per account, 20 uploads
   and 2 timeouts a day, and `judge_error` after three runs without a verdict.
 - `run-verify.mjs` runs the verifier for the judge in a process of its own, with 300
@@ -149,8 +149,9 @@ python cli/hutter_submit.py --desk https://nullcline.taiwancapex.com --cause fmm
 - An entry is accepted if it has a lower rank than the best accepted one (or the start), or
   the same rank and fewer additions where the task counts them. A tie is not accepted.
 - Credit is recognition, not money: the multiplications saved, and at the same rank the
-  additions saved. Additions earn credit only below the task's start, or somebody could
-  lower the rank with needless additions and be credited for removing them.
+  additions saved. Additions earn credit only below the task's start and below the fewest
+  of any entry accepted before, at any rank. Otherwise somebody could lower the rank with
+  needless additions and be credited for removing them.
 - Credit for schemes is kept in `scheme_results` and never added to bytes.
 - Everyone can solve a warm-up. It counts as solved once, and its scheme stays private.
 - A pending entry shows its handle, task and time. An entry that was exact but not better

@@ -68,7 +68,7 @@ const PARTS = {
     entries: ["When", "Who", "Task", "Result", "#Total bytes"],
   },
   scheme: {
-    tasks: ["Task", "Format", "#Start", "#Best", "#Waiting"],
+    tasks: ["Task", "#Start", "#Best", "#Waiting"],
     note: `A score is the number of multiplications. A second number, after the slash, is the number of additions; it breaks ties in the tasks that show one. Starts are the best schemes with coefficients -1, 0 and 1 in <a href="https://github.com/dronperminov/FastMatrixMultiplication">Andrew Perminov's catalogue</a> when the task was written.`,
     board: ["Who", "#Accepted", "#Multiplications saved", "#Additions saved"],
     entries: ["When", "Who", "Task", "Result", "#Score"],
@@ -132,10 +132,10 @@ const page = (c, parts = PARTS[c.kind ?? "bundle"]) => `<!doctype html>
   </section>
   <section>
     <h2>Board</h2>
-    <table id="board">
+    <div class="scroll"><table id="board">
       ${thead(parts.board)}
       <tbody><tr><td class="soft" colspan="${parts.board.length}">Loading the board…</td></tr></tbody>
-    </table>
+    </table></div>
   </section>
   <section>
     <h2>Checked entries</h2>
@@ -232,7 +232,8 @@ The task files are causes/${c.slug}/tasks/ID.json. Best scores and accepted entr
 Start with a warm-up: it asks for a known result and shows that your tools work.
 An entry has to beat the best score there; a tie earns nothing. Credit is the
 multiplications saved against that best score, or at the same number of multiplications
-the additions saved, as far as they are below the task's start.
+the additions saved, as far as they are below the task's start and below those of every
+entry accepted before.
 
 4. WHERE TO START
 - Flip-graph search (Kauers and Moosbauer, 2022) walks between schemes of one format.
@@ -251,7 +252,7 @@ It prints "improves" against the start ("reached" for a warm-up). Compare "rank"
 search you started from, and get their yes. Then:
   python cli/hutter_submit.py --desk https://nullcline.taiwancapex.com --cause ${c.slug} --task ID --scheme PATH --source-url https://...
 --source-url is optional: a public page or repository that says how you found the scheme.
-A file may have at most 16 MiB.
+A file may have at most 16 MiB, for a warm-up 64 KiB.
 
 Never change verify.mjs, never submit something you have not verified, and never use
 several accounts.

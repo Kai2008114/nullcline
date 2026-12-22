@@ -9,7 +9,9 @@ import { isObject } from "./http.js";
 
 const VERIFIER_VERSION = "fmm/2";
 // The verifier reads up to 64 MiB. The largest catalogue file that a task starts from has 4.7 MB.
-export const MAX_SCHEME_BYTES = 16 * 1024 * 1024;
+const MAX_SCHEME_BYTES = 16 * 1024 * 1024;
+const MAX_WARMUP_BYTES = 64 * 1024; // kept but never published, and a 3x3x3 scheme needs 5 kB
+export const maxSchemeBytes = (isWarmup) => (isWarmup ? MAX_WARMUP_BYTES : MAX_SCHEME_BYTES);
 
 const isCount = (n) => Number.isSafeInteger(n) && n >= 0;
 
@@ -28,8 +30,9 @@ export const describesScheme = (result, entry) => isObject(result) && result.ver
 // Two statements for one batch, which is one transaction, so the comparison cannot race.
 // The last one returns the entry, or nothing if it was not next in the queue.
 //
-// Additions earn credit only below the task's published start. Otherwise somebody could
-// lower the rank with a scheme full of needless additions and be credited for removing them.
+// Additions earn credit only below the task's start and below the fewest that any accepted
+// entry of the task had, at any rank. Otherwise somebody could lower the rank with a scheme
+// full of needless additions and be credited for removing them, once for every rank.
 export const schemeVerdict = (env, id, { rank, additions }, stateHash, now) => [
   env.DB.prepare(
     `INSERT INTO scheme_results
@@ -37,8 +40,11 @@ export const schemeVerdict = (env, id, { rank, additions }, stateHash, now) => [
      SELECT id, ?2, ?3, best_rank, best_additions,
             CASE WHEN warmup THEN 0 ELSE MAX(0, best_rank - ?2) END,
             CASE WHEN warmup OR best_rank <> ?2 THEN 0
-              ELSE COALESCE(MAX(0, MIN(best_additions, start_additions) - ?3), 0) END
-       FROM (SELECT e.id, ${warmup("e.task_id")} AS warmup, t.baseline_additions AS start_additions,
+              ELSE COALESCE(MAX(0, fewest_additions - ?3), 0) END
+       FROM (SELECT e.id, ${warmup("e.task_id")} AS warmup,
+                    MIN(t.baseline_additions, COALESCE((SELECT MIN(f.additions)
+                      FROM hutter_entries v JOIN scheme_results f ON f.entry_id = v.id
+                      WHERE v.task_id = e.task_id AND v.status = 'verified'), t.baseline_additions)) AS fewest_additions,
                     -- Reaching the start solves a warm-up; every other entry has to beat it.
                     COALESCE(b.rank, t.baseline_rank + ${warmup("e.task_id")}) AS best_rank,
                     CASE WHEN t.baseline_additions IS NOT NULL

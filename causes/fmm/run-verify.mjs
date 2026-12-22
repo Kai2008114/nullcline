@@ -12,6 +12,7 @@ export const MAX_SECONDS = 300;
 export const MAX_MIB = 3072;
 const SELF = fileURLToPath(import.meta.url);
 const OUR_FAULT = 70; // exit code after an error that says nothing about the file
+const FROM_OUTSIDE = ["SIGKILL", "SIGTERM", "SIGINT", "SIGHUP"]; // V8 itself ends with SIGABRT or SIGTRAP
 
 // Resolves like verify(), or throws Rejected. Any other error is our own fault.
 export function verifyApart(task, bytes, { seconds = MAX_SECONDS, mib = MAX_MIB } = {}) {
@@ -32,10 +33,10 @@ export function verifyApart(task, bytes, { seconds = MAX_SECONDS, mib = MAX_MIB 
       clearTimeout(timer);
       reject(err);
     });
-    child.on("close", (code) => {
+    child.on("close", (code, signal) => {
       clearTimeout(timer);
       if (timedOut) reject(new Rejected("timeout"));
-      else if (code === OUR_FAULT) reject(new Error("the verifier failed"));
+      else if (code === OUR_FAULT || FROM_OUTSIDE.includes(signal)) reject(new Error("the verifier failed"));
       else if (code !== 0) reject(new Rejected("out_of_memory"));
       else {
         const { rejected, ...out } = JSON.parse(output);

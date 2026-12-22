@@ -7,7 +7,7 @@
 import { LOGIN_RE, saveAccount } from "./auth.js";
 import { HttpError, isObject, json, nowSeconds, readJsonBody, sha256Hex } from "./http.js";
 import { publishEntryBadges, shareLinks } from "./records.js";
-import { MAX_SCHEME_BYTES, describesScheme, schemeOf, schemeSummary, schemeVerdict } from "./schemes.js";
+import { describesScheme, maxSchemeBytes, schemeOf, schemeSummary, schemeVerdict } from "./schemes.js";
 
 const VERIFIER_VERSION = "hutter-l1/1";
 const MAX_OPEN_PER_ACCOUNT = 3;
@@ -143,7 +143,7 @@ async function receive(request, url, env, session) {
     throw new HttpError(400, "bad_idea", "ideas count only for the main Hutter tasks");
   }
   // This also caps the size of an upload. Only the judge can tell what a scheme gains.
-  const limit = scheme ? MAX_SCHEME_BYTES : task.best - (isWarmup(taskId) ? 1 : MIN_GAIN);
+  const limit = scheme ? maxSchemeBytes(isWarmup(taskId)) : task.best - (isWarmup(taskId) ? 1 : MIN_GAIN);
   if (scheme && total > limit) {
     throw new HttpError(422, "scheme_too_large", `a scheme must be at most ${limit} bytes`);
   }

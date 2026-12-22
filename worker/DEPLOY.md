@@ -64,16 +64,15 @@ change to an existing one. For a database from before them, in this order:
 
 1. Push to `main` first: the judge runs the code there, and has to know schemes before one waits.
 2. `npx wrangler@4 d1 execute nullcline --remote --file schema.sql` creates both tables.
-3. `npx wrangler@4 d1 execute nullcline --remote --file seed_hutter.sql` adds the tasks and the cause.
-4. This has to print 10 and 10 (`scheme_tasks`, and those of them that belong to `fmm`):
+3. `npx wrangler@4 deploy`. Without step 2 every upload, verdict and record page would fail.
+4. `npx wrangler@4 d1 execute nullcline --remote --file seed_hutter.sql` adds the tasks and the cause. Not
+   before step 3, or the old Worker may write a `fmm.json` that the page cannot read. Until it is done, `/fmm`
+   says that live numbers could not be loaded.
+5. This has to print 10 and 10 (`scheme_tasks`, and those of them that belong to `fmm`):
 
    ```sh
    npx wrangler@4 d1 execute nullcline --remote --command "SELECT (SELECT COUNT(*) FROM scheme_tasks) AS tasks, (SELECT COUNT(*) FROM scheme_tasks JOIN cause_tasks USING (task_id) WHERE cause = 'fmm') AS in_cause"
    ```
-5. `npx wrangler@4 deploy`. Without step 2 every upload, verdict and record page would fail.
-
-The Worker from before takes no entry for these tasks, so nothing can go wrong between 3 and 5.
-After a `rollback` to it, though, record pages would show accepted schemes as compression records.
 
 Never load or deploy generated files as a pull request wrote them: run
 `node seed_hutter.mjs && git diff --exit-code` first, and read any change that a cause
@@ -105,6 +104,15 @@ pull request makes outside its own folder and the generated files.
   `gh workflow enable judge.yml --repo OWNER/REPO`, then `gh workflow run judge.yml --repo OWNER/REPO`.
 - Stop judging: `gh variable set JUDGE_ENABLED --body false`. Entries stay pending.
 - Previous version: `npx wrangler@4 rollback`. It does not undo database changes.
+  A version from before the schemes takes them for decoder bundles, and each one that waits would cost the
+  judge three failed runs. So before such a rollback close the cause and set aside what waits:
+
+  ```sh
+  npx wrangler@4 d1 execute nullcline --remote --command "UPDATE causes SET ends_at = unixepoch() WHERE slug = 'fmm'; UPDATE hutter_entries SET status = 'failed', reason = 'judge_error' WHERE status IN ('uploading', 'pending') AND task_id IN (SELECT task_id FROM scheme_tasks)"
+  ```
+
+  Loading `seed_hutter.sql` opens the cause again. Until then record pages show accepted schemes as
+  compression records.
   Then run `node set_judge_token.mjs OWNER/REPO` again: a rollback can restore an old token.
   For the same reason, store `GITHUB_ACTIONS_TOKEN` again if it was replaced.
 - Close joining: see "Pages" in `causes/hutter/README.md`, then deploy.

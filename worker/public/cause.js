@@ -42,7 +42,7 @@ const ROWS = {
       e.total_bytes ?? ""],
   },
   scheme: {
-    task: (t) => [t.id, t.n.join("\u00d7"), score(t.baseline_rank, t.baseline_additions),
+    task: (t) => [t.id, score(t.baseline_rank, t.baseline_additions),
       t.best_entry_id ? el("a", { href: `/entry/${t.best_entry_id}` }, score(t.best_rank, t.best_additions))
         : score(t.best_rank, t.best_additions), t.pending],
     board: (r) => [`@${r.handle}`, r.verified_entries + r.warmups, r.saved_multiplications, r.saved_additions],

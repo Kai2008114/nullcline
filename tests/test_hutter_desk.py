@@ -580,7 +580,7 @@ class IdeaCredit(HutterBase, unittest.TestCase):
 
 SCHEME = {"id": "scheme-222", "n": [2, 2, 2], "ring": "ZT", "baseline_rank": 8, "baseline_additions": 17,
           "source": "https://example.com/"}
-SCHEMES = (SCHEME, dict(SCHEME, id="scheme-223", n=[2, 2, 3], baseline_rank=12, baseline_additions=None),
+SCHEMES = (SCHEME, dict(SCHEME, id="scheme-cap"), dict(SCHEME, id="scheme-223", n=[2, 2, 3], baseline_rank=12, baseline_additions=None),
            dict(SCHEME, id="warmup-222", baseline_rank=7, baseline_additions=None))
 
 
@@ -748,6 +748,7 @@ class SchemeDesk(HutterBase, unittest.TestCase):
                 ((400, "bad_source_url"), s, dict(source_url="http://example.com/")),
                 ((400, "bad_idea"), s, dict(idea=1)),
                 ((422, "scheme_too_large"), b" " * (16 * 2 ** 20 + 1), {}),
+                ((422, "scheme_too_large"), b" " * (64 * 2 ** 10 + 1), dict(task="warmup-222")),
                 ((422, "upload_failed"), s, dict(sha256="0" * 64))):
             status, r = self.upload_scheme("erin", body, **dict({"task": "scheme-223"}, **kw))
             self.assertEqual((status, r["error"]), want, kw)
@@ -765,6 +766,15 @@ class SchemeDesk(HutterBase, unittest.TestCase):
         self.assertEqual(self.score("grace", again)[0], "superseded")
         task = next(t for t in self.cause()["tasks"] if t["id"] == "scheme-223")
         self.assertEqual((task["best_rank"], task["best_additions"]), (11, None))
+
+    def test_c_additions_are_credited_once(self):
+        """Taking needless additions out again after a lower rank earns nothing."""
+        s = self.schemes
+        sent = [self.send(h, s[k], task="scheme-cap") for h, k in (("dan", "naive"), ("dan", "strassen"), ("dan", "fewer"))]
+        self.judge()
+        self.assertEqual([self.score("dan", e) for e in sent],
+                         [("verified", 8, 4, 0, 13), ("verified", 7, 18, 1, 0), ("verified", 7, 15, 0, 0)])
+        self.assertIn("None: additions count only below", self.page("/entry/%d" % sent[2])[2])
 
     def test_d_warmups_are_personal_and_private(self):
         s = self.schemes
