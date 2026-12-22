@@ -46,6 +46,7 @@
     <a href="#join">Join</a>
     <a href="#warmups">Warm-ups</a>
     <a href="#task">Main task</a>
+    <a href="#progress">Progress</a>
     <a href="#entries">Entries</a>
     <a href="#dead-ends">Dead ends</a>
   </nav>
@@ -88,6 +89,7 @@
         <li>It clones two public repositories and runs their scripts on your computer. Decoders run in a separate process as WebAssembly without imports, so they cannot reach your files or the network.</li>
         <li>It shows you the size and the source before every upload. The GitHub sign-in asks for no permissions; it only tells the site your login, which appears next to accepted work.</li>
       </ol>
+      <p>There is no container to install. With git, Node and Python in place, downloading the files and checking the baseline took 18 seconds and 22 MB of disk on our laptop. Building your own decoder also needs Rust or another WebAssembly compiler.</p>
       <p>Accepted files of the main task and their source become public under GPL-3.0. Warm-up solutions stay private. You can read the <a href="/hutter/join.txt">full instructions</a> and the <a href="https://github.com/taiwancapex/nullcline/blob/main/causes/hutter/verify.mjs">verifier</a> first.</p>
     </details>
   </div>
@@ -135,6 +137,13 @@
     </div>
     <p id="summary" role="status"></p>
     <div class="chart" id="chart" hidden></div>
+  </section>
+
+  <section id="progress">
+    <h2>Progress in plain words</h2>
+    <h3>First step: 0.28% smaller</h3>
+    <p>The first accepted entry, checked on 22 December 2026, made the model file 8,988 bytes smaller. A packed file like this one is unpacked by a program that keeps guessing the next number, and good guesses take less space to correct. This entry guesses better by looking at more of the numbers around each one. The unpacking program grew by 5,572 bytes, but the data shrank by 14,560.</p>
+    <p class="soft">The file counts twice, so this takes 17,976 bytes off the prize total. Most of the way to the next prize step is still ahead.</p>
   </section>
 
   <section class="stack" id="entries">

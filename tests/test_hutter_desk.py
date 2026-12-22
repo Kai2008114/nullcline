@@ -700,6 +700,7 @@ class Generator(unittest.TestCase):
         self.assertIn("--cause demo", out["join.txt"])
         self.assertIn('data-guide="https://nullcline.taiwancapex.com/demo/join.txt"', out["demo.html"])
         self.assertIn('href="/demo#join"', out["index.html"])
+        self.assertIn('data-unsolved="demo"', out["index.html"])  # home.js fills it in
         self.assertIn("Loading tasks", out["demo.html"])
 
     def test_hosted_limits(self):
