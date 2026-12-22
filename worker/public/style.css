@@ -98,7 +98,7 @@ dd { margin: 0; }
 
 /* Grey bars that hold the place of numbers still loading */
 .skeleton i { display: block; height: 1rem; border-radius: 4px; background: var(--sheet); outline: 1px solid var(--line); outline-offset: -1px; }
-.row.skeleton .what { display: block; }
+.row.skeleton .what { display: block; height: 1.6em; padding: .3em 0; }
 .row.skeleton .track i { height: 100%; }
 tr.skeleton td { height: 4.2rem; vertical-align: middle; }
 
@@ -156,7 +156,8 @@ tr.skeleton td { height: 4.2rem; vertical-align: middle; }
 .tracks em, .tracks span { grid-column: 1 / -1; }
 .tracks em { justify-self: start; font-style: normal; font-size: .9rem; font-weight: 600; background: var(--page); color: var(--ink); border-radius: 4px; padding: .05rem .5rem; }
 .tracks em[hidden] { display: none; }
-#track-why:empty { display: none; }
+#tracks { min-height: 10.75rem; } /* app.js fills these two, so keep their room */
+#track-why { min-height: 3.2em; }
 .join :focus-visible { outline-color: var(--page); }
 .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; list-style: none; margin: 0 0 1.5rem; padding: 0; counter-reset: step; }
 .steps li { counter-increment: step; border-top: 2px solid currentColor; padding-top: .5rem; }
@@ -270,6 +271,9 @@ pre { overflow-x: auto; margin: 0 0 1rem; padding: 1rem; background: var(--sheet
   .split { grid-template-columns: 1fr; gap: 3rem; }
   .steps { grid-template-columns: 1fr; gap: .75rem; }
   .tracks { grid-template-columns: 1fr; }
+  #tracks { min-height: 29rem; }
+  #track-why, .meter + p { min-height: 4.8em; }
+  .pulse { min-height: 3.2em; }
   .goal-line { left: calc(100% * var(--share)); }
   .row { grid-template-columns: 1fr; gap: .1rem; margin-bottom: .7rem; }
   .row .what { grid-template-columns: 5.9rem 5.1rem 5.3rem; font-size: .9rem; }
