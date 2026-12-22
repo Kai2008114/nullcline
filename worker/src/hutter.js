@@ -4,6 +4,7 @@
 // the judge (causes/hutter/judge.mjs) has run the bundle through verify.mjs.
 
 import { HttpError, isObject, json, nowSeconds, readJsonBody, sha256Hex } from "./http.js";
+import { publishBadges } from "./records.js";
 
 const VERIFIER_VERSION = "hutter-l1/1";
 const MAX_OPEN_PER_ACCOUNT = 3;
@@ -288,7 +289,7 @@ export async function judgeVerdict({ request, env, ctx }) {
                  FROM (SELECT x.id, ${warmup("t.id")} AS warmup, t.copies, ${best("x.github_id")} AS best
                          FROM hutter_entries x JOIN hutter_tasks t ON t.id = x.task_id WHERE x.id = ?1)) AS s
         WHERE s.id = e.id AND e.id = ${NEXT_PENDING}
-       RETURNING status, credit_bytes`,
+       RETURNING status, credit_bytes, github_id`,
     ).bind(id, body.state_hash, now, MIN_GAIN);
   } else {
     throw new HttpError(400, "bad_request", "verdict must be exact or rejected");
@@ -297,8 +298,9 @@ export async function judgeVerdict({ request, env, ctx }) {
   const row = (await update.all()).results[0];
   if (!row) throw new HttpError(409, "not_next", "this entry is not the next one to judge");
   ctx.waitUntil(publishCauseOf(env, id));
-  if (row.status !== "verified") await env.BUNDLES.delete(objectKey(id));
-  return json({ entry_id: id, ...row });
+  if (row.status === "verified") ctx.waitUntil(publishBadges(env, [row.github_id]));
+  else await env.BUNDLES.delete(objectKey(id));
+  return json({ entry_id: id, status: row.status, credit_bytes: row.credit_bytes });
 }
 
 // ---------------------------------------------------------------------------

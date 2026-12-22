@@ -95,11 +95,15 @@ checked for a match (403).
 | `GET /desk/hutter/entry?id=` | State of your own entry |
 | `GET /api/hutter` | Tasks with the current best, judged entries, credit (cached 30 s) |
 | `GET /api/hutter/bundle?entry=` | A verified bundle |
+| `GET /u/<github_id>`, `GET /entry/<id>` | Pages with an account's accepted work and with one accepted entry. `/u/<login>` redirects |
 | `/judge/hutter/*` | For the judge only, see `causes/hutter/README.md` |
 
 Evidence tasks take `result_json` of exactly
 `{"task_id":"...","verdict":"supported|contradicted|inconclusive"}` plus 1-10 DOIs,
 and reach consensus on the verdict. DOIs are checked for format only.
+
+Each account with accepted work also has a badge, `badge/<github_id>.svg` in the public
+bucket. It never adds simulation runs to compression records.
 
 Points: compute 10, evidence 15, discovery +25. A discovery is a verified
 `adapted_stable`, `coexistence_adapted` or `bottleneck_fragile` result, or a

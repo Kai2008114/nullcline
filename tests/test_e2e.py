@@ -336,6 +336,14 @@ class Test3Desk(DeskHarness, unittest.TestCase):
             "state_hash": digest or hashlib.sha256(text.encode()).hexdigest(),
             "doi_citations": list(dois)}, token=token_for(handle))
 
+    def page(self, path):
+        try:
+            with urllib.request.urlopen(self.base + path, timeout=30) as r:
+                return r.read().decode()
+        except urllib.error.HTTPError as e:
+            with e:
+                self.assertEqual(e.code, 404)
+
     def board(self):
         return {r["handle"]: r for r in self.call("GET", "/api/summary")[1]["leaderboard"]}
 
@@ -399,6 +407,12 @@ class Test3Desk(DeskHarness, unittest.TestCase):
         feed = self.call("GET", "/api/summary")[1]["live_feed"]
         self.assertEqual([(f["handle"], f["matched"]) for f in feed],
                          [("bob", True), ("mallory", False), ("alice", True)])
+        # Runs are shown as computing, and a result that did not agree earns no page.
+        html = self.page("/u/1")
+        self.assertIn("Nullcline: 1 verified run<", html)
+        self.assertIn("not forecasts", html)
+        self.assertNotIn("Algorithmic", html)
+        self.assertIsNone(self.page("/u/3"))
 
     def test_b_evidence_task_flow(self):
         for i, handle in enumerate(("carol", "dan")):
@@ -524,6 +538,9 @@ class Test3Desk(DeskHarness, unittest.TestCase):
         # The other order: bob's name is taken before bob signs in again.
         self.device_login(5003, "bob")
         self.assertIn("renamed:2", self.board())
+        self.assertIn("<h1>GitHub user 2</h1>", self.page("/u/2"))
+        self.assertIsNone(self.page("/u/bob"))  # the new owner of the name has no accepted work
+        self.assertIn("<h1>@alice-new</h1>", self.page("/u/1"))
         self.device_login(2, "bobby")
         board = self.board()
         self.assertEqual(board["bobby"]["points"], 10)
