@@ -40,8 +40,9 @@ export function madeWith(agent, model) {
   return text ? [el("br"), el("span", { className: "soft made", textContent: text })] : [];
 }
 
+// "no-cache": Cloudflare lets browsers keep a cached API reply for four hours, whatever the Desk says.
 async function get(url) {
-  const res = await fetch(url, { credentials: "omit" });
+  const res = await fetch(url, { credentials: "omit", cache: "no-cache" });
   if (!res.ok) throw new Error(`${url}: ${res.status}`);
   return res;
 }
@@ -53,6 +54,14 @@ export async function getHutter() {
   const res = await get(HUTTER);
   const written = Date.parse(res.headers.get("last-modified") ?? "");
   return { data: await res.json(), at: Number.isNaN(written) ? now() : written / 1000 };
+}
+
+// A hosted cause. In production this is a file in R2, which costs no Worker requests; a
+// new cause has none until its first entry.
+export async function getCause(slug) {
+  const api = `/api/cause?slug=${slug}`;
+  if (location.hostname !== "nullcline.taiwancapex.com") return getJson(api);
+  return getJson(`https://nullcline-live.taiwancapex.com/${slug}.json`).catch(() => getJson(api));
 }
 
 export const mainTask = (data) => data.tasks.find((t) => !t.warmup);

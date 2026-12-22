@@ -123,7 +123,7 @@ function drawWarmups(tasks) {
   warmups.forEach((t, i) => {
     const row = body.rows[i];
     while (row.cells.length > 1) row.lastChild.remove();
-    row.append(number(t.baseline_bytes - 1), el("td", { className: "num", textContent: bytes(t.solvers) }),
+    row.append(number(t.baseline_bytes - 1), el("td", { className: "num", textContent: t.solvers ? bytes(t.solvers) : "Nobody" }),
       number(t.solvers && t.best_bytes),
       t.best_by ? el("td", {}, `@${t.best_by}`, ...madeWith(t.best_agent, t.best_model))
         : el("td", { className: "soft nobody", textContent: NONE }));

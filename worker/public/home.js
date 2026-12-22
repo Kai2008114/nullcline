@@ -1,5 +1,5 @@
 import {
-  $, bytes, everyMinute, getHutter, getJson, judgeLate, mainTask, mb, savedBytes, waiting, warmupSolvers, when,
+  $, bytes, everyMinute, getCause, getHutter, getJson, judgeLate, mainTask, mb, savedBytes, waiting, when,
 } from "/common.js";
 
 const loaded = { hutter: false, summary: false };
@@ -9,6 +9,12 @@ let judge = null; // { late, waiting }
 function badge(id, text) {
   $(id).textContent = text;
   $(id).classList.toggle("on", text === "Live");
+}
+
+// "2 of 3, be the first": tasks that nobody has solved are the best place to start.
+function unsolved(tasks) {
+  const open = tasks.filter((t) => !t.solvers).length;
+  return `${bytes(open)} of ${bytes(tasks.length)}${open ? ", be the first" : ""}`;
 }
 
 function drawStatus() {
@@ -28,7 +34,7 @@ async function loadHutter(site) {
     $("tele-judge").replaceChildren(data.judge_seen_at ? when(data.judge_seen_at) : "Not yet");
     $("tele-entries").textContent = bytes(data.history.length + warmups);
     $("tele-split").textContent = `${bytes(data.history.length)} main task, ${bytes(warmups)} warm-up`;
-    $("hutter-solvers").textContent = warmupSolvers(data);
+    $("hutter-unsolved").textContent = unsolved(data.tasks.filter((t) => t.warmup));
     if (task) {
       $("hutter-best").textContent = `${bytes(task.best_bytes)} bytes`;
       $("hutter-saved").textContent = `${bytes(savedBytes(task))} bytes`;
@@ -42,10 +48,12 @@ async function loadHutter(site) {
 async function loadSummary() {
   try {
     const grid = (await getJson("/api/summary")).progress.filter((p) => p.kind === "compute");
-    const verified = grid.reduce((n, p) => n + p.verified, 0), total = grid.reduce((n, p) => n + p.total, 0);
+    const sum = (name) => grid.reduce((n, p) => n + p[name], 0);
+    const verified = sum("verified"), total = sum("total"), waiting = sum("waiting");
     loaded.summary = true;
     $("tele-cells").textContent = `${bytes(verified)} / ${bytes(total)}`;
-    $("sim-cells").textContent = `${bytes(verified)} / ${bytes(total)} cells verified`;
+    $("sim-cells").textContent = `${bytes(verified)} / ${bytes(total)} cells verified`
+      + (waiting ? `, ${bytes(waiting)} waiting for a match` : "");
     $("sim-fill").style.width = `${total ? (verified / total) * 100 : 0}%`;
     badge("sim-badge", "Live");
   } catch {
@@ -67,6 +75,10 @@ function drawSite(site) {
 $("tele-causes").textContent = document.querySelectorAll(".cards > .card").length;
 const site = getJson("/hutter/site.json").catch(() => null);
 site.then(drawSite);
+// Once per visit: a hosted cause changes rarely, and its own page has the live numbers.
+for (const cell of document.querySelectorAll("[data-unsolved]")) {
+  getCause(cell.dataset.unsolved).then(({ tasks }) => { cell.textContent = unsolved(tasks); }, () => {});
+}
 everyMinute(async () => {
   await Promise.all([loadHutter(site), loadSummary()]);
   drawStatus();
