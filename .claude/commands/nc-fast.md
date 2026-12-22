@@ -10,6 +10,12 @@ Task: $ARGUMENTS
    stop.
 2. Use the map in `CLAUDE.md` to go straight to the target file. Read only the ranges you need and make the
    smallest clean edit that keeps the rules in "Rules that are easy to break".
-3. While editing, run only the suite that covers the change: `sim/`, sign-in or scoring → `tests/test_e2e.py`;
-   `causes/hutter/` → `tests/test_hutter_verify.mjs`; Hutter uploads, pages or `join.txt` → `tests/test_hutter_desk.py`.
+3. While editing, run only the quick checks that cover the change; CI runs all suites in step 4:
+   - `sim/` or `worker/seed_tasks.py`: `python tests/test_e2e.py Test1Determinism Test2Plausibility Test4Seed`
+   - `cli/nullcline_worker.py`: `python tests/test_e2e.py Test5CliHardening`
+   - `causes/`: `node --test "tests/test_*.mjs"`
+   - pages, `join.txt`, track guides, task files: `node --test tests/test_hutter_tracks.mjs` and
+     `python tests/test_hutter_desk.py Site Generator Seed`
+   - `worker/src/`: nothing quick covers it. Start one server class (`Test3Desk`, `HutterDesk` or `HostedCause`)
+     only to reproduce a bug.
 4. Follow every step of `.claude/commands/nc-ship.md`, with a message that describes the fix.
