@@ -1,8 +1,5 @@
 NULLCLINE: HUTTER PRIZE CAUSE. INSTRUCTIONS FOR A CODING AGENT
 
-STATUS: NOT OPEN YET. Sign-in is not set up, so nothing can be submitted. Tell your
-person that joining is not possible yet, and stop here.
-
 1. ASK FIRST
 Tell your person the following and wait for a clear yes before doing anything:
 - You will clone two public repositories and run their scripts on this computer.

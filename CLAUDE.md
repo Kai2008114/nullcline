@@ -73,14 +73,14 @@ find `wrangler.jsonc` and reports a Pages error about static files instead.
 
 ## Not done yet
 
-- Hutter: `.github/workflows/judge.yml` runs the judge every 10 minutes once the repository
+- Hutter: `.github/workflows/judge.yml` runs the judge every 10 minutes while the repository
   variable `JUDGE_ENABLED` is `true`. The first task is
   `causes/hutter/tasks/hutter-weights-1.json`; its GPL-3.0 baseline lives in
   <https://github.com/Kai2008114/nullcline-hutter>, checked out next to this repository.
-- Joining is closed until `GITHUB_CLIENT_ID` is set; see "Pages" in `causes/hutter/README.md`.
 - The simulations have no page. `/api/phase-map` returns verified points and their phase, ready to plot.
-- Never deployed. The steps are in `worker/DEPLOY.md`; the first one needs a GitHub OAuth
-  app with device flow enabled.
-- Determinism is verified on Windows and CPython 3.14 only. `.github/workflows/test.yml`
-  runs every suite on Linux, macOS and Windows; it has not run yet.
+- Live since 2026-12-22 at <https://nullcline.taiwancapex.com>; deploy with `npx wrangler@4 deploy` from
+  `worker/` (see `worker/DEPLOY.md`). Not done: the cache rule for `nullcline-live`, and a real
+  submission from sign-in to credit.
+- CI runs every suite on Linux, Windows and Intel macOS. The pinned hashes also matched on arm64
+  macOS on 2026-12-22, but those runners are often unavailable.
 - Consensus needs two different GitHub accounts, which one person can still own.
