@@ -28,6 +28,8 @@ Read `README.md` first for what the API and the scoring do.
 | `cli/hutter_submit.py` | Verifies a bundle locally and uploads it |
 | `causes/fmm/` | Cause, not open yet: `verify.mjs` checks matrix multiplication schemes exactly (rank, additions); tasks and spec in its README |
 | `tests/test_fmm_verify.mjs`, `tests/fmm_fixture.mjs` | That verifier; the fixture's catalogue schemes are MIT data with Perminov's notice |
+| `causes/fair-division/` | Not open: `verify.mjs` scores instances where no division gives everybody a fair share (maximin share), exactly; published instances in `known/` |
+| `tests/test_fair_division.mjs` | That verifier, compared with listing every division |
 | `causes/dialectic/` | Not open: `verify.mjs` checks formal arguments (consistent, imply the claim) and finds the smallest clash between two; `logic.mjs` is its solver; topics and samples next to it |
 | `tests/test_dialectic_verify.mjs` | That verifier, compared with all small worlds on random sentences; pins the hashes in `examples/` |
 | `tests/test_hutter_verify.mjs` | Cheating and corruption tests for that verifier; decoders are assembled by hand in `tests/wasm_fixture.mjs` |
@@ -41,6 +43,7 @@ python tests/test_e2e.py                 # all of it, about 35 s; needs Node + w
 python tests/test_e2e.py Test3Desk       # the server tests alone
 node --test tests/test_hutter_verify.mjs # Hutter verifier, about 4 s
 node --test tests/test_fmm_verify.mjs    # FMM verifier, about 15 s
+node --test tests/test_fair_division.mjs # fair division, about 14 s
 node --test tests/test_dialectic_verify.mjs # formal arguments, about 9 s
 node --test tests/test_hutter_tracks.mjs # track rules and guides, under 1 s
 python tests/test_hutter_desk.py         # Hutter on the Desk, about 2 minutes; suites can run in parallel
@@ -117,6 +120,8 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
 - FMM (`causes/fmm/`): verifier only. The Desk has no entry kind for schemes, so the folder has no
   `cause.json` (with one, `seed_hutter.mjs` would read its tasks as Hutter tasks and fail).
 
+- Fair division (`causes/fair-division/`): verifier only, no `cause.json` for the same reason. The Desk needs an entry
+  kind whose score is a fraction; build it on the kind for matrix schemes.
 - Dialectic (`causes/dialectic/`): verifier only, no `cause.json` for the same reason. Before the Desk takes entries it
   needs a table of collisions, a limit per account and task, and a review of the plain text.
 

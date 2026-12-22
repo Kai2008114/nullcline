@@ -1,0 +1,7 @@
+{
+  "id": "mms-4-goods",
+  "people": 4,
+  "items": "goods",
+  "baseline": [20, 21],
+  "source": "https://arxiv.org/abs/2609.15085"
+}

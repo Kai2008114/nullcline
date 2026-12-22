@@ -1,0 +1,7 @@
+{
+  "id": "mms-4-chores",
+  "people": 4,
+  "items": "chores",
+  "baseline": [31, 30],
+  "source": "https://arxiv.org/abs/2609.15085"
+}
