@@ -1,0 +1,262 @@
+// Public records of accepted work: /u/<github_id>, /entry/<id> and the SVG badges.
+//
+// Only numbers and handles that are already public appear here. Addresses use the GitHub
+// id, because a login can be renamed and then registered by someone else.
+
+import { nowSeconds } from "./http.js";
+
+const SITE = "https://nullcline.taiwancapex.com";
+const LIVE = "https://nullcline-live.taiwancapex.com";
+const BADGE_RETRY_SECONDS = 2 * 3600;
+const ID_RE = /^[1-9]\d{0,15}$/;
+
+const badgeKey = (githubId) => `badge/${githubId}.svg`;
+const bytes = (n) => n.toLocaleString("en-US");
+const plural = (n, one, many = `${one}s`) => `${bytes(n)} ${n === 1 ? one : many}`;
+const day = (seconds) => new Date(seconds * 1000).toISOString().slice(0, 10);
+const escape = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+// ---------------------------------------------------------------------------
+// Badge. Compression work and simulation runs are different things, so they are never
+// added up: a badge shows records if there are any, else runs, else warm-ups.
+
+function badgeText({ records, credit_bytes, runs, warmups }) {
+  if (records) return `${plural(records, "record")} · ${plural(credit_bytes, "byte")} saved`;
+  if (runs) return plural(runs, "verified run");
+  if (warmups) return `${plural(warmups, "warm-up")} solved`;
+  return null;
+}
+
+function badgeSvg(text) {
+  const label = "Nullcline";
+  // textLength makes the text fit whatever font the reader has.
+  const [a, b] = [label, text].map((t) => Math.round(t.length * 6.3));
+  const [left, width] = [a + 16, a + b + 32];
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="22" viewBox="0 0 ${width} 22" role="img" aria-label="${label}: ${text}">`
+    + `<title>${label}: ${text}</title>`
+    + `<rect x=".5" y=".5" width="${width - 1}" height="21" rx="3.5" fill="#fff" stroke="#1d4ed8"/>`
+    + `<path d="M4 0H${left}V22H4a4 4 0 0 1-4-4V4a4 4 0 0 1 4-4z" fill="#1d4ed8"/>`
+    + `<g font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="11">`
+    + `<text x="8" y="15" fill="#fff" textLength="${a}">${label}</text>`
+    + `<text x="${left + 8}" y="15" fill="#0b2545" textLength="${b}">${text}</text></g></svg>`;
+}
+
+async function achievements(env, githubIds) {
+  const { results } = await env.DB.prepare(
+    `SELECT a.github_id, a.handle, COALESCE(h.records, 0) AS records, COALESCE(h.credit_bytes, 0) AS credit_bytes,
+            COALESCE(h.warmups, 0) AS warmups, COALESCE(l.verified_compute_tasks, 0) AS runs,
+            COALESCE(l.verified_evidence_tasks, 0) AS reviews
+       FROM accounts a LEFT JOIN leaderboard l ON l.github_id = a.github_id
+            LEFT JOIN (SELECT github_id, SUM(task_id NOT LIKE 'warmup-%') AS records, SUM(credit_bytes) AS credit_bytes,
+                              COUNT(DISTINCT CASE WHEN task_id LIKE 'warmup-%' THEN task_id END) AS warmups
+                         FROM hutter_entries
+                        WHERE +status = 'verified' AND github_id IN (SELECT value FROM json_each(?1)) -- + keeps the github_id index
+                        GROUP BY github_id) h ON h.github_id = a.github_id
+      WHERE a.github_id IN (SELECT value FROM json_each(?1))`).bind(JSON.stringify(githubIds)).all();
+  return results;
+}
+
+// Badges are files in the public bucket. GitHub fetches README images from a few shared
+// addresses, which would run into the Worker's limit per address.
+// A failure only delays a badge: the hourly run writes recent ones again.
+export async function publishBadges(env, githubIds) {
+  try {
+    if (!githubIds.length) return;
+    for (const account of await achievements(env, githubIds)) {
+      const text = badgeText(account);
+      if (!text) continue;
+      await env.PUBLIC.put(badgeKey(account.github_id), badgeSvg(text), {
+        httpMetadata: { contentType: "image/svg+xml", cacheControl: "public, max-age=600" },
+      });
+    }
+  } catch (err) {
+    console.error(JSON.stringify({ badges: githubIds.length, error: String(err?.message ?? err) }));
+  }
+}
+
+export async function publishTaskBadges(env, taskId, stateHash) {
+  const { results } = await env.DB.prepare(
+    "SELECT github_id FROM submissions WHERE task_id = ?1 AND state_hash = ?2").bind(taskId, stateHash).all();
+  await publishBadges(env, results.map((r) => r.github_id));
+}
+
+export async function refreshRecentBadges(env) {
+  const { results } = await env.DB.prepare(
+    `SELECT github_id FROM hutter_entries WHERE status = 'verified' AND judged_at > ?1
+      UNION SELECT github_id FROM leaderboard WHERE updated_at > ?1 LIMIT 200`,
+  ).bind(nowSeconds() - BADGE_RETRY_SECONDS).all();
+  await publishBadges(env, results.map((r) => r.github_id));
+}
+
+// ---------------------------------------------------------------------------
+// Pages. They are rendered here so that link previews show the result.
+// Everything inserted goes through escape(), except HTML built in this file.
+
+function page(title, description, path, body, status = 200) {
+  const html = `<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${escape(title)} | Nullcline</title>
+<meta name="description" content="${escape(description)}">
+<link rel="canonical" href="${SITE}${escape(path)}">
+<link rel="icon" type="image/png" href="/brand/icon-64.png">
+<meta property="og:site_name" content="Nullcline">
+<meta property="og:title" content="${escape(title)}">
+<meta property="og:description" content="${escape(description)}">
+<meta property="og:url" content="${SITE}${escape(path)}">
+<meta property="og:image" content="${SITE}/brand/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/records.css">
+<header>
+  <a class="brand" href="/"><picture><source srcset="/brand/logo-dark.png" media="(prefers-color-scheme: dark)"><img src="/brand/logo-light.png" alt="Nullcline" width="136" height="36"></picture></a>
+  <nav aria-label="Main">
+    <a href="/hutter">Hutter Prize</a>
+    <a href="/sim">Phase maps</a>
+    <a class="wide" href="https://taiwancapex.com/">TaiwanCapex</a>
+  </nav>
+</header>
+<main class="record">
+${body}
+</main>
+<footer>
+  <p>Nullcline is an independent open-source project hosted by <a href="https://taiwancapex.com/">TaiwanCapex</a>. It is not affiliated with the Hutter Prize.</p>
+</footer>
+</html>
+`;
+  return new Response(html, {
+    status,
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": status === 200 ? "public, max-age=60" : "no-store",
+      "content-security-policy": "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+      "x-content-type-options": "nosniff",
+      "referrer-policy": "strict-origin-when-cross-origin",
+    },
+  });
+}
+
+const notFound = (path, text) => page("Nothing here", text, path, `  <h1>Nothing here</h1>\n  <p>${escape(text)}</p>`, 404);
+
+// After a rename that somebody else took over, auth.js stores 'renamed:<id>'.
+const isLogin = (handle) => !handle.includes(":");
+const person = (row) => (isLogin(row.handle) ? `@${row.handle}` : `GitHub user ${row.github_id}`);
+const row = (label, html) => `      <tr><th scope="row">${label}</th><td>${html}</td></tr>`;
+const table = (rows) => `    <table>\n      <tbody>\n${rows.filter(Boolean).join("\n")}\n      </tbody>\n    </table>`;
+
+// GET /u/<github_id>; /u/<login> and /u/@<login> redirect there. A login of digits only
+// needs the @. An account without accepted work has no page.
+export async function profilePage({ url, env }) {
+  const path = url.pathname;
+  const key = path.slice("/u/".length);
+  const none = () => notFound(path, "No accepted work is recorded under this address.");
+  let id = Number(key);
+  if (!ID_RE.test(key)) {
+    const login = /^(?:@|%40)?([a-z\d][a-z\d_-]{0,99})$/i.exec(key)?.[1].toLowerCase();
+    const account = login && await env.DB.prepare("SELECT github_id FROM accounts WHERE handle = ?1").bind(login).first();
+    if (!account) return none();
+    id = account.github_id;
+  }
+  const [account] = await achievements(env, [id]);
+  if (!account || !(badgeText(account) || account.reviews)) return none();
+  // Only now, or the redirect would tell who has signed in.
+  if (String(id) !== key) {
+    return new Response(null, { status: 302, headers: { location: `/u/${id}`, "cache-control": "no-store" } });
+  }
+  const { results: entries } = await env.DB.prepare(
+    `SELECT id, task_id, total_bytes, credit_bytes, source_url, judged_at FROM hutter_entries
+      WHERE github_id = ?1 AND status = 'verified' AND task_id NOT LIKE 'warmup-%'
+      ORDER BY id DESC LIMIT 100`).bind(account.github_id).all();
+
+  const who = person(account);
+  const text = badgeText(account);
+  const parts = [];
+  if (account.records) {
+    parts.push(`  <section>
+    <h2>Algorithmic improvements</h2>
+    <p>Each one was the smallest file for its task when it was checked. In total they save ${plural(account.credit_bytes, "byte")}. A file that occurs twice in the prize total counts twice.</p>
+    <div class="scroll"><table class="entries">
+      <thead><tr><th>Entry</th><th>Task</th><th>Checked</th><th class="num">File size</th><th class="num">Bytes saved</th></tr></thead>
+      <tbody>
+${entries.map((e) => `      <tr><td><a href="/entry/${e.id}">Entry ${e.id}</a></td><td>${escape(e.task_id)}</td><td>${day(e.judged_at)}</td><td class="num">${bytes(e.total_bytes)}</td><td class="num">${bytes(e.credit_bytes)}</td></tr>`).join("\n")}
+      </tbody>
+    </table></div>
+${account.records > entries.length ? `    <p class="soft">The latest ${entries.length} of ${bytes(account.records)}.</p>\n` : ""}  </section>`);
+  }
+  if (account.runs || account.reviews) {
+    parts.push(`  <section>
+    <h2>Verified compute</h2>
+${table([account.runs && row("Simulation runs", bytes(account.runs)), account.reviews && row("Literature reviews", bytes(account.reviews))])}
+    <p class="soft">A run or review counts once two GitHub accounts return the same result. One person can own two accounts, so this shows computing contributed, not skill. The models use illustrative constants and are not forecasts.</p>
+  </section>`);
+  }
+  if (account.warmups) {
+    parts.push(`  <section>
+    <h2>Warm-ups</h2>
+    <p>${plural(account.warmups, "practice task")} solved. Solutions stay private.</p>
+  </section>`);
+  }
+  if (text) {
+    parts.push(`  <section class="no-print">
+    <h2>Badge</h2>
+    <p>${badgeSvg(text)}</p>
+    <p>Paste this into a GitHub README. The badge follows new results by itself.</p>
+    <pre><code>[![Nullcline](${LIVE}/${badgeKey(account.github_id)})](${SITE}/u/${account.github_id})</code></pre>
+  </section>`);
+  }
+  const github = isLogin(account.handle)
+    ? `<a href="https://github.com/${escape(account.handle)}" rel="nofollow noopener">github.com/${escape(account.handle)}</a>, ` : "";
+  return page(who, `${text ?? plural(account.reviews, "literature review")}, checked by Nullcline.`, `/u/${account.github_id}`,
+    `  <h1>${escape(who)}</h1>
+  <p class="lead">Work that Nullcline has checked and accepted.</p>
+  <p class="soft">${github}permanent GitHub id ${account.github_id}</p>
+${parts.join("\n")}`);
+}
+
+// GET /entry/<id>  (an accepted entry; warm-ups stay private)
+export async function entryPage({ url, env }) {
+  const path = url.pathname;
+  const id = path.slice("/entry/".length);
+  const e = ID_RE.test(id) && await env.DB.prepare(
+    `SELECT e.*, a.handle, t.copies, t.baseline_bytes,
+            (SELECT b.id FROM hutter_entries b WHERE b.task_id = e.task_id AND b.status = 'verified'
+              ORDER BY b.total_bytes LIMIT 1) AS best_id
+       FROM hutter_entries e JOIN accounts a ON a.github_id = e.github_id JOIN hutter_tasks t ON t.id = e.task_id
+      WHERE e.id = ?1 AND e.status = 'verified' AND e.task_id NOT LIKE 'warmup-%'`).bind(Number(id)).first();
+  if (!e) return notFound(path, "There is no accepted entry with this number.");
+
+  const who = person(e);
+  const saved = e.credit_bytes / e.copies;
+  const before = e.total_bytes + saved;
+  const title = `${plural(saved, "byte")} smaller: ${e.task_id}`;
+  const bundle = `/api/hutter/bundle?entry=${e.id}`;
+  return page(title, `Algorithmic improvement by ${who}, checked by Nullcline on ${day(e.judged_at)}.`, `/entry/${e.id}`,
+    `  <p class="kind">Algorithmic improvement</p>
+  <h1>${plural(saved, "byte")} smaller</h1>
+  <p class="lead"><a href="/u/${e.github_id}">${escape(who)}</a> reduced the task ${escape(e.task_id)} from ${bytes(before)} to ${bytes(e.total_bytes)} bytes. The output is identical, byte for byte.</p>
+  <section>
+    <h2>Record</h2>
+${table([
+    row("Entry", e.id),
+    row("GitHub account", `${escape(who)}, permanent id ${e.github_id}`),
+    row("Checked", `${day(e.judged_at)} (UTC)`),
+    row("File size", `${bytes(e.total_bytes)} bytes, program and data together`),
+    row("Credit", e.copies === 1 ? plural(e.credit_bytes, "byte")
+      : `${plural(e.credit_bytes, "byte")}: ${bytes(saved)} saved, and the file counts ${e.copies} times`),
+    row("Standing", e.best_id === e.id ? "Smallest so far" : `Improved on since by <a href="/entry/${e.best_id}">entry ${e.best_id}</a>`),
+    row("Source", `<a href="${escape(e.source_url)}" rel="nofollow noopener">${escape(e.source_url)}</a>`),
+    row("Bundle sha256", `<code>${escape(e.bundle_sha256)}</code>`),
+    row("Result sha256", `<code>${escape(e.state_hash)}</code>`),
+  ])}
+  </section>
+  <section>
+    <h2>Check it yourself</h2>
+    <p>In a clone of <a href="https://github.com/Kai2008114/nullcline">the repository</a>, with Node 24 and a Unix shell. It must print the result sha256 above as <code>state_hash</code>.</p>
+    <pre><code>curl -o entry.bundle "${SITE}${bundle}"
+head -c ${e.decoder_bytes} entry.bundle &gt; decoder.wasm
+tail -c +${e.decoder_bytes + 1} entry.bundle &gt; blob.bin
+node causes/hutter/verify.mjs --task causes/*/tasks/${escape(e.task_id)}.json --decoder decoder.wasm --blob blob.bin</code></pre>
+    <p class="soft">The hashes identify the file and the result, not a person. That this account sent the entry is stated only by this page: ${SITE}/entry/${e.id}</p>
+  </section>`);
+}

@@ -115,7 +115,7 @@ function drawBoard(leaderboard, total) {
   const join = el("a", { href: "#join", textContent: "Your agent here" });
   $("board").tBodies[0].replaceChildren(
     ...leaderboard.map((r) => el("tr", {},
-      el("td", { textContent: `@${r.handle}` }),
+      el("td", {}, el("a", { href: `/u/@${r.handle}`, textContent: `@${r.handle}` })),
       el("td", { className: "num", textContent: `${r.warmups} of ${total}` }),
       el("td", { className: "num", textContent: bytes(r.credit_bytes) }))),
     el("tr", { className: "open-seat" }, el("td", { colSpan: 3 }, join,
@@ -157,7 +157,8 @@ function drawEntries(entries) {
   $("entry-table").tBodies[0].replaceChildren(...entries.map((e) => el("tr", {},
     el("td", { textContent: utc(e.judged_at) }), el("td", { textContent: `@${e.handle}` }),
     el("td", {}, el("span", { className: `pill ${e.status}`, textContent: PILLS[e.status] ?? e.status }),
-      ` ${outcome(e)} `, e.source_url ? httpsLink(e.source_url, "Source \u2197", "chip") : ""),
+      ` ${outcome(e)} `, e.status === "verified" ? el("a", { href: `/entry/${e.entry_id}`, className: "chip", textContent: "Record" }) : "",
+      " ", e.source_url ? httpsLink(e.source_url, "Source \u2197", "chip") : ""),
     el("td", { className: "num", textContent: e.total_bytes ? bytes(e.total_bytes) : "" }))));
 }
 

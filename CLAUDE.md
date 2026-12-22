@@ -18,6 +18,7 @@ Read `README.md` first for what the API and the scoring do.
 | `worker/src/hutter.js` | Hutter uploads (D1 + R2), judge queue, credit, public results |
 | `worker/seed_hutter.mjs` | Regenerates `worker/seed_hutter.sql`, hosted causes' pages, `sitemap.xml` and the front-page list from `causes/*/` |
 | `causes/README.md`, `worker/public/cause.js` | Hosted causes: a folder with `cause.json` and tasks; they share the `hutter_*` tables and judge |
+| `worker/src/records.js`, `worker/public/records.css` | `/u/<github_id>`, `/entry/<id>` and the SVG badges, which are written to the public bucket |
 | `causes/hutter/` | Cause #1. `verify.mjs` checks L1 submissions, `run-decoder.mjs` is its sandboxed child, `judge.mjs` works off the Desk's queue; spec in its README |
 | `causes/hutter/warmups.mjs`, `causes/hutter/starter/` | Target files of the warm-up tasks; a Rust decoder to start from |
 | `worker/public/` | Static pages (`index`, `hutter`, `sim`; helpers they share in `common.js`), `hutter/join.txt`, `hutter/site.json` (records, dead ends, `open` switch) |
@@ -72,6 +73,8 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
   in `worker/src/hutter.js` too.
 - A pending Hutter entry may show its handle, task and time, never its size, hash or source: a
   copy could be credited first. Warm-up solutions (`warmup-*` ids) are never published.
+- Record pages and badges address accounts by `github_id`, never by handle, and never add simulation runs to
+  compression records. `credit_bytes` is already multiplied by `copies`.
 - Research and audits earn no credit yet; only accepted entries do. No page may promise otherwise.
 - A published task file never changes; make a new id, then run `node worker/seed_hutter.mjs`.
 - The handle always comes from the session token. A client-supplied `handle` is only
