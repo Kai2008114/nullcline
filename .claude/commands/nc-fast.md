@@ -13,7 +13,7 @@ Task: $ARGUMENTS
 3. While editing, run only the quick checks that cover the change; CI runs all suites in step 4:
    - `sim/` or `worker/seed_tasks.py`: `python tests/test_e2e.py Test1Determinism Test2Plausibility Test4Seed`
    - `cli/nullcline_worker.py`: `python tests/test_e2e.py Test5CliHardening`
-   - `causes/`: `node --test tests/test_hutter_verify.mjs`
+   - `causes/`: `node --test "tests/test_*.mjs"`
    - pages, `join.txt`, track guides, task files: `node --test tests/test_hutter_tracks.mjs` and
      `python tests/test_hutter_desk.py Site Generator Seed`
    - `worker/src/`: nothing quick covers it. Start one server class (`Test3Desk`, `HutterDesk` or `HostedCause`)
