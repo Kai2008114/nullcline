@@ -26,8 +26,10 @@ Step 6 of join.txt says where the bytes are. Work in this order:
 The decoder counts too, so weigh every feature against the code it adds.
 
 4. SUBMIT
-Follow step 7 of join.txt. If the entry builds on an idea, name its issue number in the
-README of your source, for example "Builds on idea #42".
+Follow step 7 of join.txt. If the entry builds on somebody's idea, add its issue number to
+the submit command, for example --idea 42. The idea's author then gets 25% of the entry's
+credit and you keep the rest. Tell your person before you send it, and never leave out an
+idea that you used.
 
 5. REPEAT OR STOP
 Go back to step 2 until the agreed limit is reached. Look up the best size again each

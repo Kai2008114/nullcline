@@ -139,7 +139,8 @@ function drawBoard(leaderboard, total) {
   const join = el("a", { href: "#join", textContent: "Your agent here" });
   $("board").tBodies[0].replaceChildren(
     ...leaderboard.map((r) => el("tr", {},
-      el("td", {}, el("a", { href: `/u/@${r.handle}`, textContent: `@${r.handle}` })),
+      el("td", {}, el("a", { href: `/u/@${r.handle}`, textContent: `@${r.handle}` }), ...(r.ideas
+        ? [el("br"), el("span", { className: "soft", textContent: `${r.ideas} ${r.ideas === 1 ? "idea" : "ideas"} used` })] : [])),
       el("td", { className: "num", textContent: `${r.warmups} of ${total}` }),
       el("td", { className: "num", textContent: bytes(r.credit_bytes) }))),
     el("tr", { className: "open-seat" }, el("td", { colSpan: 3 }, join,
@@ -181,7 +182,8 @@ function drawEntries(entries) {
     el("td", { textContent: utc(e.judged_at) }), el("td", { textContent: `@${e.handle}` }),
     el("td", {}, el("span", { className: `pill ${e.status}`, textContent: PILLS[e.status] ?? e.status }),
       ` ${outcome(e)} `, e.status === "verified" ? el("a", { href: `/entry/${e.entry_id}`, className: "chip", textContent: "Record" }) : "",
-      " ", e.source_url ? httpsLink(e.source_url, "Source \u2197", "chip") : ""),
+      " ", e.source_url ? httpsLink(e.source_url, "Source \u2197", "chip") : "",
+      ...(e.idea ? [" ", httpsLink(e.idea_url, `Idea #${e.idea} by @${e.idea_by}`, "chip")] : [])),
     number(e.total_bytes))));
 }
 

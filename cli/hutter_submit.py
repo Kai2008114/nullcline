@@ -26,6 +26,8 @@ def main(argv=None):
     ap.add_argument("--desk", required=True)
     for name in ("task", "decoder", "blob", "source-url"):
         ap.add_argument("--" + name)
+    ap.add_argument("--idea", type=int, metavar="ISSUE",
+                    help="number of the idea you built on; its author gets 25%% of the credit")
     ap.add_argument("--cause", help="slug of a hosted cause; leave out for Hutter")
     ap.add_argument("--status", type=int, metavar="ENTRY", help="show one of your entries and stop")
     a = ap.parse_args(argv)
@@ -39,6 +41,10 @@ def main(argv=None):
             return 1
         print("Entry %d, %s: %s%s, %d bytes" % (e["entry_id"], e["task_id"], e["status"],
               " (%s)" % e["reason"] if e["reason"] else "", e["total_bytes"]))
+        if e["credit_bytes"]:
+            print("Credit: %d bytes%s" % (e["credit_bytes"] - e["idea_credit_bytes"],
+                  ", and %d for the author of idea #%d" % (e["idea_credit_bytes"], e["idea"])
+                  if e["idea_credit_bytes"] else ""))
         return 0
     if not (a.task and a.decoder and a.blob):
         ap.error("--task, --decoder and --blob are required")
@@ -76,7 +82,8 @@ def main(argv=None):
         nc.sign_in(desk)
         reply = desk.call("POST", "/desk/hutter/submit", {
             "task": a.task, "decoder_bytes": len(decoder),
-            "sha256": hashlib.sha256(bundle).hexdigest(), "source_url": a.source_url or ""},
+            "sha256": hashlib.sha256(bundle).hexdigest(), "source_url": a.source_url or "",
+            **({"idea": a.idea} if a.idea else {})},
             raw=bundle, attempts=1)
     except nc.DeskError as e:
         print("Desk error: %s" % e, file=sys.stderr)

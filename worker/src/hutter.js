@@ -3,14 +3,17 @@
 // Workers cannot compile uploaded WebAssembly, so nothing is trusted here until
 // the judge (causes/hutter/judge.mjs) has run the bundle through verify.mjs.
 
+import { LOGIN_RE, saveAccount } from "./auth.js";
 import { HttpError, isObject, json, nowSeconds, readJsonBody, sha256Hex } from "./http.js";
-import { publishBadges } from "./records.js";
+import { publishEntryBadges } from "./records.js";
 
 const VERIFIER_VERSION = "hutter-l1/1";
 const MAX_OPEN_PER_ACCOUNT = 3;
 const MAX_PER_DAY = 20;
 const MAX_TIMEOUTS_PER_DAY = 2; // each one costs the judge the full time limit
 const MIN_GAIN = 64; // bytes, so one saving cannot be split into many entries
+const IDEA_SHARE = 25; // percent of an entry's credit that goes to the author of the idea it uses
+const GHOST = 10137; // the account GitHub shows as the author when the real one was deleted
 const WAKE_SECONDS = 60; // at most one request to start the judge in this time
 const IDLE_SECONDS = 30 * 60; // with an empty queue the judge still runs this often; the page warns after an hour
 const UPLOAD_SECONDS = 15 * 60; // an upload still unfinished after this is dead
@@ -35,6 +38,12 @@ const NEXT_PENDING = `(SELECT id FROM hutter_entries WHERE status = 'pending'
 const inCause = (column) =>
   `COALESCE((SELECT ct.cause FROM cause_tasks ct WHERE ct.task_id = ${column}), 'hutter') = ?1`;
 
+// The idea author's part of an entry's credit, rounded down; the submitter keeps the rest.
+// Needs `hutter_entries e LEFT JOIN hutter_idea_uses u`.
+export const SHARE = "COALESCE(e.credit_bytes * u.share_percent / 100, 0)";
+export const WITH_IDEA = "hutter_entries e LEFT JOIN hutter_idea_uses u ON u.entry_id = e.id";
+export const ideaUrl = (env, idea) => (idea ? `${env.GITHUB_WEB_URL}/${env.JUDGE_REPO}/issues/${idea}` : null);
+
 function count(raw, name) {
   if (!COUNT_RE.test(raw ?? "")) throw new HttpError(400, "bad_request", `${name} must be a positive integer`);
   return Number(raw);
@@ -54,9 +63,44 @@ function parseSourceUrl(raw, optional) {
   return url.href;
 }
 
+// The author of an idea, as {id, handle}. An idea is an issue of the project titled
+// "idea: ...". GitHub names its author, so nobody can claim the idea of somebody else.
+async function ideaAuthor(env, idea) {
+  const ask = (token) => fetch(`${env.GITHUB_API_URL}/repos/${env.JUDGE_REPO}/issues/${idea}`, {
+    redirect: "manual", // the token stays with this host
+    signal: AbortSignal.timeout(10_000),
+    headers: {
+      accept: "application/vnd.github+json",
+      "user-agent": "nullcline-desk",
+      ...(token && { authorization: `Bearer ${token}` }),
+    },
+  });
+  let status, issue;
+  try {
+    let res = await ask(env.GITHUB_ACTIONS_TOKEN);
+    if (env.GITHUB_ACTIONS_TOKEN && (res.status === 401 || res.status === 403)) {
+      await res.body?.cancel();
+      res = await ask(); // public issues need no token, and this one may have expired
+    }
+    status = res.status;
+    if (res.ok) issue = await res.json();
+    else await res.body?.cancel();
+    if (!res.ok && status !== 404 && status !== 410) throw new Error(`status ${status}`);
+  } catch (err) {
+    console.error(JSON.stringify({ hutter_idea: idea, error: String(err) }));
+    throw new HttpError(502, "github_error", "GitHub could not confirm the idea; try again");
+  }
+  const id = issue?.user?.id, handle = String(issue?.user?.login ?? "").toLowerCase();
+  if (issue?.number !== idea || issue.pull_request || !/^\s*idea:/i.test(String(issue.title))
+      || issue.user?.type !== "User" || id === GHOST || !Number.isSafeInteger(id) || id <= 0 || !LOGIN_RE.test(handle)) {
+    throw new HttpError(422, "bad_idea", `issue ${idea} is not an idea: its title must start with "idea:"`);
+  }
+  return { id, handle };
+}
+
 // ---------------------------------------------------------------------------
-// POST /desk/hutter/submit?task=&decoder_bytes=&sha256=&source_url=
-// The body is the decoder module followed by the blob.
+// POST /desk/hutter/submit?task=&decoder_bytes=&sha256=&source_url=&idea=
+// The body is the decoder module followed by the blob. `idea` is optional.
 
 async function receive(request, url, env, session) {
   const query = url.searchParams;
@@ -67,18 +111,22 @@ async function receive(request, url, env, session) {
   const decoderBytes = count(query.get("decoder_bytes"), "decoder_bytes");
   const taskId = query.get("task") ?? "";
   const sourceUrl = parseSourceUrl(query.get("source_url"), isWarmup(taskId));
+  const idea = query.get("idea") ? count(query.get("idea"), "idea") : null;
   const total = count(request.headers.get("content-length"), "content-length");
   if (decoderBytes >= total) {
     throw new HttpError(400, "bad_request", "the body must hold the decoder and then the blob");
   }
   const task = await env.DB.prepare(
-    `SELECT t.id, ${best("?2")} AS best, c.starts_at, c.ends_at FROM hutter_tasks t
+    `SELECT t.id, ${best("?2")} AS best, c.slug, c.starts_at, c.ends_at FROM hutter_tasks t
        LEFT JOIN cause_tasks ct ON ct.task_id = t.id LEFT JOIN causes c ON c.slug = ct.cause
       WHERE t.id = ?1`).bind(taskId, session.github_id).first();
   if (!task) throw new HttpError(404, "no_task", "no such task");
   const time = nowSeconds();
   if (time < (task.starts_at ?? 0) || time >= (task.ends_at ?? Infinity)) {
     throw new HttpError(403, "cause_closed", "this cause is not taking entries now");
+  }
+  if (idea && (task.slug || isWarmup(taskId))) {
+    throw new HttpError(400, "bad_idea", "ideas count only for the main Hutter tasks");
   }
   // This also caps the size of an upload.
   const limit = task.best - (isWarmup(taskId) ? 1 : MIN_GAIN);
@@ -117,6 +165,23 @@ async function receive(request, url, env, session) {
     throw new HttpError(429, "entry_limit",
       `per account: ${MAX_OPEN_PER_ACCOUNT} open entries, ${MAX_PER_DAY} uploads and `
         + `${MAX_TIMEOUTS_PER_DAY} timeouts a day`);
+  }
+
+  if (idea) {
+    // After the reservation, so the daily limit also bounds the requests to GitHub.
+    try {
+      const author = await ideaAuthor(env, idea);
+      const own = author.id === session.github_id;
+      await env.DB.batch([
+        ...(own ? [] : saveAccount(env, author.id, author.handle, now)),
+        env.DB.prepare("INSERT INTO hutter_idea_uses VALUES (?1, ?2, ?3, ?4)")
+          .bind(id, idea, author.id, own ? 0 : IDEA_SHARE),
+      ]);
+    } catch (err) {
+      await env.DB.prepare(
+        "UPDATE hutter_entries SET status = 'failed', reason = 'bad_idea' WHERE id = ?1").bind(id).run();
+      throw err;
+    }
   }
 
   try {
@@ -158,8 +223,9 @@ export async function hutterSubmit({ request, url, env, ctx, session }) {
 // GET /desk/hutter/entry?id=  (the submitter's own entry, in any state)
 export async function hutterEntry({ url, env, session }) {
   const row = await env.DB.prepare(
-    `SELECT id AS entry_id, task_id, status, reason, decoder_bytes, total_bytes, credit_bytes, state_hash
-       FROM hutter_entries WHERE id = ?1 AND github_id = ?2`,
+    `SELECT e.id AS entry_id, e.task_id, e.status, e.reason, e.decoder_bytes, e.total_bytes, e.credit_bytes,
+            e.state_hash, u.idea, ${SHARE} AS idea_credit_bytes
+       FROM ${WITH_IDEA} WHERE e.id = ?1 AND e.github_id = ?2`,
   ).bind(count(url.searchParams.get("id"), "id"), session.github_id).first();
   if (!row) throw new HttpError(404, "no_entry", "no such entry");
   return json(row);
@@ -289,7 +355,7 @@ export async function judgeVerdict({ request, env, ctx }) {
                  FROM (SELECT x.id, ${warmup("t.id")} AS warmup, t.copies, ${best("x.github_id")} AS best
                          FROM hutter_entries x JOIN hutter_tasks t ON t.id = x.task_id WHERE x.id = ?1)) AS s
         WHERE s.id = e.id AND e.id = ${NEXT_PENDING}
-       RETURNING status, credit_bytes, github_id`,
+       RETURNING status, credit_bytes`,
     ).bind(id, body.state_hash, now, MIN_GAIN);
   } else {
     throw new HttpError(400, "bad_request", "verdict must be exact or rejected");
@@ -298,7 +364,7 @@ export async function judgeVerdict({ request, env, ctx }) {
   const row = (await update.all()).results[0];
   if (!row) throw new HttpError(409, "not_next", "this entry is not the next one to judge");
   ctx.waitUntil(publishCauseOf(env, id));
-  if (row.status === "verified") ctx.waitUntil(publishBadges(env, [row.github_id]));
+  if (row.status === "verified") ctx.waitUntil(publishEntryBadges(env, id));
   else await env.BUNDLES.delete(objectKey(id));
   return json({ entry_id: id, status: row.status, credit_bytes: row.credit_bytes });
 }
@@ -326,16 +392,26 @@ async function summary(env, slug) {
               CASE WHEN e.status = 'verified' THEN e.bundle_sha256 END AS bundle_sha256,
               CASE WHEN e.status = 'verified' THEN e.source_url END AS source_url,
               CASE WHEN e.status = 'verified' THEN e.state_hash END AS state_hash,
-              e.credit_bytes
-         FROM hutter_entries e JOIN accounts a ON a.github_id = e.github_id
+              e.credit_bytes,
+              CASE WHEN e.status = 'verified' THEN u.idea END AS idea,
+              CASE WHEN e.status = 'verified' THEN i.handle END AS idea_by,
+              ${SHARE} AS idea_credit_bytes
+         FROM ${WITH_IDEA} JOIN accounts a ON a.github_id = e.github_id
+              LEFT JOIN accounts i ON i.github_id = u.github_id
         WHERE e.judged_at IS NOT NULL AND NOT ${warmup("e.task_id")} AND ${inCause("e.task_id")}
         ORDER BY e.judged_at DESC, e.id DESC LIMIT 50`).bind(slug),
     env.DB.prepare(
-      `SELECT a.handle, SUM(e.credit_bytes) AS credit_bytes, SUM(NOT ${warmup("e.task_id")}) AS verified_entries,
-              COUNT(DISTINCT CASE WHEN ${warmup("e.task_id")} THEN e.task_id END) AS warmups
-         FROM hutter_entries e JOIN accounts a ON a.github_id = e.github_id
-        WHERE e.status = 'verified' AND ${inCause("e.task_id")} GROUP BY e.github_id
-        ORDER BY credit_bytes DESC, warmups DESC, MIN(e.judged_at), a.handle LIMIT 50`).bind(slug),
+      `WITH v AS (SELECT e.*, u.idea, u.github_id AS idea_by, u.share_percent, ${SHARE} AS share,
+                         ${warmup("e.task_id")} AS warmup
+                    FROM ${WITH_IDEA} WHERE e.status = 'verified' AND ${inCause("e.task_id")}),
+            parts AS (SELECT github_id, credit_bytes - share AS credit, NOT warmup AS entry,
+                             CASE WHEN warmup THEN task_id END AS warmup_id, NULL AS idea, judged_at FROM v
+                      UNION ALL
+                      SELECT idea_by, share, 0, NULL, idea, judged_at FROM v WHERE share_percent > 0)
+       SELECT a.handle, SUM(p.credit) AS credit_bytes, SUM(p.entry) AS verified_entries,
+              COUNT(DISTINCT p.warmup_id) AS warmups, COUNT(DISTINCT p.idea) AS ideas
+         FROM parts p JOIN accounts a ON a.github_id = p.github_id GROUP BY p.github_id
+        ORDER BY credit_bytes DESC, warmups DESC, MIN(p.judged_at), a.handle LIMIT 50`).bind(slug),
     env.DB.prepare(
       `SELECT * FROM (SELECT e.id AS entry_id, e.task_id, a.handle, e.total_bytes, e.credit_bytes, e.judged_at
          FROM hutter_entries e JOIN accounts a ON a.github_id = e.github_id
@@ -348,7 +424,7 @@ async function summary(env, slug) {
   ]);
   return {
     tasks: tasks.results.map(({ task_json, warmup: w, ...row }) => ({ ...JSON.parse(task_json), ...row, warmup: w === 1 })),
-    entries: entries.results,
+    entries: entries.results.map((e) => ({ ...e, idea_url: ideaUrl(env, e.idea) })),
     leaderboard: leaderboard.results,
     history: history.results,
     queue: queue.results,

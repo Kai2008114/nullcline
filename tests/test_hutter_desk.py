@@ -29,6 +29,9 @@ TASK = {"id": "fixture-fill", "target_sha256": hashlib.sha256(b"A" * 100000).hex
 TASKS = [(t, json.dumps(t, sort_keys=True, separators=(",", ":")))
          for t in (TASK, dict(TASK, id="warmup-fixture", copies=1))]
 
+SLOW = dict(TASK, max_seconds=30)
+SLOW_TEXT = json.dumps(SLOW, sort_keys=True, separators=(",", ":"))
+
 
 def make_decoder(options="{}"):
     code = "import {decoder} from './tests/wasm_fixture.mjs'; process.stdout.write(decoder(%s))" % options
@@ -42,7 +45,7 @@ def padded(decoder, extra):
     return decoder + bytes([0, size & 127 | 128, size >> 7, 0]) + b"\7" * (size - 1)
 
 
-class HutterDesk(e2e.DeskHarness, unittest.TestCase):
+class HutterBase(e2e.DeskHarness):
     extra_sql = "".join("INSERT INTO hutter_tasks VALUES ('%s', '%s', '%s', 1000, %d);\n" % (
         t["id"], text, hashlib.sha256(text.encode()).hexdigest(), t["copies"]) for t, text in TASKS)
     extra_vars = ("JUDGE_TOKEN:" + JUDGE_TOKEN, "GITHUB_ACTIONS_TOKEN:test-actions-token", "JUDGE_REPO:owner/repo")
@@ -52,11 +55,12 @@ class HutterDesk(e2e.DeskHarness, unittest.TestCase):
         super().setUpClass()
         cls.decoder = make_decoder()
 
-    def upload(self, handle, decoder, blob, sha=None, source=SOURCE, task="fixture-fill", size=None):
+    def upload(self, handle, decoder, blob, sha=None, source=SOURCE, task="fixture-fill", size=None, idea=None):
         body = decoder + blob
         query = urllib.parse.urlencode({
             "task": task, "decoder_bytes": len(decoder) if size is None else size,
-            "sha256": sha or hashlib.sha256(body).hexdigest(), "source_url": source})
+            "sha256": sha or hashlib.sha256(body).hexdigest(), "source_url": source,
+            **({} if idea is None else {"idea": idea})})
         return self.raw("POST", "/desk/hutter/submit?" + query, body, e2e.token_for(handle))
 
     def raw(self, method, path, body=None, token=None):
@@ -86,6 +90,18 @@ class HutterDesk(e2e.DeskHarness, unittest.TestCase):
         self.assertEqual(status, 200, r)
         return r
 
+    def page(self, path):
+        """Status, address after redirects, and text of an HTML page."""
+        try:
+            with urllib.request.urlopen(self.base + path, timeout=30) as r:
+                self.assertIn("default-src 'none'", r.headers["content-security-policy"])
+                return r.status, urllib.parse.urlsplit(r.url).path, r.read().decode()
+        except urllib.error.HTTPError as e:
+            with e:
+                return e.code, path, e.read().decode()
+
+
+class HutterDesk(HutterBase, unittest.TestCase):
     def test_a_queue_judging_and_credit(self):
         big = padded(self.decoder, 50)
         first = self.accept("alice", big, b"A" * 500)
@@ -141,7 +157,8 @@ class HutterDesk(e2e.DeskHarness, unittest.TestCase):
         public = self.call("GET", "/api/hutter")[1]
         self.assertEqual((public["tasks"][0]["best_bytes"], public["tasks"][0]["best_entry_id"]), (total, first))
         self.assertEqual(public["leaderboard"],
-                         [{"handle": "alice", "credit_bytes": credit, "verified_entries": 1, "warmups": 0}])
+                         [{"handle": "alice", "credit_bytes": credit, "verified_entries": 1, "warmups": 0,
+                           "ideas": 0}])
         self.assertEqual(public["queue"], [])
         self.assertGreater(public["judge_seen_at"], 0)
         self.assertIsNone(next(e for e in public["entries"] if e["entry_id"] == wrong)["source_url"])
@@ -158,16 +175,6 @@ class HutterDesk(e2e.DeskHarness, unittest.TestCase):
         board = {r["handle"]: r["credit_bytes"] for r in self.call("GET", "/api/hutter")[1]["leaderboard"]}
         self.assertEqual(board, {"alice": credit, "carol": 128,
                                  "dan": 2 * (total - 64 - len(self.decoder) - 400)})
-
-    def page(self, path):
-        """Status, address after redirects, and text of an HTML page."""
-        try:
-            with urllib.request.urlopen(self.base + path, timeout=30) as r:
-                self.assertIn("default-src 'none'", r.headers["content-security-policy"])
-                return r.status, urllib.parse.urlsplit(r.url).path, r.read().decode()
-        except urllib.error.HTTPError as e:
-            with e:
-                return e.code, path, e.read().decode()
 
     def badge(self, github_id):
         time.sleep(1)  # written after the reply to the judge; reading a missing object can hang wrangler
@@ -402,6 +409,84 @@ class HutterDesk(e2e.DeskHarness, unittest.TestCase):
         self.assertEqual(public, self.call("GET", "/api/hutter")[1])
         sizes = [h["total_bytes"] for h in public["history"]]
         self.assertEqual(sizes, sorted(sizes, reverse=True))
+
+
+class IdeaCredit(HutterBase, unittest.TestCase):
+    # Nothing here loops, so a busy computer gets more time than the 2 s of the timeout tests.
+    extra_sql = "INSERT INTO hutter_tasks VALUES ('%s', '%s', '%s', 1000, 2);\n" % (
+        SLOW["id"], SLOW_TEXT, hashlib.sha256(SLOW_TEXT.encode()).hexdigest()) + (
+        "INSERT INTO hutter_tasks SELECT 'warmup-fixture', '{}', '', 1000, 1;\n")
+
+    def test_share_of_an_idea(self):
+        github, ids = e2e.FakeGitHub, {}
+        for handle in ("alice", "bob"):
+            ids[handle] = e2e.HANDLES.index(handle) + 1
+
+        def issue(number, title, user_id, login, status=200, **more):
+            github.issues[number] = (status, dict({"number": number, "title": title, "user": {
+                "id": user_id, "login": login, "type": "User"}}, **more))
+        issue(1, "idea: mix two models", 9001, "Thinker")
+        issue(2, "Bug in the page", 9001, "Thinker")
+        issue(3, "idea: as a pull request", 9001, "Thinker", pull_request={})
+        issue(4, "Idea: my own", ids["alice"], "alice")
+        issue(5, "idea: token expired", 9001, "Thinker", status=401)
+        issue(6, "idea: broken", 9001, "Thinker", status=500)
+        issue(7, "idea: by an app", 9002, "app[bot]")
+        issue(8, "idea: by a deleted account", 10137, "ghost")
+        self.addCleanup(github.issues.clear)
+        self.addCleanup(github.dispatches.clear)
+
+        def error(blob, **kw):
+            return self.upload("bob", self.decoder, blob, **kw)[1]["error"]
+        blob = b"A" * 500
+        for idea, want in ((2, "bad_idea"), (3, "bad_idea"), (7, "bad_idea"), (8, "bad_idea"), (99, "bad_idea"), (6, "github_error"),
+                           ("0", "bad_request"), ("1/../2", "bad_request")):
+            self.assertEqual(error(blob, idea=idea), want, idea)
+        asked = len(github.issue_requests)
+        self.assertEqual(error(b"A", idea=1, task="warmup-fixture"), "bad_idea")
+        self.assertEqual(len(github.issue_requests), asked)
+
+        # The same bundle can be sent again after a wrong number.
+        used = self.accept("bob", self.decoder, blob, idea=1)
+        public = self.call("GET", "/api/hutter")[1]
+        self.assertEqual((public["leaderboard"], set(public["queue"][0])), ([], {"handle", "task_id", "created_at"}))
+        self.judge()
+        credit = 2 * (1000 - len(self.decoder) - 500)
+        got = self.entry("bob", used)
+        self.assertEqual((got["credit_bytes"], got["idea"], got["idea_credit_bytes"]), (credit, 1, credit // 4))
+
+        own = self.accept("alice", self.decoder, b"A" * 401, idea=4)
+        self.judge()
+        got = self.entry("alice", own)
+        self.assertEqual((got["status"], got["reason"]), ("verified", None))
+        again = self.accept("bob", self.decoder, b"A" * 300, idea=5)
+        self.assertEqual(github.issue_requests[-2:], ["Bearer test-actions-token", None])
+        self.accept("mallory", self.decoder, b"B" * 100, idea=1)  # rejected, so it earns nobody anything
+        self.judge()
+        got = self.entry("bob", again)
+        self.assertEqual((got["status"], got["reason"]), ("verified", None))
+        public = self.call("GET", "/api/hutter")[1]
+        board = {r["handle"]: r for r in public["leaderboard"]}
+        self.assertEqual({h: (r["credit_bytes"], r["verified_entries"], r["ideas"]) for h, r in board.items()}, {
+            "bob": (credit - credit // 4 + 202 - 202 // 4, 2, 0), "alice": (198, 1, 0),
+            "thinker": (credit // 4 + 202 // 4, 0, 2)})
+        # Nothing is created or lost by the split.
+        self.assertEqual(sum(r["credit_bytes"] for r in board.values()),
+                         2 * (1000 - public["tasks"][0]["best_bytes"]))
+        # Record pages agree with the board.
+        bob, thinker = board["bob"]["credit_bytes"], board["thinker"]["credit_bytes"]
+        self.assertIn("2 records \u00b7 %s bytes saved" % format(bob, ","), self.page("/u/@bob")[2])
+        self.assertIn("In total they save %s bytes" % format(credit + 202, ","), self.page("/u/@bob")[2])
+        status, final, html = self.page("/u/@thinker")
+        self.assertEqual((status, final), (200, "/u/9001"))
+        self.assertIn("2 ideas used \u00b7 %d bytes saved" % thinker, html)
+        self.assertIn("by @thinker, who gets %d bytes of the credit" % (credit // 4), self.page("/entry/%d" % used)[2])
+        self.assertNotIn("who gets", self.page("/entry/%d" % own)[2])
+        entries = {e["entry_id"]: (e["idea"], e["idea_by"], e["idea_credit_bytes"]) for e in public["entries"]}
+        self.assertEqual((entries[used], entries[own]), ((1, "thinker", credit // 4), (4, "alice", 0)))
+        self.assertEqual(entries[again], (5, "thinker", 50))
+        self.assertEqual(entries[max(entries)], (None, None, 0))
+        self.assertTrue(public["entries"][-1]["idea_url"].endswith("/owner/repo/issues/1"))
 
 
 class Site(unittest.TestCase):

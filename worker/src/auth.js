@@ -10,7 +10,7 @@ import { HttpError, isObject, json, nowSeconds, readJsonBody, sha256Hex } from "
 
 const SESSION_SECONDS = 30 * 24 * 3600;
 const USER_AGENT = "nullcline-desk";
-const LOGIN_RE = /^[a-z\d][a-z\d_-]{0,99}$/;
+export const LOGIN_RE = /^[a-z\d][a-z\d_-]{0,99}$/;
 const DEVICE_CODE_RE = /^[\w-]{1,200}$/;
 
 function clientId(env) {
@@ -96,19 +96,23 @@ export async function authToken(request, env) {
 // The numeric GitHub id is the identity. The login is display data that can be
 // renamed and then registered by someone else, so whoever held it before gets a
 // placeholder (':' cannot occur in a login) until their own next sign-in.
+export const saveAccount = (env, githubId, handle, now) => [
+  env.DB.prepare(
+    "UPDATE accounts SET handle = 'renamed:' || github_id WHERE handle = ?1 AND github_id <> ?2",
+  ).bind(handle, githubId),
+  env.DB.prepare(
+    `INSERT INTO accounts (github_id, handle, created_at) VALUES (?1, ?2, ?3)
+     ON CONFLICT (github_id) DO UPDATE SET handle = excluded.handle`,
+  ).bind(githubId, handle, now),
+];
+
 async function createSession(env, githubId, handle) {
   const now = nowSeconds();
   const token = [...crypto.getRandomValues(new Uint8Array(32))]
     .map((b) => b.toString(16).padStart(2, "0")).join("");
   const expiresAt = now + SESSION_SECONDS;
   await env.DB.batch([
-    env.DB.prepare(
-      "UPDATE accounts SET handle = 'renamed:' || github_id WHERE handle = ?1 AND github_id <> ?2",
-    ).bind(handle, githubId),
-    env.DB.prepare(
-      `INSERT INTO accounts (github_id, handle, created_at) VALUES (?1, ?2, ?3)
-       ON CONFLICT (github_id) DO UPDATE SET handle = excluded.handle`,
-    ).bind(githubId, handle, now),
+    ...saveAccount(env, githubId, handle, now),
     env.DB.prepare("DELETE FROM sessions WHERE expires_at <= ?1").bind(now),
     env.DB.prepare(
       "INSERT INTO sessions (token_hash, github_id, expires_at, created_at) VALUES (?1, ?2, ?3, ?4)",

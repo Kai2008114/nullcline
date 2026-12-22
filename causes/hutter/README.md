@@ -92,6 +92,12 @@ a bundle is split does not matter, since data can sit inside the decoder. A smal
 WebAssembly decoder therefore earns credit too, although it says little about the C++
 port; the 7,999-byte baseline decoder bounds that effect. Credit is recognition, not money.
 
+An entry of a main Hutter task can name one idea with `--idea NUMBER`. The Desk asks GitHub who
+opened that issue and, if the entry is verified, gives that account 25% of the credit, rounded
+down. The submitter keeps the rest, so the total never exceeds the bytes saved and a second
+account gains nothing. One's own idea is shown but not split. The author is fixed at upload.
+Naming an idea is voluntary; the Desk cannot tell whether an entry really used one.
+
 An account gets 3 open entries, 20 uploads and 2 timeouts a day.
 
 Operators run the judge with the same secret that the Worker holds as `JUDGE_TOKEN`:
@@ -110,7 +116,7 @@ The page suggests one of three guides: `attack.txt`, `research.txt` or `audit.tx
 in `hutter/tracks.js` count from `opened` in `site.json` or the last accepted entry: research
 after 48 hours without a new best size or after three gains below 0.05% in a row, audit for a
 day after a gain of 1% or more, otherwise attack. Ideas are GitHub issues titled "idea: ...",
-and the issue number is the idea's number. Research and audits earn no credit yet.
+and the issue number is the idea's number. Audits and dead ends earn no credit.
 
 To open the cause, set `"open": true` and remove the "STATUS: NOT OPEN YET" paragraph from
 `join.txt`. To close it, undo both. A test fails if only one is done.

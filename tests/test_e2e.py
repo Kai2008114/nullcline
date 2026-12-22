@@ -165,6 +165,8 @@ class FakeGitHub(http.server.BaseHTTPRequestHandler):
     seen = []
     dispatches = []  # requests to start the judge
     dispatch_status = 204
+    issues = {}  # number -> (status, issue)
+    issue_requests = []
 
     def reply(self, data, status=200):
         body = json.dumps(data).encode()
@@ -200,6 +202,13 @@ class FakeGitHub(http.server.BaseHTTPRequestHandler):
         return self.reply({"access_token": "gho_" + code, "token_type": "bearer", "scope": ""})
 
     def do_GET(self):
+        prefix = "/repos/owner/repo/issues/"
+        if self.path.startswith(prefix):
+            FakeGitHub.issue_requests.append(self.headers.get("authorization"))
+            status, issue = FakeGitHub.issues.get(int(self.path[len(prefix):]), (404, {}))
+            if status == 401 and not self.headers.get("authorization"):
+                status = 200  # an expired token; anyone can read a public issue
+            return self.reply(issue, status)
         code = self.headers.get("authorization", "").replace("Bearer gho_", "")
         if self.path != "/user" or code not in FakeGitHub.approved or not self.headers.get("user-agent"):
             return self.reply({"message": "Bad credentials"}, 401)

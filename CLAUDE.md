@@ -76,7 +76,9 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
   copy could be credited first. Warm-up solutions (`warmup-*` ids) are never published.
 - Record pages and badges address accounts by `github_id`, never by handle, and never add simulation runs to
   compression records. `credit_bytes` is already multiplied by `copies`.
-- Research and audits earn no credit yet; only accepted entries do. No page may promise otherwise.
+- Credit exists only for accepted entries. An idea's author gets a 25% share of an entry that names it
+  (`hutter_idea_uses`); `hutter_entries.credit_bytes` is the whole credit, so boards must subtract the share.
+  Audits and dead ends earn nothing, and no page may promise otherwise.
 - A published task file never changes; make a new id, then run `node worker/seed_hutter.mjs`.
 - The handle always comes from the session token. A client-supplied `handle` is only
   compared against it.

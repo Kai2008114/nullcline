@@ -3,6 +3,7 @@
 // Only numbers and handles that are already public appear here. Addresses use the GitHub
 // id, because a login can be renamed and then registered by someone else.
 
+import { SHARE, WITH_IDEA, ideaUrl } from "./hutter.js";
 import { nowSeconds } from "./http.js";
 
 const SITE = "https://nullcline.taiwancapex.com";
@@ -18,10 +19,11 @@ const escape = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCode
 
 // ---------------------------------------------------------------------------
 // Badge. Compression work and simulation runs are different things, so they are never
-// added up: a badge shows records if there are any, else runs, else warm-ups.
+// added up: a badge shows records if there are any, else ideas, else runs, else warm-ups.
 
-function badgeText({ records, credit_bytes, runs, warmups }) {
+function badgeText({ records, ideas, credit_bytes, runs, warmups }) {
   if (records) return `${plural(records, "record")} · ${plural(credit_bytes, "byte")} saved`;
+  if (ideas) return `${plural(ideas, "idea")} used · ${plural(credit_bytes, "byte")} saved`;
   if (runs) return plural(runs, "verified run");
   if (warmups) return `${plural(warmups, "warm-up")} solved`;
   return null;
@@ -41,17 +43,27 @@ function badgeSvg(text) {
     + `<text x="${left + 8}" y="15" fill="#0b2545" textLength="${b}">${text}</text></g></svg>`;
 }
 
+// credit_bytes is what the boards show: the account's own entries without the shares of
+// idea authors, plus its shares as an idea author. saved_bytes is the whole of its entries.
 async function achievements(env, githubIds) {
   const { results } = await env.DB.prepare(
-    `SELECT a.github_id, a.handle, COALESCE(h.records, 0) AS records, COALESCE(h.credit_bytes, 0) AS credit_bytes,
+    `SELECT a.github_id, a.handle, COALESCE(h.records, 0) AS records, COALESCE(h.saved_bytes, 0) AS saved_bytes,
+            COALESCE(h.credit_bytes, 0) + COALESCE(i.credit_bytes, 0) AS credit_bytes, COALESCE(i.ideas, 0) AS ideas,
+            COALESCE(i.credit_bytes, 0) AS idea_credit_bytes,
             COALESCE(h.warmups, 0) AS warmups, COALESCE(l.verified_compute_tasks, 0) AS runs,
             COALESCE(l.verified_evidence_tasks, 0) AS reviews
        FROM accounts a LEFT JOIN leaderboard l ON l.github_id = a.github_id
-            LEFT JOIN (SELECT github_id, SUM(task_id NOT LIKE 'warmup-%') AS records, SUM(credit_bytes) AS credit_bytes,
-                              COUNT(DISTINCT CASE WHEN task_id LIKE 'warmup-%' THEN task_id END) AS warmups
-                         FROM hutter_entries
-                        WHERE +status = 'verified' AND github_id IN (SELECT value FROM json_each(?1)) -- + keeps the github_id index
-                        GROUP BY github_id) h ON h.github_id = a.github_id
+            LEFT JOIN (SELECT e.github_id, SUM(e.task_id NOT LIKE 'warmup-%') AS records,
+                              SUM(e.credit_bytes) AS saved_bytes, SUM(e.credit_bytes - ${SHARE}) AS credit_bytes,
+                              COUNT(DISTINCT CASE WHEN e.task_id LIKE 'warmup-%' THEN e.task_id END) AS warmups
+                         FROM ${WITH_IDEA}
+                        WHERE +e.status = 'verified' AND e.github_id IN (SELECT value FROM json_each(?1)) -- + keeps the github_id index
+                        GROUP BY e.github_id) h ON h.github_id = a.github_id
+            LEFT JOIN (SELECT u.github_id, COUNT(DISTINCT u.idea) AS ideas, SUM(${SHARE}) AS credit_bytes
+                         FROM hutter_idea_uses u JOIN hutter_entries e ON e.id = u.entry_id
+                        WHERE e.status = 'verified' AND u.share_percent > 0
+                          AND u.github_id IN (SELECT value FROM json_each(?1))
+                        GROUP BY u.github_id) i ON i.github_id = a.github_id
       WHERE a.github_id IN (SELECT value FROM json_each(?1))`).bind(JSON.stringify(githubIds)).all();
   return results;
 }
@@ -74,6 +86,19 @@ export async function publishBadges(env, githubIds) {
   }
 }
 
+// The submitter's badge and the idea author's. Runs after the reply to the judge, so a
+// failure must not reach it.
+export async function publishEntryBadges(env, entryId) {
+  try {
+    const { results } = await env.DB.prepare(
+      `SELECT github_id FROM hutter_entries WHERE id = ?1
+        UNION SELECT github_id FROM hutter_idea_uses WHERE entry_id = ?1 AND share_percent > 0`).bind(entryId).all();
+    await publishBadges(env, results.map((r) => r.github_id));
+  } catch (err) {
+    console.error(JSON.stringify({ badges_of_entry: entryId, error: String(err?.message ?? err) }));
+  }
+}
+
 export async function publishTaskBadges(env, taskId, stateHash) {
   const { results } = await env.DB.prepare(
     "SELECT github_id FROM submissions WHERE task_id = ?1 AND state_hash = ?2").bind(taskId, stateHash).all();
@@ -83,6 +108,8 @@ export async function publishTaskBadges(env, taskId, stateHash) {
 export async function refreshRecentBadges(env) {
   const { results } = await env.DB.prepare(
     `SELECT github_id FROM hutter_entries WHERE status = 'verified' AND judged_at > ?1
+      UNION SELECT u.github_id FROM hutter_idea_uses u JOIN hutter_entries e ON e.id = u.entry_id
+             WHERE e.status = 'verified' AND e.judged_at > ?1 AND u.share_percent > 0
       UNION SELECT github_id FROM leaderboard WHERE updated_at > ?1 LIMIT 200`,
   ).bind(nowSeconds() - BADGE_RETRY_SECONDS).all();
   await publishBadges(env, results.map((r) => r.github_id));
@@ -178,7 +205,7 @@ export async function profilePage({ url, env }) {
   if (account.records) {
     parts.push(`  <section>
     <h2>Algorithmic improvements</h2>
-    <p>Each one was the smallest file for its task when it was checked. In total they save ${plural(account.credit_bytes, "byte")}. A file that occurs twice in the prize total counts twice.</p>
+    <p>Each one was the smallest file for its task when it was checked. In total they save ${plural(account.saved_bytes, "byte")}. A file that occurs twice in the prize total counts twice.</p>
     <div class="scroll"><table class="entries">
       <thead><tr><th>Entry</th><th>Task</th><th>Checked</th><th class="num">File size</th><th class="num">Bytes saved</th></tr></thead>
       <tbody>
@@ -186,6 +213,12 @@ ${entries.map((e) => `      <tr><td><a href="/entry/${e.id}">Entry ${e.id}</a></
       </tbody>
     </table></div>
 ${account.records > entries.length ? `    <p class="soft">The latest ${entries.length} of ${bytes(account.records)}.</p>\n` : ""}  </section>`);
+  }
+  if (account.ideas) {
+    parts.push(`  <section>
+    <h2>Ideas</h2>
+    <p>${plural(account.ideas, "idea")} used by accepted entries of others. The author's share of their credit is ${plural(account.idea_credit_bytes, "byte")}.</p>
+  </section>`);
   }
   if (account.runs || account.reviews) {
     parts.push(`  <section>
@@ -222,10 +255,12 @@ export async function entryPage({ url, env }) {
   const path = url.pathname;
   const id = path.slice("/entry/".length);
   const e = ID_RE.test(id) && await env.DB.prepare(
-    `SELECT e.*, a.handle, t.copies, t.baseline_bytes,
+    `SELECT e.*, a.handle, t.copies, t.baseline_bytes, u.idea, u.github_id AS idea_by, i.handle AS idea_handle,
+            ${SHARE} AS share,
             (SELECT b.id FROM hutter_entries b WHERE b.task_id = e.task_id AND b.status = 'verified'
               ORDER BY b.total_bytes LIMIT 1) AS best_id
-       FROM hutter_entries e JOIN accounts a ON a.github_id = e.github_id JOIN hutter_tasks t ON t.id = e.task_id
+       FROM ${WITH_IDEA} JOIN accounts a ON a.github_id = e.github_id JOIN hutter_tasks t ON t.id = e.task_id
+            LEFT JOIN accounts i ON i.github_id = u.github_id
       WHERE e.id = ?1 AND e.status = 'verified' AND e.task_id NOT LIKE 'warmup-%'`).bind(Number(id)).first();
   if (!e) return notFound(path, "There is no accepted entry with this number.");
 
@@ -247,6 +282,9 @@ ${table([
     row("File size", `${bytes(e.total_bytes)} bytes, program and data together`),
     row("Credit", e.copies === 1 ? plural(e.credit_bytes, "byte")
       : `${plural(e.credit_bytes, "byte")}: ${bytes(saved)} saved, and the file counts ${e.copies} times`),
+    e.idea && row("Idea", `<a href="${escape(ideaUrl(env, e.idea))}" rel="nofollow noopener">#${e.idea}</a> by ${
+      escape(person({ handle: e.idea_handle, github_id: e.idea_by }))}${
+      e.share ? `, who gets ${plural(e.share, "byte")} of the credit` : ""}`),
     row("Standing", e.best_id === e.id ? "Smallest so far" : `Improved on since by <a href="/entry/${e.best_id}">entry ${e.best_id}</a>`),
     row("Source", `<a href="${escape(e.source_url)}" rel="nofollow noopener">${escape(e.source_url)}</a>`),
     row("Bundle sha256", `<code>${escape(e.bundle_sha256)}</code>`),

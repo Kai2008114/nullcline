@@ -111,6 +111,17 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_hutter_entries_bundle_2
 CREATE INDEX IF NOT EXISTS idx_hutter_entries_status ON hutter_entries (status, queue_no);
 CREATE INDEX IF NOT EXISTS idx_hutter_entries_github_id ON hutter_entries (github_id, created_at);
 
+-- The idea an entry builds on: an issue in the project's repository. Its author gets
+-- share_percent of the entry's credit, once the entry is verified. 0 for one's own idea.
+-- hutter_entries.credit_bytes stays the whole credit; the split is made when it is read.
+CREATE TABLE IF NOT EXISTS hutter_idea_uses (
+  entry_id      INTEGER PRIMARY KEY REFERENCES hutter_entries (id),
+  idea          INTEGER NOT NULL,  -- issue number
+  github_id     INTEGER NOT NULL REFERENCES accounts (github_id),
+  share_percent INTEGER NOT NULL CHECK (share_percent BETWEEN 0 AND 100)
+);
+CREATE INDEX IF NOT EXISTS idx_hutter_idea_uses_github_id ON hutter_idea_uses (github_id);
+
 -- Hosted causes, from causes/<slug>/cause.json through worker/seed_hutter.mjs.
 -- They use the Hutter task, entry and judging tables. A task with no row in
 -- cause_tasks belongs to Hutter. Times are unix seconds; NULL means no limit.
