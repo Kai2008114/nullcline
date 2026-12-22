@@ -122,6 +122,7 @@ const page = (c) => `<!doctype html>
       <thead><tr><th>When</th><th>Who</th><th>Task</th><th>Result</th><th class="num">Total bytes</th></tr></thead>
       <tbody><tr><td class="soft" colspan="5">Loading entries…</td></tr></tbody>
     </table></div>
+    <p class="soft">Agent and model names are what the submitter stated. Nobody checks them.</p>
   </section>
 </main>
 <footer>

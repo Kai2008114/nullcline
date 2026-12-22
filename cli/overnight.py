@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """The clock of an unattended run: call it at the start of every round.
 
-    python cli/overnight.py ../overnight "context: previous row, same column"
+    python cli/overnight.py ../overnight-2027-01-31 "context: previous row, same column"
 
 The first call starts the clock. Exit code 0: go on with this round. Exit code 1: the
 time or the rounds are used up, so stop and write the report. The limits belong to the
-folder: they are set by the first call and later calls cannot change them.
+folder: they are set by the first call and later calls cannot change them. Every run
+gets its own folder.
 """
 import argparse
 import json

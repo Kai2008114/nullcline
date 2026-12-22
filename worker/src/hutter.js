@@ -188,7 +188,14 @@ async function receive(request, url, env, session) {
   }
 
   if (agent || model) {
-    await env.DB.prepare("INSERT INTO hutter_entry_tools VALUES (?1, ?2, ?3)").bind(id, agent, model).run();
+    try {
+      await env.DB.prepare("INSERT INTO hutter_entry_tools VALUES (?1, ?2, ?3)").bind(id, agent, model).run();
+    } catch (err) {
+      // Or the reservation would block a second try until it expires.
+      await env.DB.prepare(
+        "UPDATE hutter_entries SET status = 'failed', reason = 'upload_failed' WHERE id = ?1").bind(id).run();
+      throw err;
+    }
   }
   if (idea) {
     // After the reservation, so the daily limit also bounds the requests to GitHub.
@@ -418,8 +425,9 @@ async function summary(env, slug) {
               wa.handle AS best_by, wt.agent AS best_agent, wt.model AS best_model,
               (SELECT COUNT(*) FROM hutter_entries p WHERE p.task_id = t.id AND p.status = 'pending') AS pending
          FROM hutter_tasks t LEFT JOIN hutter_entries b ON b.task_id = t.id AND b.status = 'verified'
-              LEFT JOIN hutter_entries w ON w.id = (SELECT v.id FROM hutter_entries v
-                WHERE v.task_id = t.id AND v.status = 'verified' ORDER BY v.total_bytes, v.queue_no LIMIT 1)
+              LEFT JOIN (SELECT id, task_id, github_id,
+                                ROW_NUMBER() OVER (PARTITION BY task_id ORDER BY total_bytes, queue_no) AS place
+                           FROM hutter_entries WHERE status = 'verified') w ON w.task_id = t.id AND w.place = 1
               LEFT JOIN accounts wa ON wa.github_id = w.github_id
               LEFT JOIN hutter_entry_tools wt ON wt.entry_id = w.id
         WHERE ${inCause("t.id")}
