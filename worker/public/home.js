@@ -48,10 +48,12 @@ async function loadHutter(site) {
 async function loadSummary() {
   try {
     const grid = (await getJson("/api/summary")).progress.filter((p) => p.kind === "compute");
-    const verified = grid.reduce((n, p) => n + p.verified, 0), total = grid.reduce((n, p) => n + p.total, 0);
+    const sum = (name) => grid.reduce((n, p) => n + p[name], 0);
+    const verified = sum("verified"), total = sum("total"), waiting = sum("waiting");
     loaded.summary = true;
     $("tele-cells").textContent = `${bytes(verified)} / ${bytes(total)}`;
-    $("sim-cells").textContent = `${bytes(verified)} / ${bytes(total)} cells verified`;
+    $("sim-cells").textContent = `${bytes(verified)} / ${bytes(total)} cells verified`
+      + (waiting ? `, ${bytes(waiting)} waiting for a match` : "");
     $("sim-fill").style.width = `${total ? (verified / total) * 100 : 0}%`;
     badge("sim-badge", "Live");
   } catch {
