@@ -604,6 +604,8 @@ class Generator(unittest.TestCase):
         self.assertIn("It's &lt;b&gt;", out["demo.html"])
         self.assertNotIn("<b>", out["index.html"])
         self.assertIn('href="/demo"', out["index.html"])
+        for name in ("demo.html", "index.html"):  # the host can always be found on GitHub
+            self.assertIn('<a href="https://github.com/h" rel="nofollow noopener">@h</a>', out[name])
         self.assertIn("<loc>https://nullcline.taiwancapex.com/demo</loc>", out["sitemap.xml"])
         data = re.search(r'<script type="application/ld\+json">(.*?)</script>', out["demo.html"]).group(1)
         self.assertEqual(json.loads(data)["itemListElement"][1]["name"], "It's <b>")
