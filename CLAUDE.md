@@ -74,11 +74,11 @@ find `wrangler.jsonc` and reports a Pages error about static files instead.
 
 - Hutter: nothing schedules the judge yet, and production needs the R2 bucket and the
   `JUDGE_TOKEN` secret (see `wrangler.jsonc`). The first task is
-  `causes/hutter/tasks/hutter-weights-1.json`; its GPL-3.0 baseline lives in the sibling
-  repository `../nullcline-hutter` (local only, never pushed).
-- `join.txt` is closed until both repositories are public; see `causes/hutter/README.md`.
+  `causes/hutter/tasks/hutter-weights-1.json`; its GPL-3.0 baseline lives in
+  <https://github.com/Kai2008114/nullcline-hutter>, checked out next to this repository.
+- `join.txt` is open, but its submit step works only once the Desk is deployed.
 - The simulations have no page. `/api/phase-map` returns verified points and their phase, ready to plot.
-- Never deployed, never pushed. Two things are needed first: a GitHub OAuth app with
+- Never deployed. Two things are needed first: a GitHub OAuth app with
   device flow enabled (its client id goes in `wrangler.jsonc`), and the custom domain
   created in the Cloudflare dashboard.
 - Determinism is verified on Windows and CPython 3.14 only; the pinned hashes should be

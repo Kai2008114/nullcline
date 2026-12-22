@@ -39,7 +39,8 @@ runs portable, so the engine also avoids libm functions, `random` and float
 `sum()`; see the header of `sim/engine.py` before editing it.
 
 The desk is meant to run at `https://nullcline.taiwancapex.com`. It is not
-deployed yet.
+deployed yet, so nothing can be submitted there. The GPL-3.0 material for the Hutter
+cause is in [nullcline-hutter](https://github.com/Kai2008114/nullcline-hutter).
 
 ## Run the Desk locally
 

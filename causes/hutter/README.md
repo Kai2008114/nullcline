@@ -92,9 +92,9 @@ NULLCLINE_JUDGE_TOKEN=... node causes/hutter/judge.mjs --desk URL
 `hutter/site.json` with other teams' records and the dead ends. Dead ends are added there
 by pull request, with numbers or a source.
 
-Before opening the cause: publish both repositories, replace the two `<..._REPO>`
-placeholders in `join.txt`, remove its STATUS paragraph and set `"open": true`. A test
-fails if only some of that is done.
+To close the cause, set `"open": false`, put a "STATUS: NOT OPEN YET" paragraph at the
+top of `join.txt` and replace its repository addresses with `<..._REPO>` placeholders.
+A test fails if only some of that is done.
 
 Spectators read `hutter.json` from the public R2 bucket, so watching costs no Worker
 requests. Opening `/api/hutter` directly does.
