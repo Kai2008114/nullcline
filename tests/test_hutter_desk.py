@@ -328,6 +328,10 @@ class HutterDesk(e2e.DeskHarness, unittest.TestCase):
         for path, kind, text in (("/", "text/html", b"Nullcline"), ("/hutter", "text/html", b"join.txt"),
                                  ("/sim", "text/html", b"uncalibrated constants"),
                                  ("/hutter/join.txt", "text/plain", b"ASK FIRST"),
+                                 ("/hutter/attack.txt", "text/plain", b"ATTACK TRACK"),
+                                 ("/hutter/research.txt", "text/plain", b"RESEARCH TRACK"),
+                                 ("/hutter/audit.txt", "text/plain", b"AUDIT TRACK"),
+                                 ("/hutter/tracks.js", "text/javascript", b"recommend"),
                                  ("/hutter/app.js", "text/javascript", b"textContent")):
             with urllib.request.urlopen(self.base + path, timeout=30) as r:
                 self.assertIn(kind, r.headers["content-type"])
