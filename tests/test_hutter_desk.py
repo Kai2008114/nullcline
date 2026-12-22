@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Hutter uploads, judging and credit against a real local Worker:
-python tests/test_hutter_desk.py   (about 2 minutes; needs Node 24 and wrangler 4)
+"""Hutter and scheme uploads, judging and credit against a real local Worker:
+python tests/test_hutter_desk.py   (about 3 minutes; needs Node 24 and wrangler 4)
 """
 import hashlib
 import http.client
 import json
 import os
 import re
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -577,6 +578,259 @@ class IdeaCredit(HutterBase, unittest.TestCase):
         self.assertTrue(public["entries"][-1]["idea_url"].endswith("/owner/repo/issues/1"))
 
 
+SCHEME = {"id": "scheme-222", "n": [2, 2, 2], "ring": "ZT", "baseline_rank": 8, "baseline_additions": 17,
+          "source": "https://example.com/"}
+SCHEMES = (SCHEME, dict(SCHEME, id="scheme-223", n=[2, 2, 3], baseline_rank=12, baseline_additions=None),
+           dict(SCHEME, id="warmup-222", baseline_rank=7, baseline_additions=None))
+
+
+def scheme_sql():
+    for t in SCHEMES:
+        text = json.dumps(t, sort_keys=True, separators=(",", ":"))
+        yield "INSERT INTO hutter_tasks VALUES ('%s', '%s', '%s', 0, 1);\n" % (
+            t["id"], text, hashlib.sha256(text.encode()).hexdigest())
+        yield "INSERT INTO scheme_tasks VALUES ('%s', %d, %s);\n" % (
+            t["id"], t["baseline_rank"], "NULL" if t["baseline_additions"] is None else t["baseline_additions"])
+        yield "INSERT INTO cause_tasks VALUES ('%s', 'schemes');\n" % t["id"]
+
+
+class SchemeDesk(HutterBase, unittest.TestCase):
+    extra_sql = (HutterBase.extra_sql
+                 + "INSERT INTO causes VALUES ('schemes', 'T', 'S', 'h', 'P', 'MIT', NULL, NULL);\n"
+                 + "".join(scheme_sql()))
+    badge, status_text = HutterDesk.badge, HutterDesk.status_text
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        code = ("import * as f from './tests/fmm_fixture.mjs'; const s = {strassen: f.strassen(), tie: f.perminovFull222(), "
+                "fewer: f.perminovReduced222(), s223: f.perminovReduced223(), naive: f.naive([2, 2, 2])}; "
+                "process.stdout.write(JSON.stringify(s))")
+        out = subprocess.run(["node", "--input-type=module", "-e", code], cwd=e2e.ROOT,
+                             stdout=subprocess.PIPE, check=True).stdout
+        cls.schemes = {k: json.dumps(v).encode() for k, v in json.loads(out).items()}
+
+    def upload_scheme(self, handle, body, task="scheme-222", **extra):
+        query = urllib.parse.urlencode(dict({"task": task, "sha256": hashlib.sha256(body).hexdigest()}, **extra))
+        return self.raw("POST", "/desk/hutter/submit?" + query, body, e2e.token_for(handle))
+
+    def send(self, handle, body, **kw):
+        status, r = self.upload_scheme(handle, body, **kw)
+        self.assertEqual(status, 202, r)
+        return r["entry_id"]
+
+    def cause(self):
+        status, r = self.call("GET", "/api/cause?slug=schemes")
+        self.assertEqual((status, r["cause"]["kind"]), (200, "scheme"))
+        return r
+
+    def public_copy(self):
+        time.sleep(1)  # written after the reply; reading a missing object can hang wrangler
+        path = os.path.join(self.tmp, "schemes.json")
+        r = subprocess.run(
+            self.wrangler + ["r2", "object", "get", "nullcline-public/schemes.json", "--local", "--persist-to",
+                             self.tmp, "--file", path], cwd=e2e.WORKER, env=self.env, stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=100)
+        self.assertEqual(r.returncode, 0, r.stdout.decode("utf-8", "replace"))
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+
+    def score(self, handle, entry_id):
+        e = self.entry(handle, entry_id)
+        return (e["status"], e.get("rank"), e.get("additions"), e.get("saved_multiplications"), e.get("saved_additions"))
+
+    def verdict(self, **body):
+        status, r = self.call("POST", "/judge/hutter/verdict", body, token=JUDGE_TOKEN)
+        return status, r.get("error")
+
+    def test_a_from_upload_to_credit(self):
+        s = self.schemes
+        first = self.send("alice", s["strassen"], source_url=SOURCE)   # 7 multiplications, 18 additions
+        tie = self.send("bob", s["tie"])                               # 7 and 18 as well
+        fewer = self.send("carol", s["fewer"])                         # 7 and 15
+        naive = self.send("dan", s["naive"])                           # 8 and 4: more multiplications
+        wrong = self.send("mallory", s["strassen"].replace(b"-1", b"1", 1))
+        self.assertEqual(self.upload_scheme("zoe", s["strassen"])[1]["error"], "duplicate")
+
+        # A pending entry leaks nothing: not on any page, in the API or in the public copy.
+        before = self.cause()
+        self.assertEqual([q["handle"] for q in before["queue"]], ["alice", "bob", "carol", "dan", "mallory"])
+        self.assertEqual(set(before["queue"][0]), {"handle", "task_id", "created_at"})
+        self.assertEqual((before["entries"], before["leaderboard"]), ([], []))
+        task = next(t for t in before["tasks"] if t["id"] == "scheme-222")
+        self.assertEqual((task["best_rank"], task["best_additions"], task["best_entry_id"], task["pending"]), (8, 17, None, 5))
+        self.assertEqual(self.public_copy(), before)
+        shown = json.dumps([before, self.call("GET", "/api/hutter")[1]])
+        for body in s.values():
+            self.assertNotIn(hashlib.sha256(body).hexdigest(), shown)
+        self.assertNotIn(SOURCE, shown)
+        self.assertEqual(self.raw("GET", "/api/hutter/bundle?entry=%d" % first)[0], 404)
+        for path in ("/entry/%d" % first, "/u/1"):
+            self.assertEqual(self.page(path)[0], 404)
+        self.assertEqual(self.call("GET", "/desk/hutter/entry?id=%d" % first, token=e2e.token_for("bob"))[0], 404)
+        self.assertEqual(self.score("alice", first), ("pending", None, None, None, None))
+
+        # A verdict has to describe this file, checked by this verifier.
+        text = json.dumps(SCHEME, sort_keys=True, separators=(",", ":"))
+        good = {"task_id": "scheme-222", "task_sha256": hashlib.sha256(text.encode()).hexdigest(), "rank": 6, "additions": 1,
+                "scheme_bytes": len(s["strassen"]), "scheme_sha256": hashlib.sha256(s["strassen"]).hexdigest(),
+                "verifier_version": "fmm/2"}
+        for change in ({"verifier_version": "hutter-l1/1"}, {"scheme_sha256": "0" * 64}, {"scheme_bytes": 1}, {"rank": 0},
+                       {"rank": "6"}, {"additions": -1}, {"additions": None}, {"task_id": "scheme-223"}):
+            forged = json.dumps(dict(good, **change))
+            self.assertEqual(self.verdict(entry_id=first, verdict="exact", result_json=forged,
+                                          state_hash=hashlib.sha256(forged.encode()).hexdigest()), (422, "bad_result"), change)
+        late = json.dumps(dict(good, scheme_bytes=len(s["tie"]), scheme_sha256=hashlib.sha256(s["tie"]).hexdigest()))
+        self.assertEqual(self.verdict(entry_id=tie, verdict="exact", result_json=late,
+                                      state_hash=hashlib.sha256(late.encode()).hexdigest()), (409, "not_next"))
+
+        self.judge()
+        self.assertEqual(self.score("alice", first), ("verified", 7, 18, 1, 0))
+        self.assertEqual(self.score("bob", tie), ("superseded", 7, 18, 0, 0))
+        # Credit for additions starts at the task's 17, not at the 18 of the entry before.
+        self.assertEqual(self.score("carol", fewer), ("verified", 7, 15, 0, 2))
+        self.assertEqual(self.score("dan", naive), ("superseded", 8, 4, 0, 0))
+        got = self.entry("mallory", wrong)
+        self.assertEqual((got["status"], got["reason"], "rank" in got), ("rejected", "not_a_product", False))
+
+        after = self.cause()
+        task = next(t for t in after["tasks"] if t["id"] == "scheme-222")
+        self.assertEqual((task["best_rank"], task["best_additions"], task["best_entry_id"], task["pending"], task["solvers"]),
+                         (7, 15, fewer, 0, 2))
+        self.assertEqual(after["leaderboard"], [
+            {"handle": "alice", "saved_multiplications": 1, "saved_additions": 0, "verified_entries": 1, "warmups": 0},
+            {"handle": "carol", "saved_multiplications": 0, "saved_additions": 2, "verified_entries": 1, "warmups": 0}])
+        # Entries that were not accepted keep their score and hash to themselves.
+        entries = {e["entry_id"]: e for e in after["entries"]}
+        self.assertEqual(len(entries), 5)
+        for hidden in (tie, naive, wrong):
+            self.assertEqual({v for k, v in entries[hidden].items() if k in (
+                "rank", "additions", "saved_multiplications", "saved_additions", "scheme_sha256", "source_url", "state_hash")}, {None})
+            self.assertEqual(self.raw("GET", "/api/hutter/bundle?entry=%d" % hidden)[0], 404)
+            self.assertEqual(self.page("/entry/%d" % hidden)[0], 404)
+        self.assertEqual(self.raw("GET", "/api/hutter/bundle?entry=%d" % first), (200, s["strassen"]))
+
+        # Bytes and multiplications stay apart, also for an account that has both.
+        bundle = self.accept("alice", self.decoder, b"A" * 500)
+        self.judge()
+        saved = 1000 - len(self.decoder) - 500
+        hutter = self.call("GET", "/api/hutter")[1]
+        self.assertEqual({t["id"] for t in hutter["tasks"]}, {"fixture-fill", "warmup-fixture"})
+        self.assertEqual([e["entry_id"] for e in hutter["entries"]], [bundle])
+        self.assertEqual([(r["handle"], r["credit_bytes"], r["verified_entries"]) for r in hutter["leaderboard"]],
+                         [("alice", 2 * saved, 1)])
+        self.assertEqual(self.cause()["leaderboard"], after["leaderboard"])
+        self.assertEqual(self.badge(1), "Nullcline: 1 record \u00b7 %d bytes saved" % (2 * saved))
+        carol = e2e.HANDLES.index("carol") + 1
+        self.assertEqual(self.badge(carol), "Nullcline: 1 matrix scheme \u00b7 2 additions saved")
+        html = self.page("/u/1")[2]
+        for text in ("In total they save %d bytes" % (2 * saved), "In total they save 1 multiplication and 0 additions",
+                     'href="/entry/%d"' % first, 'href="/entry/%d"' % bundle):
+            self.assertIn(text, html)
+        self.assertNotIn("byte", self.page("/u/%d" % carol)[2].split("<main", 1)[1])
+
+        status, _, html = self.page("/entry/%d" % first)
+        self.assertEqual(status, 200)
+        for text in ("1 multiplication fewer", "from 8 to 7 multiplications", "2\u00d72\u00d72", SOURCE, "MIT",
+                     'Improved on since by <a href="/entry/%d">' % fewer, self.entry("alice", first)["state_hash"],
+                     "causes/fmm/verify.mjs"):
+            self.assertIn(text, html)
+        html = self.page("/entry/%d" % fewer)[2]
+        for text in ("3 additions fewer", "from 18 to 15 additions, at 7 multiplications", "2 additions saved", "Best on Nullcline"):
+            self.assertIn(text, html)
+        self.assertIn("smaller", self.page("/entry/%d" % bundle)[2])
+
+    def test_b_bad_uploads(self):
+        s = self.schemes["s223"]
+        for want, body, kw in (
+                ((400, "bad_request"), s, dict(decoder_bytes=5)),  # a bundle for a scheme task
+                ((400, "bad_request"), s, dict(task="fixture-fill")),  # and the other way round
+                ((400, "bad_source_url"), s, dict(source_url="http://example.com/")),
+                ((400, "bad_idea"), s, dict(idea=1)),
+                ((422, "scheme_too_large"), b" " * (16 * 2 ** 20 + 1), {}),
+                ((422, "upload_failed"), s, dict(sha256="0" * 64))):
+            status, r = self.upload_scheme("erin", body, **dict({"task": "scheme-223"}, **kw))
+            self.assertEqual((status, r["error"]), want, kw)
+        for body, reason in ((b"{", "bad_json"), (self.schemes["tie"], "wrong_format")):
+            entry_id = self.send("erin", body, task="scheme-223")
+            self.judge()
+            self.assertEqual(self.entry("erin", entry_id)["reason"], reason)
+
+    def test_c_additions_do_not_count_everywhere(self):
+        s = self.schemes["s223"]
+        first = self.send("frank", s, task="scheme-223")
+        again = self.send("grace", s + b"\n", task="scheme-223")  # other bytes, the same scheme
+        self.judge()
+        self.assertEqual(self.score("frank", first), ("verified", 11, 17, 1, 0))
+        self.assertEqual(self.score("grace", again)[0], "superseded")
+        task = next(t for t in self.cause()["tasks"] if t["id"] == "scheme-223")
+        self.assertEqual((task["best_rank"], task["best_additions"]), (11, None))
+
+    def test_d_warmups_are_personal_and_private(self):
+        s = self.schemes
+        mine = self.send("greedy", s["strassen"], task="warmup-222")
+        same = self.send("bob", s["strassen"], task="warmup-222")
+        late = self.send("greedy", s["fewer"], task="warmup-222")  # solved already, and additions do not count here
+        slow = self.send("dan", s["naive"], task="warmup-222")
+        self.judge()
+        self.assertEqual([self.score(h, e)[0] for h, e in (("greedy", mine), ("bob", same), ("greedy", late), ("dan", slow))],
+                         ["verified", "verified", "superseded", "superseded"])
+        self.assertEqual(self.score("greedy", mine)[3:], (0, 0))
+        got = self.cause()
+        task = next(t for t in got["tasks"] if t["id"] == "warmup-222")
+        self.assertEqual((task["warmup"], task["solvers"], task["best_entry_id"]), (True, 2, None))
+        board = {r["handle"]: (r["warmups"], r["saved_multiplications"], r["verified_entries"]) for r in got["leaderboard"]}
+        self.assertEqual((board["greedy"], board["bob"]), ((1, 0, 0), (1, 0, 0)))
+        self.assertNotIn("warmup-222", {e["task_id"] for e in got["entries"]})
+        self.assertEqual(self.raw("GET", "/api/hutter/bundle?entry=%d" % mine)[0], 404)
+        self.assertEqual(self.page("/entry/%d" % mine)[0], 404)
+
+    def test_e_timeouts_and_judge_errors(self):
+        code = ("import {judgeAll} from './causes/hutter/judge.mjs'; "
+                "await judgeAll(process.argv[1], process.argv[2], () => {}, {seconds: 0.001})")
+        body = self.schemes["fewer"]
+        for _ in range(2):  # the same file may be sent again after a timeout
+            entry_id = self.send("zoe", body, task="warmup-222")
+            subprocess.run(["node", "--input-type=module", "-e", code, self.base, JUDGE_TOKEN], cwd=e2e.ROOT, check=True, timeout=60)
+            self.assertEqual(self.entry("zoe", entry_id)["reason"], "timeout")
+        self.assertEqual(self.upload_scheme("zoe", body, task="warmup-222")[1]["error"], "entry_limit")
+        # The queue's three attempts hold for schemes too, and the page shows nothing of it.
+        broken = self.send("erin", body, task="warmup-222")
+        self.sql("UPDATE hutter_entries SET judge_attempts = 3 WHERE id = %d" % broken)
+        self.judge()
+        got = self.entry("erin", broken)
+        self.assertEqual((got["status"], got["reason"], "rank" in got), ("failed", "judge_error", False))
+        self.assertNotIn(broken, [e["entry_id"] for e in self.cause()["entries"]])
+
+    def test_f_submit_client(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            creds = os.path.join(tmp, "credentials.json")
+            with open(creds, "w", encoding="utf-8") as f:
+                json.dump({self.base: e2e.token_for("grace")}, f)
+
+            def run(name, task, *more):
+                path = os.path.join(tmp, name)
+                with open(path, "wb") as f:
+                    f.write(self.schemes[name])
+                r = subprocess.run([sys.executable, SUBMIT, "--desk", self.base, "--cause", "schemes", "--task", task,
+                                    "--scheme", path, *more], timeout=100, env=dict(os.environ, NULLCLINE_CREDENTIALS=creds),
+                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                return r.returncode, r.stdout.decode("utf-8", "replace")
+            code, out = run("strassen", "warmup-222")
+            self.assertEqual(code, 0, out)
+            self.assertIn("Verified here: 7 multiplications, 18 additions", out)
+            self.judge()
+            shown = self.status_text("grace", int(out.split("--status ")[1]))
+            self.assertIn("warmup-222: verified", shown)
+            self.assertIn("Measured: 7 multiplications, 18 additions", shown)
+            code, out = run("s223", "scheme-222")
+            self.assertEqual((code, "wrong_format" in out), (1, True), out)
+            # test_a left 7 and 15 as the best; the start alone would accept this one.
+            code, out = run("strassen", "scheme-222")
+            self.assertEqual((code, "does not beat the best entry" in out), (1, True), out)
+            self.assertEqual(run("strassen", "scheme-222", "--decoder", "x")[0], 2)
+
+
 class Site(unittest.TestCase):
     def test_placeholder_rows_match_the_records(self):
         """A different number would move the page when site.json arrives."""
@@ -701,6 +955,27 @@ class Generator(unittest.TestCase):
         self.assertIn('data-guide="https://nullcline.taiwancapex.com/demo/join.txt"', out["demo.html"])
         self.assertIn('href="/demo#join"', out["index.html"])
         self.assertIn("Loading tasks", out["demo.html"])
+        self.assertNotIn("scheme_tasks", out["seed_hutter.sql"])
+
+    def test_scheme_cause(self):
+        cause = dict(self.CAUSE, kind="scheme")
+        code, out = self.build(cause, dict(SCHEME, source="https://example.com/it's"))
+        self.assertEqual(code, 0)
+        db = sqlite3.connect(":memory:")
+        with open(os.path.join(e2e.WORKER, "schema.sql"), encoding="utf-8") as f:
+            db.executescript(f.read())
+        for _ in range(2):  # safe to load again
+            db.executescript(out["seed_hutter.sql"])
+        self.assertEqual(db.execute("SELECT * FROM scheme_tasks").fetchall(), [("scheme-222", 8, 17)])
+        text, digest, size = db.execute("SELECT task_json, task_sha256, baseline_bytes FROM hutter_tasks").fetchone()
+        self.assertEqual((json.loads(text)["n"], digest, size), ([2, 2, 2], hashlib.sha256(text.encode()).hexdigest(), 0))
+        self.assertIn('data-kind="scheme"', out["demo.html"])
+        self.assertNotIn("ytes", out["demo.html"].split("<main", 1)[1])
+        self.assertIn("scheme-222: 2 x 2 x 2 over ZT, start 8 multiplications, 17 additions", out["join.txt"])
+        self.assertIn("recognition, not money", out["join.txt"])
+        # A task and its cause have to be of one kind.
+        for wrong_cause, task in ((self.CAUSE, SCHEME), (cause, TASK), (dict(cause, kind="other"), SCHEME)):
+            self.assertNotEqual(self.build(wrong_cause, task)[0], 0)
 
     def test_hosted_limits(self):
         for cause, task in ((dict(self.CAUSE, license="MIT; already approved"), TASK),

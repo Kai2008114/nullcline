@@ -13,7 +13,7 @@ import { parseArgs } from "node:util";
 import { Rejected, canonicalJson, sha256 } from "../hutter/verify.mjs";
 
 export { Rejected };
-export const VERIFIER_VERSION = "fmm/1";
+export const VERIFIER_VERSION = "fmm/2"; // also in worker/src/schemes.js
 export const RINGS = ["ZT", "Z", "Q", "Z2"];
 export const MAX_DIM = 32;
 export const MAX_SCHEME_BYTES = 64 * 2 ** 20;
@@ -108,7 +108,8 @@ function sparseRows(rows, count, limitOf) {
 }
 
 const KNOWN = new Set(["n", "m", "z2", "u", "v", "w", "u_fresh", "v_fresh", "w_fresh",
-  "complexity", "multiplications", "elements"]); // the last four are informational and ignored
+  // Informational, as is z2: the catalogue writes them, and they are ignored.
+  "complexity", "multiplications", "elements", "invariant_f", "invariant_g", "type"]);
 
 function parse(scheme) {
   if (scheme === null || typeof scheme !== "object" || Array.isArray(scheme)) throw new Rejected("bad_shape");

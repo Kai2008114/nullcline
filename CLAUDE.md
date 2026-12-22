@@ -26,7 +26,8 @@ Read `README.md` first for what the API and the scoring do.
 | `worker/public/hutter/tracks.js`, `attack.txt`, `research.txt`, `audit.txt` | Which track the page suggests, by fixed rules; each guide builds on the numbered steps of `join.txt`, so renumber them together |
 | `worker/DEPLOY.md`, `worker/set_judge_token.mjs` | First deploy, checks, rollback; creates the judge secret |
 | `cli/hutter_submit.py` | Verifies a bundle locally and uploads it |
-| `causes/fmm/` | Cause, not open yet: `verify.mjs` checks matrix multiplication schemes exactly (rank, additions); tasks and spec in its README |
+| `causes/fmm/` | Cause of the kind `scheme`: `verify.mjs` checks matrix multiplication schemes exactly (rank, additions), `run-verify.mjs` runs it for the judge under a time and memory limit; tasks and spec in its README |
+| `worker/src/schemes.js` | Scoring and public results of schemes. Upload, queue, limits and judge routes are those of `hutter.js` |
 | `tests/test_fmm_verify.mjs`, `tests/fmm_fixture.mjs` | That verifier; the fixture's catalogue schemes are MIT data with Perminov's notice |
 | `tests/test_hutter_verify.mjs` | Cheating and corruption tests for that verifier; decoders are assembled by hand in `tests/wasm_fixture.mjs` |
 | `tests/test_hutter_desk.py` | Upload, judging and credit against a local Worker |
@@ -40,7 +41,8 @@ python tests/test_e2e.py Test3Desk       # the server tests alone
 node --test tests/test_hutter_verify.mjs # Hutter verifier, about 4 s
 node --test tests/test_fmm_verify.mjs    # FMM verifier, about 15 s
 node --test tests/test_hutter_tracks.mjs # track rules and guides, under 1 s
-python tests/test_hutter_desk.py         # Hutter on the Desk, about 2 minutes; suites can run in parallel
+python tests/test_hutter_desk.py         # Hutter and schemes on the Desk, about 3 minutes; suites can run in parallel
+python tests/test_hutter_desk.py SchemeDesk  # schemes alone
 python sim/engine.py --scenario ocean-plus4c --params - --seed 42 < params.json
 python worker/seed_tasks.py              # rewrite worker/seed.sql and public/sim/grid.json
 ```
@@ -75,6 +77,9 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
 - Hutter entries are GPL-3.0. Never copy their code into this MIT repository.
 - Changing what `causes/hutter/verify.mjs` accepts or reports needs a new `VERIFIER_VERSION`,
   in `worker/src/hutter.js` too.
+- The same holds for `causes/fmm/verify.mjs`, whose version is also in `worker/src/schemes.js`.
+- Rank and additions of schemes live in `scheme_results`. They never enter `credit_bytes`, which stays 0 for a scheme, and
+  every query over `hutter_entries` that counts records has to tell the two apart. `cause.json` needs `"kind": "scheme"`.
 - A pending Hutter entry may show its handle, task and time, never its size, hash or source: a
   copy could be credited first. Warm-up solutions (`warmup-*` ids) are never published.
 - Record pages and badges address accounts by `github_id`, never by handle, and never add simulation runs to
@@ -105,9 +110,8 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
 
 ## Not done yet
 
-- FMM (`causes/fmm/`): verifier only. The Desk has no entry kind for schemes, so the folder has no
-  `cause.json` (with one, `seed_hutter.mjs` would read its tasks as Hutter tasks and fail).
-
+- FMM (`causes/fmm/`): works on a local Worker, not deployed. The live database first needs the two tables from
+  "Later deploys" in `worker/DEPLOY.md`. Accepted records are not sent to the catalogue or to fmm.univ-lille.fr.
 - Hutter: `.github/workflows/judge.yml` runs the judge when `wakeJudge` in the Desk starts it (upload, or a
   10-minute check; secret `GITHUB_ACTIONS_TOKEN`), with GitHub's schedule as fallback, while the repository
   variable `JUDGE_ENABLED` is `true`. The first task is

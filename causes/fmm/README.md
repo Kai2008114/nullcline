@@ -6,9 +6,9 @@ Strassen's 7 products for 2x2 matrices is the classic example; the best known co
 for most formats up to 32x32 are still being improved, in 2026 by individuals with
 ordinary computers as well as by DeepMind's AlphaTensor and AlphaEvolve.
 
-**Status: not open.** The verifier, the task files and their tests are done. The Desk
-does not accept these entries yet (see "Not done" below), so there is no page and no
-`join.txt`, and the folder has no `cause.json`.
+**Status: ready, not deployed.** The Desk, the judge, the page and `join.txt` are done and
+tested against a local Worker. The cause opens with the next deploy; `worker/DEPLOY.md`
+has the database step it needs.
 
 ## The problem
 
@@ -44,8 +44,8 @@ lists of `{"index": i, "value": c}`.
 | `w` | c*a, one per entry of C^T | the same variables as `w_fresh` |
 
 A fresh row may only use earlier variables, so a program has no cycles. `z2`,
-`complexity`, `multiplications` and `elements` are ignored: every count is
-recomputed. Other keys are rejected.
+`complexity`, `multiplications`, `elements`, `invariant_f`, `invariant_g` and `type` are
+ignored: every count is recomputed. Other keys are rejected.
 
 Coefficients are JSON integers or strings such as `"-3/4"`, with numerator and
 denominator below 2^64, also after the program is expanded. Other numbers are rejected.
@@ -67,10 +67,7 @@ not ternary.
 ## Tasks
 
 A task fixes a format and a ring, and the best rank and additions published when it
-was written. The starting values below are the catalogue's own claims on
-2026-12-22 (`docs/ranks.md` and `docs/additions.md`); the files behind them have not
-been checked here yet. `baseline_additions` of `null` means additions are not
-scored for that task.
+was written. `baseline_additions` of `null` means additions are not scored for that task.
 
 | Task | Format | Ring | Start rank | Start additions |
 |---|---|---|---|---|
@@ -88,6 +85,22 @@ scored for that task.
 4x4x4 has rank 48 over Q (AlphaEvolve, 2025) but 49 over ZT. The three large formats
 have published Q or Z schemes far below their ZT records. A published task file never
 changes; a new record gets a new id.
+
+The starting values come from the catalogue. On 2026-12-22 this verifier confirmed each of
+them on the catalogue's own file, at commit `8e63d7055ba069f383fd67d16b3e4ac46bfc4828`, and
+no other `ZT` file there had a lower rank for these formats:
+
+| Format | File under `schemes/` | Rank | Additions | sha256 of the file |
+|---|---|---|---|---|
+| 2x2x3 | `results/addition_reduced_ZT/2x2x3_m11_cr17_f6_cn26_ZT_reduced.json` | 11 | 17 | `f130a9f2e296761744bdeb8524db7fab0b246f31b3df0d4d361936c12ae37af5` |
+| 3x3x3 | `results/addition_reduced_ZT/3x3x3_m23_cr55_cn122_ZT_reduced.json` | 23 | 55 | `574980350dc243cdcd139f5c6780073a529a63f8c36503c313726341feaed1a9` |
+| 3x4x5 | `results/addition_reduced_ZT/3x4x5_m47_cr154_cn277_ZT_reduced.json` | 47 | 154 | `14e348040ca49c30ca563d47e1eec7582e61e563e454e94272579a6d8fe6d4a5` |
+| 4x4x4 | `results/addition_reduced_ZT/4x4x4_m49_cr156_cn474_ZT_reduced.json` | 49 | 156 | `57925070dc5409e53fcdcec7ff7ae0f5bfb9785f850a0baf4c6ed1830fac02cd` |
+| 4x5x6 | `known/stapleton/additions_reduced_ZT/4x5x6_m90_cr313_cn796_ZT_reduced.json` | 90 | 313 | `c86d39dd93bf3d1e0c01f47e41edbb79e1927a289dbbbdebeffc60b863933d7c` |
+| 5x5x5 | `known/stapleton/additions_reduced_ZT/5x5x5_m93_cr315_cn976_ZT_reduced.json` | 93 | 315 | `0844996c5116afe86b839f6334f5b145176a1359be6903983b5e4758da74c48c` |
+| 6x7x9 | `results/ZT/6x7x9_m264_ZT.json` | 264 | 4210 | `c14312121f996058b9cb3f26bcb3e32a650cb711f8f4dedb456f0cb042e5eb8b` |
+| 9x11x11 | `results/ZT/9x11x11_m721_ZT.json` | 721 | 15731 | `217b06f2d1d5c4776147fb4009d7aca526d328a64e43fb0c1f3371e68dac54b2` |
+| 14x15x16 | `results/ZT/14x15x16_m2043_ZT.json` | 2043 | 59266 | `345a7bcd61cbc61ffceff1748355dbae94d1271aff4526eb6d1d29a79d3e0083` |
 
 ```sh
 node causes/fmm/verify.mjs --task causes/fmm/tasks/fmm-4x4x4-zt.json --scheme s.json
@@ -122,17 +135,29 @@ and lowers the rank when two products merge. Perminov's MIT-licensed
 `ternary_flip_graph` and the catalogue's schemes are a starting point. An entry that
 starts from a published scheme earns only its own gain.
 
-## Not done
+## On the Desk
 
-- The Desk: an entry kind for schemes next to the Hutter bundles. Its credit would be
-  multiplications saved against the best verified entry, then additions at equal
-  rank. The judge can run this verifier in-process: it reads JSON and runs no
-  submitted code.
-- A pending entry may show handle, task and time, never its rank or file, as for
-  Hutter.
-- Checking the starting values against the catalogue's files.
-- A record found here should also go to the catalogue (an issue on its repository)
-  and to <https://fmm.univ-lille.fr/>.
+```sh
+python cli/hutter_submit.py --desk https://nullcline.taiwancapex.com --cause fmm --task fmm-4x4x4-zt --scheme s.json
+```
+
+- An entry is one file of at most 16 MiB. It goes through the uploads, queue and limits of
+  the Hutter entries (`causes/hutter/README.md`): 3 open entries per account, 20 uploads
+  and 2 timeouts a day, and `judge_error` after three runs without a verdict.
+- `run-verify.mjs` runs the verifier for the judge in a process of its own, with 300
+  seconds and 3 GiB. Over that the entry is rejected as `timeout` or `out_of_memory`.
+- An entry is accepted if it has a lower rank than the best accepted one (or the start), or
+  the same rank and fewer additions where the task counts them. A tie is not accepted.
+- Credit is recognition, not money: the multiplications saved, and at the same rank the
+  additions saved. Additions earn credit only below the task's start, or somebody could
+  lower the rank with needless additions and be credited for removing them.
+- Credit for schemes is kept in `scheme_results` and never added to bytes.
+- Everyone can solve a warm-up. It counts as solved once, and its scheme stays private.
+- A pending entry shows its handle, task and time. An entry that was exact but not better
+  shows no score either, except to its sender.
+
+Not done: a record found here should also go to the catalogue (an issue on its repository)
+and to <https://fmm.univ-lille.fr/>. Nothing sends it there yet.
 
 ## Licences
 

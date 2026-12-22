@@ -59,13 +59,29 @@ once, before the deploy; "duplicate column name" means it already has it:
 npx wrangler@4 d1 execute nullcline --remote --command "ALTER TABLE hutter_entries ADD COLUMN judge_attempts INTEGER NOT NULL DEFAULT 0"
 ```
 
+Matrix multiplication schemes need two new tables, `scheme_tasks` and `scheme_results`, and no
+change to an existing one. For a database from before them, in this order:
+
+1. Push to `main` first: the judge runs the code there, and has to know schemes before one waits.
+2. `npx wrangler@4 d1 execute nullcline --remote --file schema.sql` creates both tables.
+3. `npx wrangler@4 d1 execute nullcline --remote --file seed_hutter.sql` adds the tasks and the cause.
+4. This has to print 10 and 10 (`scheme_tasks`, and those of them that belong to `fmm`):
+
+   ```sh
+   npx wrangler@4 d1 execute nullcline --remote --command "SELECT (SELECT COUNT(*) FROM scheme_tasks) AS tasks, (SELECT COUNT(*) FROM scheme_tasks JOIN cause_tasks USING (task_id) WHERE cause = 'fmm') AS in_cause"
+   ```
+5. `npx wrangler@4 deploy`. Without step 2 every upload, verdict and record page would fail.
+
+The Worker from before takes no entry for these tasks, so nothing can go wrong between 3 and 5.
+After a `rollback` to it, though, record pages would show accepted schemes as compression records.
+
 Never load or deploy generated files as a pull request wrote them: run
 `node seed_hutter.mjs && git diff --exit-code` first, and read any change that a cause
 pull request makes outside its own folder and the generated files.
 
 ## Check
 
-- `/`, `/hutter`, `/hutter/join.txt` and `/api/hutter` answer 200.
+- `/`, `/hutter`, `/hutter/join.txt`, `/api/hutter`, `/fmm` and `/api/cause?slug=fmm` answer 200.
 - `https://nullcline-live.taiwancapex.com/hutter.json` exists after the first hourly run
   (minute 17) or the first verdict.
 - `gh workflow run judge.yml` ends with "0 entries judged".

@@ -42,7 +42,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22.13.0
-      - run: node --test tests/test_hutter_verify.mjs tests/test_climate.mjs
+      - run: node --test tests/test_hutter_verify.mjs tests/test_climate.mjs tests/test_fmm_verify.mjs
       - run: |
           git clone --depth 1 https://github.com/taiwancapex/nullcline-hutter ../nullcline-hutter
           node ../nullcline-hutter/unpack.mjs ../weights.bin

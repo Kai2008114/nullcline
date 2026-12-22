@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Verify a Hutter bundle on this computer, then upload it to the Desk.
+"""Verify a Hutter bundle or a matrix scheme on this computer, then upload it to the Desk.
 
     python cli/hutter_submit.py --desk URL --task hutter-weights-1 \\
         --decoder d.wasm --blob b.bin --source-url https://github.com/you/your-decoder
+    python cli/hutter_submit.py --desk URL --cause fmm --task fmm-4x4x4-zt --scheme s.json
     python cli/hutter_submit.py --desk URL --status 12
 
 Needs Node 22.13 or later. Verified bundles and the source link become public, except
-for warm-up tasks, which need no source link.
+for warm-up tasks. Warm-ups and schemes need no source link.
 """
 import argparse
 import hashlib
@@ -18,7 +19,12 @@ import tempfile
 
 import nullcline_worker as nc
 
-VERIFY = os.path.join(nc.HERE, "..", "causes", "hutter", "verify.mjs")
+CAUSES = os.path.join(nc.HERE, "..", "causes")
+SCHEME_TASK = ("id", "n", "ring", "baseline_rank", "baseline_additions", "source")  # the fields of its file
+
+
+def score(rank, additions):
+    return "%d multiplications%s" % (rank, "" if additions is None else ", %d additions" % additions)
 
 
 def main(argv=None):
@@ -26,6 +32,7 @@ def main(argv=None):
     ap.add_argument("--desk", required=True)
     for name in ("task", "decoder", "blob", "source-url"):
         ap.add_argument("--" + name)
+    ap.add_argument("--scheme", help="file of a matrix scheme, instead of --decoder and --blob")
     ap.add_argument("--idea", type=int, metavar="ISSUE",
                     help="number of the idea you built on; its author gets 25%% of the credit")
     ap.add_argument("--cause", help="slug of a hosted cause; leave out for Hutter")
@@ -45,13 +52,19 @@ def main(argv=None):
             print("Credit: %d bytes%s" % (e["credit_bytes"] - e["idea_credit_bytes"],
                   ", and %d for the author of idea #%d" % (e["idea_credit_bytes"], e["idea"])
                   if e["idea_credit_bytes"] else ""))
+        if e.get("rank") is not None:
+            print("Measured: " + score(e["rank"], e["additions"]))
+            print("Credit: %d multiplications and %d additions saved" % (
+                e["saved_multiplications"], e["saved_additions"]) if e["status"] == "verified" else "No credit")
         if e.get("profile_url"):
             print("\nYour public page: %s\nBadge for a GitHub README:\n%s" % (e["profile_url"], e["badge_markdown"]))
         return 0
-    if not (a.task and a.decoder and a.blob):
-        ap.error("--task, --decoder and --blob are required")
-    if not a.source_url and not a.task.startswith("warmup-"):
-        ap.error("--source-url is required, except for warm-ups")
+    if a.scheme and (a.decoder or a.blob or a.idea):
+        ap.error("--scheme goes without --decoder, --blob and --idea")
+    if not (a.task and (a.scheme or (a.decoder and a.blob))):
+        ap.error("--task is required, with --decoder and --blob, or with --scheme")
+    if not a.source_url and not a.scheme and not a.task.startswith("warmup-"):
+        ap.error("--source-url is required, except for warm-ups and schemes")
 
     try:
         tasks = {t["id"]: t for t in desk.call(
@@ -62,28 +75,46 @@ def main(argv=None):
         return 1
     if a.task not in tasks:
         ap.error("the desk has no task %r; it has: %s" % (a.task, ", ".join(sorted(tasks))))
+    task = tasks[a.task]
+    if ("ring" in task) != bool(a.scheme):
+        ap.error("the task %s takes %s" % (a.task, "--scheme" if "ring" in task else "--decoder and --blob"))
     with tempfile.TemporaryDirectory() as tmp:
         task_file = os.path.join(tmp, "task.json")
         with open(task_file, "w", encoding="utf-8") as f:
-            json.dump(tasks[a.task], f)
-        check = subprocess.run(["node", VERIFY, "--task", task_file, "--decoder", a.decoder,
-                                "--blob", a.blob], stdout=subprocess.PIPE)
+            json.dump({k: task[k] for k in SCHEME_TASK} if a.scheme else task, f)
+        check = subprocess.run(
+            ["node", os.path.join(CAUSES, "fmm" if a.scheme else "hutter", "verify.mjs"), "--task", task_file]
+            + (["--scheme", a.scheme] if a.scheme else ["--decoder", a.decoder, "--blob", a.blob]),
+            stdout=subprocess.PIPE)
     if check.returncode == 2 or not check.stdout:
         return 1
     local = json.loads(check.stdout)
     if check.returncode:
         print("Not submitted: %s %s" % (local["verdict"], local.get("reason", "")), file=sys.stderr)
         return 1
-    print("Verified here: %d bytes in total" % local["result"]["total_bytes"], flush=True)
+    result = local["result"]
+    if a.scheme:
+        rank, best = result["rank"], task["best_rank"]
+        # The verifier compares with the start; somebody may have done better since.
+        if not task["warmup"] and (rank > best or (rank == best and (
+                task["best_additions"] is None or result["additions"] >= task["best_additions"]))):
+            print("Not submitted: %s does not beat the best entry, %s" % (
+                score(rank, result["additions"]), score(best, task["best_additions"])), file=sys.stderr)
+            return 1
+        print("Verified here: " + score(rank, result["additions"]), flush=True)
+    else:
+        print("Verified here: %d bytes in total" % result["total_bytes"], flush=True)
 
-    with open(a.decoder, "rb") as f:
-        decoder = f.read()
-    with open(a.blob, "rb") as f:
+    decoder = b""
+    if not a.scheme:
+        with open(a.decoder, "rb") as f:
+            decoder = f.read()
+    with open(a.scheme or a.blob, "rb") as f:
         bundle = decoder + f.read()
     try:
         nc.sign_in(desk)
         reply = desk.call("POST", "/desk/hutter/submit", {
-            "task": a.task, "decoder_bytes": len(decoder),
+            "task": a.task, **({} if a.scheme else {"decoder_bytes": len(decoder)}),
             "sha256": hashlib.sha256(bundle).hexdigest(), "source_url": a.source_url or "",
             **({"idea": a.idea} if a.idea else {})},
             raw=bundle, attempts=1)

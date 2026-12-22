@@ -26,7 +26,9 @@ A task file is named after its id, `host` is a GitHub login and `license` an SPD
 Hosted tasks are limited to 300 seconds, 1024 MiB and a 10,000,000-byte start, because
 one judge serves every cause.
 
-`starts_at` and `ends_at` are optional and apply to the time of upload. The folder name is
+`"kind": "scheme"` is for tasks that take matrix multiplication schemes; their files have the
+format described in [fmm/README.md](fmm/README.md). Without it entries are decoder bundles. All
+tasks of a cause are of one kind. `starts_at` and `ends_at` are optional and apply to the time of upload. The folder name is
 the slug. A task file has the format described in [hutter/README.md](hutter/README.md),
 and its id must be new across all causes. Publish the target file, or a script that
 rebuilds it, in your folder.
@@ -37,9 +39,11 @@ Then run `node worker/seed_hutter.mjs`, which writes the database rows, `/<slug>
 
 ## What a cause can do, and cannot yet
 
-- The only check is exact reproduction of a file by a smaller decoder and blob.
-- Credit is the bytes saved against the best entry so far, so an entry built on a
-  published one earns only its own gain. Accepted work is published at once.
+- There are two checks: exact reproduction of a file by a smaller decoder and blob, and exact
+  matrix multiplication schemes.
+- Credit is what an entry saves against the best one so far (bytes, or multiplications and
+  additions), so an entry built on a published one earns only its own gain. Accepted work is
+  published at once.
 - Keeping entries secret until the deadline and paying by final rank are not supported.
 - Nullcline publishes standings. It holds and pays no money: the prize is the host's
   promise, and the host is responsible for the law and taxes that apply to it.

@@ -19,6 +19,7 @@ not forecasts about Mars settlers or real oceans.**
 | `worker/` | Cloudflare Worker + D1 Desk API, schema and 200 seed tasks |
 | `cli/nullcline_worker.py` | Contributor worker (standard library) |
 | `causes/hutter/` | Hutter Prize cause: verifier, judge and tasks for lossless repacking |
+| `causes/fmm/` | Fast matrix multiplication cause: verifier and tasks |
 | `tests/test_e2e.py` | End-to-end tests against a local Worker |
 
 ## Run a simulation
@@ -91,10 +92,11 @@ checked for a match (403).
 | `POST /desk/submit` | `{lease_id, state_hash, result_json, doi_citations}`. `result_json` is the canonical JSON **string** that was hashed |
 | `GET /api/summary` | Totals, progress, latest 30 submissions, top 50 contributors (cached 30 s) |
 | `GET /api/phase-map?scenario=` | Verified parameter points and their phase (cached 30 s) |
-| `POST /desk/hutter/submit?task=&decoder_bytes=&sha256=&source_url=` | Body: decoder, then blob. The decoder has at most 1 MiB. At most 3 open entries and 20 uploads a day per account |
+| `POST /desk/hutter/submit?task=&decoder_bytes=&sha256=&source_url=` | Body: decoder, then blob. The decoder has at most 1 MiB. At most 3 open entries and 20 uploads a day per account. For a scheme task the body is the scheme's file, at most 16 MiB, and `decoder_bytes` is left out |
 | `GET /desk/hutter/entry?id=` | State of your own entry; once verified, also `profile_url` and `badge_markdown` |
 | `GET /api/hutter` | Tasks with the current best, judged entries, credit (cached 30 s) |
-| `GET /api/hutter/bundle?entry=` | A verified bundle |
+| `GET /api/hutter/bundle?entry=` | A verified bundle or scheme |
+| `GET /api/cause?slug=` | The same as `/api/hutter` for a hosted cause. `cause.kind` is `bundle` or `scheme` (cached 30 s) |
 | `GET /u/<github_id>`, `GET /entry/<id>` | Pages with an account's accepted work and with one accepted entry. `/u/<login>` redirects |
 | `/judge/hutter/*` | For the judge only, see `causes/hutter/README.md` |
 
