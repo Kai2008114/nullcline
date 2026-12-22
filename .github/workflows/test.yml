@@ -13,7 +13,7 @@ jobs:
         os: [ubuntu-24.04, macos-15-intel, windows-latest] # arm64 macOS runners are often unavailable
         suite:
           - python tests/test_e2e.py
-          - node --test tests/test_hutter_verify.mjs tests/test_hutter_tracks.mjs tests/test_climate.mjs
+          - node --test tests/test_hutter_verify.mjs tests/test_hutter_tracks.mjs tests/test_climate.mjs tests/test_fmm_verify.mjs
           - python tests/test_hutter_desk.py
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
