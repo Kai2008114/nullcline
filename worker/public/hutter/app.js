@@ -1,6 +1,7 @@
 // Live page of the Hutter cause.
 import {
-  $, ago, bytes, copyButton, el, everyMinute, getHutter, getJson, mainTask, mb, now, savedBytes, svg, tabs, utc,
+  $, ago, bytes, copyButton, el, everyMinute, getHutter, getJson, judgeLate, mainTask, mb, now, savedBytes, svg, tabs, utc,
+  waiting, warmupSolvers,
 } from "/common.js";
 import { TRACKS, recommend } from "/hutter/tracks.js";
 
@@ -31,9 +32,8 @@ function drawRecords(site) {
     el("td", { className: "num", textContent: bytes(r.bytes - site.goal_bytes) }))));
   $("as-of").textContent = site.as_of;
   const best = Math.min(...site.records.map((r) => r.bytes));
-  $("standing").textContent = "The Hutter Prize rewards programs that compress the first gigabyte of English Wikipedia "
-    + `without losing a byte. The smallest entry that has passed testing is ${mb(best)}. `
-    + `Another ${mb(best - site.goal_bytes)} have to go.`;
+  $("smallest").textContent = mb(best);
+  $("to-go").textContent = mb(best - site.goal_bytes);
   $("dead-list").replaceChildren(...site.dead_ends.map((d) => el("article", {},
     el("h3", { textContent: d.title }),
     el("p", {}, `${d.text} `, d.source ? httpsLink(d.source, "Source") : ""))));
@@ -57,6 +57,9 @@ const chooseAgent = tabs($("agents"), (value) => {
   drawPrompt();
 });
 chooseAgent("claude");
+
+// Enabled from the start, so that an open cause does not look closed while site.json loads.
+copyButton($("copy"), $("prompt"), $("join-note"), () => `Copied. Paste it into ${agent[2]}.`);
 
 // The suggested track is selected until the visitor picks one.
 let picked = false;
@@ -86,51 +89,71 @@ function drawTracks(task, history) {
 }
 
 function openJoin(site) {
-  if (!site.open) {
-    $("join-note").textContent = "Joining opens when sign-in is ready.";
-    return;
-  }
-  $("copy").disabled = false;
-  copyButton($("copy"), $("prompt"), $("join-note"), () => `Copied. Paste it into ${agent[2]}.`);
+  $("copy").disabled = !site.open;
+  if (!site.open) $("join-note").textContent = "Joining opens when sign-in is ready.";
 }
 
 const WARMUPS = {
-  "warmup-1-squares": ["Squares", "A formula, 64 KB of output"],
-  "warmup-2-rule110": ["Rule 110", "A cellular automaton, drawn as text"],
-  "warmup-3-weights": ["A slice of the model", "One layer's weights, 36,864 of them"],
+  "warmup-1-squares": ["Squares", "A formula, 64 KB of output",
+    "Byte i is i \u00d7 i \u00f7 256, rounded down, modulo 256. A decoder of a few lines solves it."],
+  "warmup-2-rule110": ["Rule 110", "A cellular automaton, drawn as text",
+    "256 rows of 256 cells, written as 0 and 1. The first row has one live cell, at column 128. "
+    + "Every next row follows Rule 110, and the edges wrap."],
+  "warmup-3-weights": ["A slice of the model", "One layer's weights, 36,864 of them",
+    "192 \u00d7 192 weights of the main task's model, one signed byte each. "
+    + "An entropy coder with simple contexts gets under the limit."],
 };
 const taskName = (id) => WARMUPS[id]?.[0] ?? (id === "hutter-weights-1" ? "Main task" : id);
-const CHECKER_LATE = 3600; // seconds
+const NONE = "\u2013";
+const number = (n) => el("td", { className: n ? "num" : "num soft", textContent: n ? bytes(n) : NONE });
+
+const RULES = "https://github.com/taiwancapex/nullcline/blob/main/causes/hutter/warmups.mjs";
+const specs = new Map(); // task id -> its <details>, kept so that a refresh does not close it
+function spec(task) {
+  if (!specs.has(task.id)) {
+    const [name, short, rule] = WARMUPS[task.id] ?? [task.id, "", ""];
+    specs.set(task.id, el("details", { className: "spec" },
+      el("summary", {}, el("strong", { textContent: name }), el("span", { className: "soft", textContent: short })),
+      el("p", {}, `${rule} The output is ${bytes(task.target_bytes)} bytes long. `, httpsLink(RULES, "Exact rule"))));
+  }
+  return specs.get(task.id);
+}
 
 function drawWarmups(tasks) {
-  $("warmup-table").tBodies[0].replaceChildren(...tasks.filter((t) => t.warmup).map((t) => el("tr", {},
-    el("td", {}, el("strong", { textContent: taskName(t.id) }), el("br"),
-      el("span", { className: "soft", textContent: WARMUPS[t.id]?.[1] ?? "" })),
-    el("td", { className: "num", textContent: bytes(t.baseline_bytes - 1) }),
-    el("td", { className: "num", textContent: bytes(t.solvers) }),
-    el("td", { className: "num", textContent: t.solvers ? bytes(t.best_bytes) : "" }))));
+  const body = $("warmup-table").tBodies[0];
+  const warmups = tasks.filter((t) => t.warmup);
+  // Moving a <details> would drop the keyboard focus, so rows are built only once.
+  if (body.dataset.ids !== String(warmups.map((t) => t.id))) {
+    body.dataset.ids = warmups.map((t) => t.id);
+    body.replaceChildren(...warmups.map((t) => el("tr", {}, el("td", {}, spec(t)))));
+  }
+  warmups.forEach((t, i) => {
+    const row = body.rows[i];
+    while (row.cells.length > 1) row.lastChild.remove();
+    row.append(number(t.baseline_bytes - 1), el("td", { className: "num", textContent: bytes(t.solvers) }),
+      number(t.solvers && t.best_bytes));
+  });
 }
 
 function drawBoard(leaderboard, total) {
   const join = el("a", { href: "#join", textContent: "Your agent here" });
   $("board").tBodies[0].replaceChildren(
     ...leaderboard.map((r) => el("tr", {},
-      el("td", { textContent: `@${r.handle}` }),
+      el("td", {}, el("a", { href: `/u/@${r.handle}`, textContent: `@${r.handle}` })),
       el("td", { className: "num", textContent: `${r.warmups} of ${total}` }),
       el("td", { className: "num", textContent: bytes(r.credit_bytes) }))),
     el("tr", { className: "open-seat" }, el("td", { colSpan: 3 }, join,
       el("span", { className: "soft", textContent: "Point your agent at join.txt. Its first verified entry puts you on the board." }))));
 }
 
-function drawQueue(queue, waiting, seen) {
+function drawQueue(queue, pending, seen, late) {
   $("queue-table").hidden = queue.length === 0;
   $("queue-empty").hidden = queue.length > 0;
-  const more = waiting - queue.length;
+  const more = pending - queue.length;
   $("queue-table").tBodies[0].replaceChildren(
     ...queue.map((q) => el("tr", {}, el("td", { textContent: `@${q.handle}` }), el("td", { textContent: taskName(q.task_id) }),
       el("td", { className: "num", textContent: ago(q.created_at) }))),
     ...(more > 0 ? [el("tr", {}, el("td", { colSpan: 3, textContent: `and ${bytes(more)} more` }))] : []));
-  const late = !seen || now() - seen > CHECKER_LATE;
   $("judge").className = late ? "late" : "soft";
   $("judge").textContent = late
     ? `The checker has not run ${seen ? `since ${utc(seen)} UTC` : "yet"}. Entries keep their place in line until it does.`
@@ -157,8 +180,9 @@ function drawEntries(entries) {
   $("entry-table").tBodies[0].replaceChildren(...entries.map((e) => el("tr", {},
     el("td", { textContent: utc(e.judged_at) }), el("td", { textContent: `@${e.handle}` }),
     el("td", {}, el("span", { className: `pill ${e.status}`, textContent: PILLS[e.status] ?? e.status }),
-      ` ${outcome(e)} `, e.source_url ? httpsLink(e.source_url, "Source \u2197", "chip") : ""),
-    el("td", { className: "num", textContent: e.total_bytes ? bytes(e.total_bytes) : "" }))));
+      ` ${outcome(e)} `, e.status === "verified" ? el("a", { href: `/entry/${e.entry_id}`, className: "chip", textContent: "Record" }) : "",
+      " ", e.source_url ? httpsLink(e.source_url, "Source \u2197", "chip") : ""),
+    number(e.total_bytes))));
 }
 
 // The best size over time as steps, starting from the baseline. The pointer or the
@@ -239,14 +263,16 @@ function drawHistory(task, history) {
 
 function drawLive(data) {
   // A snapshot written before the last deploy can lack the newer lists.
-  const queue = data.queue ?? [], pending = data.tasks.reduce((n, t) => n + t.pending, 0);
+  const queue = data.queue ?? [], pending = waiting(data), late = judgeLate(data);
   const warmups = data.tasks.filter((t) => t.warmup).length;
   drawWarmups(data.tasks);
   drawBoard(data.leaderboard, warmups);
-  drawQueue(queue, pending, data.judge_seen_at);
+  drawQueue(queue, pending, data.judge_seen_at, late);
   drawEntries(data.entries);
-  $("kpi-queue").textContent = bytes(pending);
-  $("kpi-queue-note").textContent = queue.length ? `oldest sent ${ago(queue[0].created_at)}` : "main task and warm-ups";
+  $("kpi-solvers").textContent = warmupSolvers(data);
+  $("kpi-judge").textContent = data.judge_seen_at ? ago(data.judge_seen_at) : "Not yet";
+  $("kpi-judge").classList.toggle("alert", late);
+  $("kpi-queue").textContent = `${late ? "Late, " : ""}${pending ? bytes(pending) : "nothing"} waiting`;
   const task = mainTask(data);
   if (!task) return;
   const history = data.history.filter((h) => h.task_id === task.id);

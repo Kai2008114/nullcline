@@ -16,10 +16,12 @@ Read `README.md` first for what the API and the scoring do.
 | `worker/seed_tasks.py` (75) | Builds the 200-cell parameter grid; regenerates `worker/seed.sql` and `worker/public/sim/grid.json` |
 | `tests/test_e2e.py` (575) | Everything, including a real `wrangler dev` and a fake GitHub |
 | `worker/src/hutter.js` | Hutter uploads (D1 + R2), judge queue, credit, public results |
-| `worker/seed_hutter.mjs` | Regenerates `worker/seed_hutter.sql`, hosted causes' pages and the front-page list from `causes/*/` |
+| `worker/seed_hutter.mjs` | Regenerates `worker/seed_hutter.sql`, hosted causes' pages, `sitemap.xml` and the front-page list from `causes/*/` |
 | `causes/README.md`, `worker/public/cause.js` | Hosted causes: a folder with `cause.json` and tasks; they share the `hutter_*` tables and judge |
+| `worker/src/records.js`, `worker/public/records.css` | `/u/<github_id>`, `/entry/<id>` and the SVG badges, which are written to the public bucket |
 | `causes/hutter/` | Cause #1. `verify.mjs` checks L1 submissions, `run-decoder.mjs` is its sandboxed child, `judge.mjs` works off the Desk's queue; spec in its README |
 | `causes/hutter/warmups.mjs`, `causes/hutter/starter/` | Target files of the warm-up tasks; a Rust decoder to start from |
+| `causes/climate/` | Hosted cause: pack NOAA's USHCN records. `baseline/` is also the frozen copy of the data; `rebuild.mjs` writes the target; checked by `tests/test_climate.mjs` |
 | `worker/public/` | Static pages (`index`, `hutter`, `sim`; helpers they share in `common.js`), `hutter/join.txt`, `hutter/site.json` (records, dead ends, `open` switch) |
 | `worker/public/hutter/tracks.js`, `attack.txt`, `research.txt`, `audit.txt` | Which track the page suggests, by fixed rules; each guide builds on the numbered steps of `join.txt`, so renumber them together |
 | `worker/DEPLOY.md`, `worker/set_judge_token.mjs` | First deploy, checks, rollback; creates the judge secret |
@@ -75,10 +77,14 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
   in `worker/src/hutter.js` too.
 - A pending Hutter entry may show its handle, task and time, never its size, hash or source: a
   copy could be credited first. Warm-up solutions (`warmup-*` ids) are never published.
+- Record pages and badges address accounts by `github_id`, never by handle, and never add simulation runs to
+  compression records. `credit_bytes` is already multiplied by `copies`.
 - Research and audits earn no credit yet; only accepted entries do. No page may promise otherwise.
 - A published task file never changes; make a new id, then run `node worker/seed_hutter.mjs`.
 - The handle always comes from the session token. A client-supplied `handle` is only
   compared against it.
+- A new record in `site.json` needs one more `row skeleton` in `hutter.html`, or the page jumps while loading.
+- Pages load fonts from Google: `_headers` (CSP), every page's `<head>`, `worker/seed_hutter.mjs` and `worker/src/records.js` go together.
 - The models use standard theory with illustrative, uncalibrated constants. Say so
   anywhere results are presented; they are not forecasts.
 
@@ -100,7 +106,7 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
   10-minute check; secret `GITHUB_ACTIONS_TOKEN`), with GitHub's schedule as fallback, while the repository
   variable `JUDGE_ENABLED` is `true`. The first task is
   `causes/hutter/tasks/hutter-weights-1.json`; its GPL-3.0 baseline lives in
-  <https://github.com/Kai2008114/nullcline-hutter>, checked out next to this repository.
+  <https://github.com/taiwancapex/nullcline-hutter>, checked out next to this repository.
 - Live since 2026-12-22 at <https://nullcline.taiwancapex.com>; deploy with `npx wrangler@4 deploy` from
   `worker/` of a clean worktree (see `worker/DEPLOY.md`). Not done: the cache rule for `nullcline-live`, and a real
   submission from sign-in to credit.

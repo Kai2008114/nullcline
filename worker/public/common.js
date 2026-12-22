@@ -45,6 +45,17 @@ export async function getHutter() {
 }
 
 export const mainTask = (data) => data.tasks.find((t) => !t.warmup);
+// Accounts with at least one warm-up. The board holds 50 rows, so a full one may hide more.
+export function warmupSolvers({ leaderboard }) {
+  return `${bytes(leaderboard.filter((r) => r.warmups > 0).length)}${leaderboard.length >= 50 ? "+" : ""}`;
+}
+export const waiting = (data) => data.tasks.reduce((n, t) => n + t.pending, 0);
+// With an empty queue the judge still runs every 30 minutes, so 15 quiet minutes are a
+// problem only while an entry waits.
+export function judgeLate(data) {
+  const quiet = now() - (data.judge_seen_at ?? 0);
+  return quiet > 3600 || (waiting(data) > 0 && quiet > 15 * 60 && now() - (data.queue?.[0]?.created_at ?? 0) > 15 * 60);
+}
 export const savedBytes = (task) => (task.baseline_bytes - task.best_bytes) * task.copies;
 
 // Runs `load` now and every minute, but only while the page is visible.
