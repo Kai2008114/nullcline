@@ -1,0 +1,66 @@
+# Nullcline — notes for contributors and coding agents
+
+Distributed, reproducible simulation. Volunteers run deterministic scenarios; a
+result counts only once two different GitHub accounts submit the same sha256.
+Read `README.md` first for what the API and the scoring do.
+
+## Map
+
+| File | What lives here |
+|---|---|
+| `sim/engine.py` (469) | The whole engine: deterministic math, `Rng`, canonical JSON, both scenarios, CLI |
+| `worker/src/index.js` (440) | Desk API: `/desk/next`, `/desk/beat`, `/desk/submit`, `/api/summary`, `/api/phase-map`, routing, consensus, scoring |
+| `worker/src/auth.js` (145) | GitHub device-flow sign-in, sessions, account identity |
+| `worker/src/http.js` (80) | Shared helpers: errors, JSON replies, body reading, rate limiting, IP → /64 |
+| `worker/schema.sql` (72) | D1 tables. `github_id` is the identity; `handle` is display only |
+| `worker/seed_tasks.py` (75) | Builds the 200-cell parameter grid; regenerates `worker/seed.sql` |
+| `tests/test_e2e.py` (575) | Everything, including a real `wrangler dev` and a fake GitHub |
+| `cli/nullcline_worker.py` (292) | Contributor worker: sign-in, lease, run, heartbeat, submit |
+
+## Commands
+
+```sh
+python tests/test_e2e.py                 # all of it, about 35 s; needs Node + wrangler 4
+python tests/test_e2e.py Test3Desk       # the server tests alone
+python sim/engine.py --scenario ocean-plus4c --params - --seed 42 < params.json
+python worker/seed_tasks.py              # rewrite worker/seed.sql
+```
+
+Run wrangler from `worker/`, never from the repository root: elsewhere it fails to
+find `wrangler.jsonc` and reports a Pages error about static files instead.
+
+## Rules that are easy to break
+
+- **Determinism.** `sim/engine.py` may not use `math.exp`/`log`/`sin`, float `**`,
+  `random`, or `sum()` over floats: libm and `sum()` differ between platforms, and one
+  flipped bit moves a threshold by a generation. A test parses the file and enforces this.
+- **Versions.** Each scenario has its own version in `SCENARIO_VERSIONS`, which goes
+  into its hash. Adding or fixing one scenario must not touch the others. Changing the
+  shared math changes every scenario's output, so it must bump `CORE_VERSION` and every
+  entry; the hashes pinned in `tests/test_e2e.py` (`GOLDEN`) fail until it does.
+- **Grow by adding scenario ids**, never by editing an existing scenario or its id:
+  both invalidate results that contributors already verified.
+- Results and hashes of unverified tasks must stay out of `/api/*`, or anyone could
+  copy one and "agree" without running the simulation.
+- The handle always comes from the session token. A client-supplied `handle` is only
+  compared against it.
+- The models use standard theory with illustrative, uncalibrated constants. Say so
+  anywhere results are presented; they are not forecasts.
+
+## Test gotchas
+
+- The fake GitHub server must stay on HTTP/1.1; workerd reuses connections and
+  HTTP/1.0 closes them, which surfaces as a confusing `github_error`.
+- On Windows the suite kills `wrangler` with `taskkill /T /F` and retries deleting its
+  temporary directory, because the database file is released late.
+- `playwright` is not used here. Tests talk to the Worker over plain HTTP.
+
+## Not done yet
+
+- No frontend. `/api/phase-map` returns verified points and their phase, ready to plot.
+- Never deployed, never pushed. Two things are needed first: a GitHub OAuth app with
+  device flow enabled (its client id goes in `wrangler.jsonc`), and the custom domain
+  created in the Cloudflare dashboard.
+- Determinism is verified on Windows and CPython 3.14 only; the pinned hashes should be
+  checked on Linux and macOS.
+- Consensus needs two different GitHub accounts, which one person can still own.
