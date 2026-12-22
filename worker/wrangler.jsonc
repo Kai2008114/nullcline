@@ -1,0 +1,16 @@
+{
+  "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
+  "name": "openevo-desk",
+  "main": "src/index.js",
+  "compatibility_date": "2026-05-01",
+  "observability": { "enabled": true, "head_sampling_rate": 1 },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "openevo",
+      // Placeholder for local development. Replace with the id printed by
+      // `wrangler d1 create openevo` before deploying.
+      "database_id": "00000000-0000-0000-0000-000000000000"
+    }
+  ]
+}
