@@ -91,7 +91,7 @@ const page = (c) => `<!doctype html>
 <main data-slug="${c.slug}">
   <h1>${escape(c.title)}</h1>
   <p class="lead">${escape(c.summary)}</p>
-  <p class="soft">Hosted by @${escape(c.host)}. Accepted work is published under ${escape(c.license)}.${c.starts_at ? ` Opens ${readable(c.starts_at)}.` : ""}${c.ends_at ? ` Closes ${readable(c.ends_at)}.` : ""}</p>
+  <p class="soft">Hosted by <a href="https://github.com/${escape(c.host)}" rel="nofollow noopener">@${escape(c.host)}</a>. Accepted work is published under ${escape(c.license)}.${c.starts_at ? ` Opens ${readable(c.starts_at)}.` : ""}${c.ends_at ? ` Closes ${readable(c.ends_at)}.` : ""}</p>
   <h2>Prize</h2>
   <p>${escape(c.prize)}</p>
   <p class="soft">These are the host's words. Nullcline checks entries and publishes the standings; it does not hold or pay money.</p>
@@ -224,7 +224,7 @@ ${[...PAGES, ...causes.map((c) => c.slug)].map((path) => `  <url><loc>${SITE}/${
 const index = join(publicDir, "index.html");
 const list = causes.map((c) => `
     <article class="card">
-      <p class="badge">Hosted by @${escape(c.host)}</p>
+      <p class="badge">Hosted by <a href="https://github.com/${escape(c.host)}" rel="nofollow noopener">@${escape(c.host)}</a></p>
       <h2><a href="/${c.slug}">${escape(c.title)}</a></h2>
       <p>${escape(c.summary)}</p>
       <a class="button quiet" href="/${c.slug}">See the standings</a>
