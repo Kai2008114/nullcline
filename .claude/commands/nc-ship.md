@@ -24,8 +24,9 @@ the exact output. Never use `--force` or `--no-verify`.
    - On a failure, read `gh run view <run> --log-failed`. A runner that was lost or never started gets one
      `gh run rerun <run> --failed`. Anything else is a real failure: fix it, commit, push, wait again. Never skip a check.
    - Only if GitHub Actions itself is down, run the suites here, one after the other, as listed in `CLAUDE.md`, and say so.
-5. **Push.** `git push origin HEAD:main`, which also marks the pull request as merged. If it is rejected,
-   somebody else shipped: back to step 2, and through CI again.
+5. **Push.** `git push origin HEAD:main`, which also marks the pull request as merged. Put it in the same background
+   command as the wait, behind the conditions of step 4: other sessions ship too, and a gap here costs another round.
+   If it is rejected, somebody else shipped: back to step 2, and through CI again.
 6. **Deploy** only if `worker/src/`, `worker/public/`, `worker/wrangler.jsonc`, `worker/schema.sql`
    or a `worker/seed*.sql` changed in what was just pushed. Otherwise go to step 8.
    - `git fetch origin`; `git rev-parse HEAD origin/main` must print one hash twice, and
