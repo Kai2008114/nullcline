@@ -26,7 +26,15 @@
   "triggers": { "crons": ["17 * * * *"] }, // hutterCleanup
   // Uploaded Hutter bundles. Create it with `wrangler r2 bucket create nullcline`.
   // The judge also needs a secret: `wrangler secret put JUDGE_TOKEN` (32+ characters).
-  "r2_buckets": [{ "binding": "BUNDLES", "bucket_name": "nullcline" }],
+  // The second bucket is public: give it the custom domain nullcline-live.taiwancapex.com,
+  // a CORS rule for GET from https://nullcline.taiwancapex.com and a cache rule for *.json.
+  // Never put bundles there: pending ones must stay private.
+  "r2_buckets": [
+    { "binding": "BUNDLES", "bucket_name": "nullcline" },
+    { "binding": "PUBLIC", "bucket_name": "nullcline-public" }
+  ],
+  // Pages and join.txt. Matching requests never reach the Worker and are free.
+  "assets": { "directory": "public" },
   "d1_databases": [
     {
       "binding": "DB",

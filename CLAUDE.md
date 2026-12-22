@@ -18,6 +18,7 @@ Read `README.md` first for what the API and the scoring do.
 | `worker/src/hutter.js` | Hutter uploads (D1 + R2), judge queue, credit, public results |
 | `worker/seed_hutter.mjs` | Regenerates `worker/seed_hutter.sql` from `causes/hutter/tasks/` |
 | `causes/hutter/` | Cause #1. `verify.mjs` checks L1 submissions, `run-decoder.mjs` is its sandboxed child, `judge.mjs` works off the Desk's queue; spec in its README |
+| `worker/public/` | Static pages, `hutter/join.txt`, `hutter/site.json` (records, dead ends, `open` switch) |
 | `cli/hutter_submit.py` | Verifies a bundle locally and uploads it |
 | `tests/test_hutter_verify.mjs` | Cheating and corruption tests for that verifier; decoders are assembled by hand in `tests/wasm_fixture.mjs` |
 | `tests/test_hutter_desk.py` | Upload, judging and credit against a local Worker |
@@ -29,7 +30,7 @@ Read `README.md` first for what the API and the scoring do.
 python tests/test_e2e.py                 # all of it, about 35 s; needs Node + wrangler 4
 python tests/test_e2e.py Test3Desk       # the server tests alone
 node --test tests/test_hutter_verify.mjs # Hutter verifier, about 4 s
-python tests/test_hutter_desk.py         # Hutter on the Desk, about 50 s; suites can run in parallel
+python tests/test_hutter_desk.py         # Hutter on the Desk, about 80 s; suites can run in parallel
 python sim/engine.py --scenario ocean-plus4c --params - --seed 42 < params.json
 python worker/seed_tasks.py              # rewrite worker/seed.sql
 ```
@@ -66,6 +67,7 @@ find `wrangler.jsonc` and reports a Pages error about static files instead.
   HTTP/1.0 closes them, which surfaces as a confusing `github_error`.
 - On Windows the suite kills `wrangler` with `taskkill /T /F` and retries deleting its
   temporary directory, because the database file is released late.
+- To see the pages, start `desk` from `.claude/launch.json` after loading the three SQL files.
 - `playwright` is not used here. Tests talk to the Worker over plain HTTP.
 
 ## Not done yet
@@ -74,7 +76,8 @@ find `wrangler.jsonc` and reports a Pages error about static files instead.
   `JUDGE_TOKEN` secret (see `wrangler.jsonc`). The first task is
   `causes/hutter/tasks/hutter-weights-1.json`; its GPL-3.0 baseline lives in the sibling
   repository `../nullcline-hutter` (local only, never pushed).
-- No frontend. `/api/phase-map` returns verified points and their phase, ready to plot.
+- `join.txt` is closed until both repositories are public; see `causes/hutter/README.md`.
+- The simulations have no page. `/api/phase-map` returns verified points and their phase, ready to plot.
 - Never deployed, never pushed. Two things are needed first: a GitHub OAuth app with
   device flow enabled (its client id goes in `wrangler.jsonc`), and the custom domain
   created in the Cloudflare dashboard.

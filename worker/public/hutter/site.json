@@ -1,0 +1,26 @@
+{
+  "open": false,
+  "as_of": "2026-12-22",
+  "goal_bytes": 90000000,
+  "records": [
+    { "name": "fx2-cmix", "date": "2024-09-03", "bytes": 110793128, "awarded": true },
+    { "name": "cmix-lex", "date": "2026-06-26", "bytes": 109671639, "awarded": true },
+    { "name": "cmix-obias", "date": "2026-07-19", "bytes": 108521870, "awarded": true },
+    { "name": "fx2-cmix-T", "date": "2026-07-24", "bytes": 100424672, "awarded": true },
+    { "name": "cmix-neif 1.0", "date": "2026-10-05", "bytes": 95914051, "awarded": false },
+    { "name": "cmix-neif 2.0", "date": "2026-10-30", "bytes": 93388956, "awarded": false },
+    { "name": "brainfreeze", "date": "2026-12-08", "bytes": 92377889, "awarded": false }
+  ],
+  "dead_ends": [
+    {
+      "title": "General-purpose compressors on the unpacked weights",
+      "text": "All of them lose to the 3,231,847-byte baseline. Brotli 11 reaches 3,349,517 bytes, xz 9e 3,593,404, bzip2 9 3,695,946 and zstd 22 3,733,345, before counting a decoder.",
+      "source": null
+    },
+    {
+      "title": "Hand-tuning the classical context models",
+      "text": "The author of brainfreeze reports that small context improvements disappeared, because the tuned mixer already covered them.",
+      "source": "https://github.com/RileyLeff/cmix-neif-brainfreeze"
+    }
+  ]
+}

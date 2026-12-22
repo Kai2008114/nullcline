@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Hutter uploads, judging and credit against a real local Worker:
-python tests/test_hutter_desk.py   (needs Node 24 and wrangler 4)
+python tests/test_hutter_desk.py   (about 80 s; needs Node 24 and wrangler 4)
 """
 import hashlib
 import http.client
@@ -200,7 +200,8 @@ class HutterDesk(e2e.DeskHarness, unittest.TestCase):
             f.write(b"left behind")
         self.assertEqual(r2("put", 999999, "--file", orphan).returncode, 0)
         self.assertEqual(r2("get", 999999, "--file", orphan).returncode, 0)
-        with urllib.request.urlopen(self.base + "/cdn-cgi/handler/scheduled", timeout=30) as r:
+        # /cdn-cgi/handler/scheduled does not reach a Worker that has static assets.
+        with urllib.request.urlopen(self.base + "/__scheduled?cron=*", timeout=30) as r:
             self.assertEqual(r.status, 200)
         self.assertNotEqual(r2("get", 999999, "--file", orphan).returncode, 0)
         self.assertEqual(self.raw("GET", "/api/hutter/bundle?entry=%d" % best)[0], 200)
@@ -232,6 +233,50 @@ class HutterDesk(e2e.DeskHarness, unittest.TestCase):
             self.assertIn("duplicate", out)
             code, out = run("good", "nope")
             self.assertEqual(code, 2, out)
+
+
+    def test_g_pages_and_public_copy(self):
+        for path, kind, text in (("/", "text/html", b"Nullcline"), ("/hutter", "text/html", b"join.txt"),
+                                 ("/hutter/join.txt", "text/plain", b"ASK FIRST"),
+                                 ("/hutter/app.js", "text/javascript", b"textContent")):
+            with urllib.request.urlopen(self.base + path, timeout=30) as r:
+                self.assertIn(kind, r.headers["content-type"])
+                self.assertIn("default-src 'none'", r.headers["content-security-policy"])
+                self.assertIn(text, r.read())
+        self.assertEqual(self.raw("GET", "/no-such-page")[0], 404)
+        # The copy that spectators read says the same as the API and no more.
+        copy = os.path.join(self.tmp, "hutter.json")
+        r = subprocess.run(
+            self.wrangler + ["r2", "object", "get", "nullcline-public/hutter.json", "--local", "--persist-to",
+                             self.tmp, "--file", copy], cwd=e2e.WORKER, env=self.env,
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=100)
+        self.assertEqual(r.returncode, 0, r.stdout.decode("utf-8", "replace"))
+        with open(copy, encoding="utf-8") as f:
+            public = json.load(f)
+        self.assertEqual(public, self.call("GET", "/api/hutter")[1])
+        sizes = [h["total_bytes"] for h in public["history"]]
+        self.assertEqual(sizes, sorted(sizes, reverse=True))
+
+
+class Site(unittest.TestCase):
+    PUBLIC = os.path.join(e2e.WORKER, "public", "hutter")
+
+    def read(self, name):
+        with open(os.path.join(self.PUBLIC, name), encoding="utf-8") as f:
+            return f.read()
+
+    def test_join_is_either_closed_or_complete(self):
+        site, join = json.loads(self.read("site.json")), self.read("join.txt")
+        self.assertEqual(site["open"], "STATUS: NOT OPEN YET" not in join)
+        self.assertEqual(site["open"], "_REPO>" not in join)
+
+    def test_join_quotes_the_published_task(self):
+        join = self.read("join.txt")
+        path = os.path.join(e2e.ROOT, "causes", "hutter", "tasks", "hutter-weights-1.json")
+        with open(path, encoding="utf-8") as f:
+            task = json.load(f)
+        self.assertIn("{:,}".format(task["target_bytes"]), join)
+        self.assertIn('"total_bytes": %d' % task["baseline_bytes"], join)
 
 
 class Seed(unittest.TestCase):

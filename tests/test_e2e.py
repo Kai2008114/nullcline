@@ -266,7 +266,7 @@ class DeskHarness:
         cls.log = os.path.join(cls.tmp, "wrangler.log")
         with open(cls.log, "wb") as log:
             cls.proc = subprocess.Popen(
-                cls.wrangler + ["dev", "--local", "--ip", "127.0.0.1", "--port", str(port),
+                cls.wrangler + ["dev", "--local", "--test-scheduled", "--ip", "127.0.0.1", "--port", str(port),
                                 "--persist-to", cls.tmp, "--var", "GITHUB_CLIENT_ID:test-client",
                                 "PUBLIC_CACHE_SECONDS:0",
                                 "GITHUB_WEB_URL:" + github_url, "GITHUB_API_URL:" + github_url,

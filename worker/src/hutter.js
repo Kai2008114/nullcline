@@ -120,9 +120,11 @@ async function receive(request, url, env, session) {
   return json({ entry_id: id, status: "pending", total_bytes: total }, 202);
 }
 
-export async function hutterSubmit({ request, url, env, session }) {
+export async function hutterSubmit({ request, url, env, ctx, session }) {
   try {
-    return await receive(request, url, env, session);
+    const response = await receive(request, url, env, session);
+    ctx.waitUntil(publishSnapshot(env));
+    return response;
   } catch (err) {
     // An unread body stalls the next request on the same connection.
     if (request.body && !request.bodyUsed) await request.body.pipeTo(new WritableStream()).catch(() => {});
@@ -179,7 +181,7 @@ async function bundle(env, id, status) {
 
 export const judgeBundle = ({ url, env }) => bundle(env, count(url.searchParams.get("entry"), "entry"), "pending");
 
-export async function judgeVerdict({ request, env }) {
+export async function judgeVerdict({ request, env, ctx }) {
   const body = await readJsonBody(request);
   const id = body.entry_id;
   if (!Number.isSafeInteger(id)) throw new HttpError(400, "bad_request", "entry_id must be an integer");
@@ -230,6 +232,7 @@ export async function judgeVerdict({ request, env }) {
 
   const row = (await update.all()).results[0];
   if (!row) throw new HttpError(409, "not_next", "this entry is not the next one to judge");
+  ctx.waitUntil(publishSnapshot(env));
   if (row.status !== "verified") await env.BUNDLES.delete(objectKey(id));
   return json({ entry_id: id, ...row });
 }
@@ -238,7 +241,7 @@ export async function judgeVerdict({ request, env }) {
 // Public. Pending entries appear only as a number, so nobody can copy one.
 
 export async function hutterSummary({ env }) {
-  const [tasks, entries, leaderboard] = await env.DB.batch([
+  const [tasks, entries, leaderboard, history] = await env.DB.batch([
     env.DB.prepare(
       `SELECT t.task_json, ${BEST_TOTAL} AS best_bytes,
               (SELECT b.id FROM hutter_entries b WHERE b.task_id = t.id AND b.status = 'verified'
@@ -260,22 +263,40 @@ export async function hutterSummary({ env }) {
          FROM hutter_entries e JOIN accounts a ON a.github_id = e.github_id
         WHERE e.status = 'verified' GROUP BY e.github_id
         ORDER BY credit_bytes DESC, a.handle LIMIT 50`),
+    env.DB.prepare(
+      `SELECT * FROM (SELECT id AS entry_id, task_id, total_bytes, judged_at FROM hutter_entries
+         WHERE status = 'verified' ORDER BY queue_no DESC LIMIT 500) ORDER BY entry_id`),
   ]);
   return {
     tasks: tasks.results.map(({ task_json, ...row }) => ({ ...JSON.parse(task_json), ...row })),
     entries: entries.results,
     leaderboard: leaderboard.results,
+    history: history.results,
   };
+}
+
+// Spectators read this copy from the public bucket's own domain, so watching does
+// not use up the Worker's daily requests. A failure only delays the page: the
+// hourly run writes it again.
+async function publishSnapshot(env) {
+  try {
+    await env.PUBLIC.put("hutter.json", JSON.stringify(await hutterSummary({ env })), {
+      httpMetadata: { contentType: "application/json; charset=utf-8", cacheControl: "public, max-age=30" },
+    });
+  } catch (err) {
+    console.error(JSON.stringify({ snapshot: "hutter", error: String(err?.message ?? err) }));
+  }
 }
 
 // GET /api/hutter/bundle?entry=  (verified entries, so others can build on them)
 export const hutterBundle = ({ url, env }) => bundle(env, count(url.searchParams.get("entry"), "entry"), "verified");
 
 // ---------------------------------------------------------------------------
-// Hourly: removes bundles that a crash or a failed delete left without a live
+// Hourly: refreshes the public copy and removes bundles that a crash or a failed delete left without a live
 // entry. An entry's row always exists before its object, so listing the objects
 // first cannot catch an upload in progress.
 export async function hutterCleanup(env) {
+  await publishSnapshot(env);
   await env.DB.prepare(
     `UPDATE hutter_entries SET status = 'failed', reason = 'upload_failed'
       WHERE status = 'uploading' AND created_at < ?1`).bind(nowSeconds() - UPLOAD_SECONDS).run();
