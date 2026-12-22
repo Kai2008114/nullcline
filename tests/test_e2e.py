@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""OpenEvo end-to-end tests:  python tests/test_e2e.py
+"""Phaselab end-to-end tests:  python tests/test_e2e.py
 
 Starts the real Worker under `wrangler dev` with a throwaway local D1 database.
 Needs Node and wrangler 4 (from PATH, otherwise fetched through npx).
@@ -26,7 +26,7 @@ import urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORKER = os.path.join(ROOT, "worker")
 ENGINE = os.path.join(ROOT, "sim", "engine.py")
-CLI = os.path.join(ROOT, "cli", "openevo_worker.py")
+CLI = os.path.join(ROOT, "cli", "phaselab_worker.py")
 sys.path[:0] = [os.path.join(ROOT, "sim"), WORKER]
 import engine  # noqa: E402
 import seed_tasks  # noqa: E402
@@ -35,8 +35,8 @@ MARS_OK = {"initial_pop": 2000, "radiation_mut_mult": 1.5,
            "selection_strength": 0.1, "inbreeding_depression_B": 1.0}
 OCEAN_MID = {"warming_rate_c_per_century": 3.0, "ph_drop": 0.3,
              "heritability_h2": 0.3, "dispersal_rate": 0.1}
-# Pinned for engine 0.1.0. A mismatch means this platform is not reproducing
-# the reference bytes, or the model changed without an ENGINE_VERSION bump.
+# Pinned per scenario version. A mismatch means this platform is not reproducing
+# the reference bytes, or a model changed without a version bump.
 GOLDEN = {
     engine.MARS: "346f6535c1216f63bf8eebacc5658d0b66ce6e5a7c1f553952d8bea5e76462d1",
     engine.OCEAN: "55673aac89dcc5695487da3785448b5adf28486cc0b3612897bbdbdf7ec2647b",
@@ -89,6 +89,15 @@ class Test1Determinism(unittest.TestCase):
                 self.assertIsInstance(node.left.value, int)
             if isinstance(node, ast.Import):
                 self.assertNotIn("random", [a.name for a in node.names])
+
+    def test_every_scenario_is_pinned_and_versioned(self):
+        self.assertEqual(sorted(GOLDEN), sorted(engine.SCENARIO_VERSIONS))
+        self.assertEqual(sorted(engine.SCENARIO_VERSIONS), sorted(engine.SIMULATORS))
+        for scenario, params in ((engine.MARS, MARS_OK), (engine.OCEAN, OCEAN_MID)):
+            self.assertEqual(engine.run(scenario, params, 42)["engine_version"],
+                             engine.SCENARIO_VERSIONS[scenario])
+        with self.assertRaises(ValueError):
+            engine.scenario_version("nope")
 
     def test_invalid_input_is_rejected(self):
         for bad in ({"initial_pop": 49}, {"initial_pop": 60.5}, {"extra": 1},
@@ -206,7 +215,7 @@ class Test3Desk(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.tmp = tempfile.mkdtemp(prefix="openevo-test-")
+        cls.tmp = tempfile.mkdtemp(prefix="phaselab-test-")
         cls.proc = cls.github = None
         cls.addClassCleanup(cls._cleanup)
         exe = shutil.which("wrangler")
@@ -221,7 +230,7 @@ class Test3Desk(unittest.TestCase):
                 " VALUES ('%s', 'compute', '%s', '%s', 42, '%s', 0);\n"
                 "INSERT INTO leases VALUES ('expired-lease', '%s', 6, 1, 0);\n"
                 "INSERT INTO leases VALUES ('day-old-lease', 'ocean-plus4c-0100', 6, 4102444800, 0);\n"
-                % (cls.TASK, engine.MARS, params, engine.ENGINE_VERSION, cls.TASK))
+                % (cls.TASK, engine.MARS, params, engine.scenario_version(engine.MARS), cls.TASK))
         for i, h in enumerate(HANDLES, 1):
             digest = hashlib.sha256(token_for(h).encode()).hexdigest()
             sql += ("INSERT INTO accounts VALUES (%d, '%s', 0);\n"
@@ -233,7 +242,7 @@ class Test3Desk(unittest.TestCase):
         with open(sql_file, "w", encoding="ascii") as f:
             f.write(sql)
         r = subprocess.run(
-            cls.wrangler + ["d1", "execute", "openevo", "--local", "--yes",
+            cls.wrangler + ["d1", "execute", "phaselab", "--local", "--yes",
                             "--persist-to", cls.tmp, "--file", sql_file],
             cwd=WORKER, env=cls.env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT, timeout=180)
@@ -427,7 +436,7 @@ class Test3Desk(unittest.TestCase):
                 json.dump({self.base: token_for(handle.lstrip("@").lower())}, f)
             r = subprocess.run([sys.executable, CLI, "--desk", self.base, "--handle", handle,
                                 "--max-tasks", "3", "--beat-seconds", "0.005"],
-                               env=dict(os.environ, OPENEVO_CREDENTIALS=creds),
+                               env=dict(os.environ, PHASELAB_CREDENTIALS=creds),
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120)
             out = r.stdout.decode()
             self.assertEqual(r.returncode, 0, out)
@@ -513,7 +522,7 @@ class Test3Desk(unittest.TestCase):
 
     def test_h_cli_sign_in(self):
         creds = os.path.join(self.tmp, "fresh", "creds.json")
-        env = dict(os.environ, OPENEVO_CREDENTIALS=creds)
+        env = dict(os.environ, PHASELAB_CREDENTIALS=creds)
         cmd = [sys.executable, CLI, "--desk", self.base, "--max-tasks", "1"]
         FakeGitHub.approved["dev%d" % (FakeGitHub.issued + 1)] = (5004, "Heidi")
         for extra, code, text in (
@@ -539,7 +548,7 @@ class Test3Desk(unittest.TestCase):
 class Test5CliHardening(unittest.TestCase):
     def test_untrusted_desk_output(self):
         sys.path.insert(0, os.path.join(ROOT, "cli"))
-        import openevo_worker as cli
+        import phaselab_worker as cli
         self.assertEqual(cli.printable({"a": ["\x1b[2Jok\x07", 1, None]}), {"a": ["[2Jok", 1, None]})
 
         class EvilDesk:

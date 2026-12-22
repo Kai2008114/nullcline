@@ -1,4 +1,4 @@
-# OpenEvo (working title)
+# Phaselab
 
 Distributed, reproducible evolution experiments. Contributors run small
 deterministic simulations; a result counts once two different handles submit the
@@ -10,9 +10,9 @@ not forecasts about Mars settlers or real oceans.**
 
 | Path | Purpose |
 |---|---|
-| `sim/engine.py` | Deterministic engine, version 0.1.0 (Python 3.8+, standard library) |
+| `sim/engine.py` | Deterministic engine (Python 3.8+, standard library) |
 | `worker/` | Cloudflare Worker + D1 Desk API, schema and 200 seed tasks |
-| `cli/openevo_worker.py` | Contributor worker (standard library) |
+| `cli/phaselab_worker.py` | Contributor worker (standard library) |
 | `tests/test_e2e.py` | End-to-end tests against a local Worker |
 
 ## Run a simulation
@@ -27,6 +27,11 @@ Windows PowerShell 5.1 strips the inner quotes; pipe the JSON instead:
 '{"warming_rate_c_per_century":4,"ph_drop":0.3,"heritability_h2":0.3,"dispersal_rate":0.1}' | python sim/engine.py --scenario ocean-plus4c --params - --seed 42
 ```
 
+Each scenario carries its own version (`SCENARIO_VERSIONS` in `sim/engine.py`),
+reported as `engine_version`, so adding a scenario or fixing one model leaves the
+other scenarios' verified results valid. A change to the engine's shared math
+bumps every scenario.
+
 `state_hash` is the sha256 of the canonical JSON (sorted keys, no spaces, floats
 rounded to 6 decimals) without the `state_hash` key. Rounding alone does not make
 runs portable, so the engine also avoids libm functions, `random` and float
@@ -38,15 +43,15 @@ Needs Node and wrangler 4.
 
 ```sh
 cd worker
-npx wrangler d1 execute openevo --local --file schema.sql
-npx wrangler d1 execute openevo --local --file seed.sql
+npx wrangler d1 execute phaselab --local --file schema.sql
+npx wrangler d1 execute phaselab --local --file seed.sql
 npx wrangler dev
 ```
 
 Then, from the repository root:
 
 ```sh
-python cli/openevo_worker.py --desk http://127.0.0.1:8787 --handle mygithub --max-tasks 5
+python cli/phaselab_worker.py --desk http://127.0.0.1:8787 --handle mygithub --max-tasks 5
 ```
 
 The first run signs you in: it prints a GitHub URL and a one-time code. The app

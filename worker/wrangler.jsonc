@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
-  "name": "openevo-desk",
+  "name": "phaselab-desk",
   "main": "src/index.js",
   "compatibility_date": "2026-05-01",
   // Only our own error lines: invocation logs would record request metadata.
@@ -23,9 +23,9 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "openevo",
+      "database_name": "phaselab",
       // Placeholder for local development. Replace with the id printed by
-      // `wrangler d1 create openevo` before deploying.
+      // `wrangler d1 create phaselab` before deploying.
       "database_id": "00000000-0000-0000-0000-000000000000"
     }
   ]

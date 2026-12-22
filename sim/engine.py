@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""OpenEvo deterministic evolution engine (standard library only).
+"""Phaselab deterministic evolution engine (standard library only).
 
 Same (engine_version, scenario_id, params, seed) -> byte-identical canonical
 JSON and sha256 state_hash on any IEEE-754 binary64 platform.
@@ -14,7 +14,7 @@ result is exactly specified:
   * an integer SplitMix64 generator instead of `random`
 Do NOT introduce math.exp/log/sin, float `**`, `random`, or sum() over floats
 (sum() switched to compensated summation in Python 3.12) into this file.
-Any change that alters output must bump ENGINE_VERSION.
+Any change that alters output must bump the versions named below.
 
 The models are standard theory with illustrative, uncalibrated constants. They
 are for exploring qualitative regimes, not for forecasting.
@@ -25,9 +25,27 @@ import json
 import math
 import sys
 
-ENGINE_VERSION = "0.1.0"
+# The shared parts of this file: the deterministic math, Rng, and canonical JSON.
+CORE_VERSION = "0.1.0"
 MARS = "mars-038g-human"
 OCEAN = "ocean-plus4c"
+
+# Every scenario carries its own version, so adding a scenario, or fixing one
+# model, leaves every other scenario's verified hashes valid. A change to the
+# shared parts alters the output of EVERY scenario, so it has to bump
+# CORE_VERSION and each entry here; the hashes pinned in tests/test_e2e.py keep
+# failing until it does.
+SCENARIO_VERSIONS = {
+    MARS: "0.1.0",
+    OCEAN: "0.1.0",
+}
+
+
+def scenario_version(scenario_id):
+    """The version whose bytes a result of this scenario has to reproduce."""
+    if scenario_id not in SCENARIO_VERSIONS:
+        raise ValueError("unknown scenario: %r" % (scenario_id,))
+    return SCENARIO_VERSIONS[scenario_id]
 
 # name -> (type, min, max). `generations` is fixed per scenario (min == max).
 PARAM_SPECS = {
@@ -91,7 +109,9 @@ class Rng:
     def __init__(self, scenario_id, seed):
         # Parameters are deliberately not mixed in: runs sharing a seed share
         # random numbers, so differences between them come from the parameters.
-        key = "%s|%s|%d" % (ENGINE_VERSION, scenario_id, seed)
+        # The scenario's own version, so bumping one scenario reshuffles only its
+        # stream. Keep the format: changing it changes every result.
+        key = "%s|%s|%d" % (scenario_version(scenario_id), scenario_id, seed)
         self._s = int.from_bytes(hashlib.sha256(key.encode("ascii")).digest()[:8], "big")
 
     def uniform(self):
@@ -418,7 +438,7 @@ def run(scenario_id, params, seed):
     if isinstance(seed, bool) or not isinstance(seed, int) or not 0 <= seed <= MAX_SEED:
         raise ValueError("seed must be an integer in [0, 2^53-1]")
     result = SIMULATORS[scenario_id](params, Rng(scenario_id, seed))
-    result.update(engine_version=ENGINE_VERSION, scenario_id=scenario_id,
+    result.update(engine_version=scenario_version(scenario_id), scenario_id=scenario_id,
                   params=params, seed=seed)
     result = quantize(result)
     result["state_hash"] = state_hash(result)
@@ -426,13 +446,14 @@ def run(scenario_id, params, seed):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="OpenEvo deterministic evolution engine")
+    ap = argparse.ArgumentParser(description="Phaselab deterministic evolution engine")
     ap.add_argument("--scenario", required=True, choices=sorted(SIMULATORS))
     ap.add_argument("--params", required=True,
                     help="JSON object, or '-' to read it from stdin "
                          "(Windows PowerShell 5.1 strips quotes from inline JSON)")
     ap.add_argument("--seed", type=int, default=42)
-    ap.add_argument("--version", action="version", version=ENGINE_VERSION)
+    ap.add_argument("--version", action="version", version="core %s; %s" % (
+        CORE_VERSION, ", ".join("%s %s" % kv for kv in sorted(SCENARIO_VERSIONS.items()))))
     a = ap.parse_args(argv)
     try:
         # utf-8-sig: PowerShell pipes may prepend a BOM

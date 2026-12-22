@@ -53,7 +53,7 @@ def to_sql(tasks):
             "INSERT OR IGNORE INTO tasks (id, kind, scenario_id, params_json, seed, "
             "engine_version, created_at) VALUES (%s, 'compute', %s, %s, %d, %s, unixepoch());"
             % (q(t["id"]), q(t["scenario_id"]), q(engine.canonical_json(t["params"])),
-               t["seed"], q(engine.ENGINE_VERSION)))
+               t["seed"], q(engine.scenario_version(t["scenario_id"]))))
     return "\n".join(lines) + "\n"
 
 

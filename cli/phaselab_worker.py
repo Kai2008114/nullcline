@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""OpenEvo contributor worker (standard library only).
+"""Phaselab contributor worker (standard library only).
 
-    python cli/openevo_worker.py --desk http://127.0.0.1:8787 --handle mygithub --max-tasks 5
+    python cli/phaselab_worker.py --desk http://127.0.0.1:8787 --handle mygithub --max-tasks 5
 
 Signs in with GitHub (device flow, no permissions requested), leases compute
 tasks from a Desk, runs them with the local sim/engine.py and submits the
-results. The Desk token is kept in ~/.openevo/credentials.json; --logout
+results. The Desk token is kept in ~/.phaselab/credentials.json; --logout
 revokes and removes it.
 """
 import argparse
@@ -19,7 +19,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-USER_AGENT = "openevo-worker/0.1.0"
+USER_AGENT = "phaselab-worker/0.1.0"
 BEAT_SECONDS = 300  # leases last 20 minutes
 VERIFICATION_URI = "https://github.com/login/device"
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -96,8 +96,8 @@ class Desk:
 
 
 def credentials_path():
-    return os.environ.get("OPENEVO_CREDENTIALS") or os.path.join(
-        os.path.expanduser("~"), ".openevo", "credentials.json")
+    return os.environ.get("PHASELAB_CREDENTIALS") or os.path.join(
+        os.path.expanduser("~"), ".phaselab", "credentials.json")
 
 
 def read_credentials():
@@ -136,7 +136,7 @@ def sign_in(desk):
     if d["verification_uri"] != VERIFICATION_URI:
         raise SystemExit("this desk sent an unexpected sign-in address; not continuing")
     print("Sign in with GitHub: open %s and enter the code %s\n"
-          "GitHub must name the OpenEvo app and list no permissions beyond public data; "
+          "GitHub must name the Phaselab app and list no permissions beyond public data; "
           "cancel if it shows anything else." % (VERIFICATION_URI, d["user_code"]), flush=True)
     interval = d["interval"]
     deadline = time.monotonic() + d["expires_in"]
@@ -195,7 +195,7 @@ def load_engine(path):
         os.path.join(HERE, "..", "sim", "engine.py"), os.path.join(HERE, "engine.py")]
     for c in candidates:
         if os.path.isfile(c):
-            spec = importlib.util.spec_from_file_location("openevo_engine", c)
+            spec = importlib.util.spec_from_file_location("phaselab_engine", c)
             mod = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(mod)
             return mod
@@ -222,9 +222,10 @@ def run_one(desk, engine, handle, label, beat_seconds):
     task = got["task"]
     if task is None:
         return False
-    if task["engine_version"] != engine.ENGINE_VERSION:
-        raise SystemExit("task needs engine %s but the local engine is %s; update your checkout"
-                         % (task["engine_version"], engine.ENGINE_VERSION))
+    want = engine.scenario_version(task["scenario_id"])
+    if task["engine_version"] != want:
+        raise SystemExit("the desk wants %s version %s but this checkout has %s; update it"
+                         % (task["scenario_id"], task["engine_version"], want))
     print("[%s] %s  %s  seed=%d" % (label, task["id"],
                                     engine.canonical_json(task["params"]), task["seed"]), flush=True)
     lease_id = got["lease"]["lease_id"]
@@ -242,7 +243,7 @@ def run_one(desk, engine, handle, label, beat_seconds):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="OpenEvo contributor worker")
+    ap = argparse.ArgumentParser(description="Phaselab contributor worker")
     ap.add_argument("--desk", required=True, help="Desk base URL")
     ap.add_argument("--handle", help="stop unless signed in as this GitHub handle")
     ap.add_argument("--logout", action="store_true", help="end all your sessions on this desk and exit")
@@ -267,8 +268,8 @@ def main(argv=None):
         print("Signed in as @%s, not @%s; use --logout to switch accounts."
               % (handle, a.handle.lstrip("@")), file=sys.stderr)
         return 1
-    print("OpenEvo worker: engine %s, desk %s, handle @%s"
-          % (engine.ENGINE_VERSION, desk.base, handle), flush=True)
+    print("Phaselab worker: engine core %s, desk %s, handle @%s"
+          % (engine.CORE_VERSION, desk.base, handle), flush=True)
     done = 0
     try:
         while done < a.max_tasks:
