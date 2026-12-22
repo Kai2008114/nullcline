@@ -16,7 +16,7 @@ Read `README.md` first for what the API and the scoring do.
 | `worker/seed_tasks.py` (75) | Builds the 200-cell parameter grid; regenerates `worker/seed.sql` and `worker/public/sim/grid.json` |
 | `tests/test_e2e.py` (575) | Everything, including a real `wrangler dev` and a fake GitHub |
 | `worker/src/hutter.js` | Hutter uploads (D1 + R2), judge queue, credit, public results |
-| `worker/seed_hutter.mjs` | Regenerates `worker/seed_hutter.sql`, hosted causes' pages and the front-page list from `causes/*/` |
+| `worker/seed_hutter.mjs` | Regenerates `worker/seed_hutter.sql`, hosted causes' pages, `sitemap.xml` and the front-page list from `causes/*/` |
 | `causes/README.md`, `worker/public/cause.js` | Hosted causes: a folder with `cause.json` and tasks; they share the `hutter_*` tables and judge |
 | `worker/src/records.js`, `worker/public/records.css` | `/u/<github_id>`, `/entry/<id>` and the SVG badges, which are written to the public bucket |
 | `causes/hutter/` | Cause #1. `verify.mjs` checks L1 submissions, `run-decoder.mjs` is its sandboxed child, `judge.mjs` works off the Desk's queue; spec in its README |

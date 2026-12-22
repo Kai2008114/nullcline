@@ -110,7 +110,7 @@ function page(title, description, path, body, status = 200) {
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/records.css">
 <header>
-  <a class="brand" href="/"><picture><source srcset="/brand/mark-dark.png" media="(prefers-color-scheme: dark)"><img src="/brand/mark-light.png" alt="" width="33" height="30"></picture>Nullcline</a>
+  <a class="brand" href="/"><picture><source srcset="/brand/logo-dark.png" media="(prefers-color-scheme: dark)"><img src="/brand/logo-light.png" alt="Nullcline" width="136" height="36"></picture></a>
   <nav aria-label="Main">
     <a href="/hutter">Hutter Prize</a>
     <a href="/sim">Phase maps</a>

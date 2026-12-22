@@ -22,6 +22,7 @@
   body { font-size: 9.5pt; }
   header { position: static; }
   header picture, header nav, .no-print { display: none; } /* a dark-mode browser would print the white logo */
+  .brand::before { content: "Nullcline"; }
   p { max-width: none; }
   th, td { padding-top: .3rem; padding-bottom: .3rem; }
   .record h1 { margin-top: 1rem; font-size: 26pt; }
