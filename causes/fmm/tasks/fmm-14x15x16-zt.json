@@ -1,0 +1,8 @@
+{
+  "id": "fmm-14x15x16-zt",
+  "n": [14, 15, 16],
+  "ring": "ZT",
+  "baseline_rank": 2043,
+  "baseline_additions": null,
+  "source": "https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/ranks.md"
+}
