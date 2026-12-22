@@ -19,6 +19,7 @@ Read `README.md` first for what the API and the scoring do.
 | `worker/seed_hutter.mjs` | Regenerates `worker/seed_hutter.sql` from `causes/hutter/tasks/` |
 | `causes/hutter/` | Cause #1. `verify.mjs` checks L1 submissions, `run-decoder.mjs` is its sandboxed child, `judge.mjs` works off the Desk's queue; spec in its README |
 | `worker/public/` | Static pages, `hutter/join.txt`, `hutter/site.json` (records, dead ends, `open` switch) |
+| `worker/DEPLOY.md`, `worker/set_judge_token.mjs` | First deploy, checks, rollback; creates the judge secret |
 | `cli/hutter_submit.py` | Verifies a bundle locally and uploads it |
 | `tests/test_hutter_verify.mjs` | Cheating and corruption tests for that verifier; decoders are assembled by hand in `tests/wasm_fixture.mjs` |
 | `tests/test_hutter_desk.py` | Upload, judging and credit against a local Worker |
@@ -72,15 +73,14 @@ find `wrangler.jsonc` and reports a Pages error about static files instead.
 
 ## Not done yet
 
-- Hutter: nothing schedules the judge yet, and production needs the R2 bucket and the
-  `JUDGE_TOKEN` secret (see `wrangler.jsonc`). The first task is
+- Hutter: `.github/workflows/judge.yml` runs the judge every 10 minutes once the repository
+  variable `JUDGE_ENABLED` is `true`. The first task is
   `causes/hutter/tasks/hutter-weights-1.json`; its GPL-3.0 baseline lives in
   <https://github.com/Kai2008114/nullcline-hutter>, checked out next to this repository.
 - `join.txt` is open, but its submit step works only once the Desk is deployed.
 - The simulations have no page. `/api/phase-map` returns verified points and their phase, ready to plot.
-- Never deployed. Two things are needed first: a GitHub OAuth app with
-  device flow enabled (its client id goes in `wrangler.jsonc`), and the custom domain
-  created in the Cloudflare dashboard.
-- Determinism is verified on Windows and CPython 3.14 only; the pinned hashes should be
-  checked on Linux and macOS.
+- Never deployed. The steps are in `worker/DEPLOY.md`; the first one needs a GitHub OAuth
+  app with device flow enabled.
+- Determinism is verified on Windows and CPython 3.14 only. `.github/workflows/test.yml`
+  runs every suite on Linux, macOS and Windows; it has not run yet.
 - Consensus needs two different GitHub accounts, which one person can still own.

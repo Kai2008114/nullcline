@@ -5,9 +5,10 @@
   "compatibility_date": "2026-05-01",
   // Only our own error lines: invocation logs would record request metadata.
   "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
-  // Add the custom domain to the taiwancapex.com zone in the Cloudflare
-  // dashboard before the first deploy; until then `wrangler deploy` fails here.
+  // First deploy: see DEPLOY.md. Deploying creates the DNS record and certificate.
   "routes": [{ "pattern": "nullcline.taiwancapex.com", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
   "vars": {
     // Public id of the GitHub OAuth app (not a secret). Sign-in answers 503
     // while it is empty. The app must have "Enable Device Flow" ticked.
@@ -25,7 +26,7 @@
   ],
   "triggers": { "crons": ["17 * * * *"] }, // hutterCleanup
   // Uploaded Hutter bundles. Create it with `wrangler r2 bucket create nullcline`.
-  // The judge also needs a secret: `wrangler secret put JUDGE_TOKEN` (32+ characters).
+  // The judge also needs the secret JUDGE_TOKEN: `node set_judge_token.mjs OWNER/REPO`.
   // The second bucket is public: give it the custom domain nullcline-live.taiwancapex.com,
   // a CORS rule for GET from https://nullcline.taiwancapex.com and a cache rule for *.json.
   // Never put bundles there: pending ones must stay private.

@@ -1,0 +1,8 @@
+{
+  "rules": [
+    {
+      "allowed": { "origins": ["https://nullcline.taiwancapex.com"], "methods": ["GET"] },
+      "maxAgeSeconds": 3600
+    }
+  ]
+}
