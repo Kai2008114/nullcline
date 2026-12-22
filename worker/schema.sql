@@ -1,4 +1,4 @@
--- Phaselab Desk schema (Cloudflare D1 / SQLite). Timestamps are unix seconds.
+-- Nullcline Desk schema (Cloudflare D1 / SQLite). Timestamps are unix seconds.
 -- Contributors are identified only by their public GitHub id and login: no
 -- names, no e-mail addresses, no IP addresses, no GitHub tokens.
 -- github_id is the identity everywhere. Logins can be renamed and re-registered

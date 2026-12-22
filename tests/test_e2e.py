@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Phaselab end-to-end tests:  python tests/test_e2e.py
+"""Nullcline end-to-end tests:  python tests/test_e2e.py
 
 Starts the real Worker under `wrangler dev` with a throwaway local D1 database.
 Needs Node and wrangler 4 (from PATH, otherwise fetched through npx).
@@ -26,7 +26,7 @@ import urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORKER = os.path.join(ROOT, "worker")
 ENGINE = os.path.join(ROOT, "sim", "engine.py")
-CLI = os.path.join(ROOT, "cli", "phaselab_worker.py")
+CLI = os.path.join(ROOT, "cli", "nullcline_worker.py")
 sys.path[:0] = [os.path.join(ROOT, "sim"), WORKER]
 import engine  # noqa: E402
 import seed_tasks  # noqa: E402
@@ -215,7 +215,7 @@ class Test3Desk(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.tmp = tempfile.mkdtemp(prefix="phaselab-test-")
+        cls.tmp = tempfile.mkdtemp(prefix="nullcline-test-")
         cls.proc = cls.github = None
         cls.addClassCleanup(cls._cleanup)
         exe = shutil.which("wrangler")
@@ -242,7 +242,7 @@ class Test3Desk(unittest.TestCase):
         with open(sql_file, "w", encoding="ascii") as f:
             f.write(sql)
         r = subprocess.run(
-            cls.wrangler + ["d1", "execute", "phaselab", "--local", "--yes",
+            cls.wrangler + ["d1", "execute", "nullcline", "--local", "--yes",
                             "--persist-to", cls.tmp, "--file", sql_file],
             cwd=WORKER, env=cls.env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT, timeout=180)
@@ -436,7 +436,7 @@ class Test3Desk(unittest.TestCase):
                 json.dump({self.base: token_for(handle.lstrip("@").lower())}, f)
             r = subprocess.run([sys.executable, CLI, "--desk", self.base, "--handle", handle,
                                 "--max-tasks", "3", "--beat-seconds", "0.005"],
-                               env=dict(os.environ, PHASELAB_CREDENTIALS=creds),
+                               env=dict(os.environ, NULLCLINE_CREDENTIALS=creds),
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120)
             out = r.stdout.decode()
             self.assertEqual(r.returncode, 0, out)
@@ -522,7 +522,7 @@ class Test3Desk(unittest.TestCase):
 
     def test_h_cli_sign_in(self):
         creds = os.path.join(self.tmp, "fresh", "creds.json")
-        env = dict(os.environ, PHASELAB_CREDENTIALS=creds)
+        env = dict(os.environ, NULLCLINE_CREDENTIALS=creds)
         cmd = [sys.executable, CLI, "--desk", self.base, "--max-tasks", "1"]
         FakeGitHub.approved["dev%d" % (FakeGitHub.issued + 1)] = (5004, "Heidi")
         for extra, code, text in (
@@ -548,7 +548,7 @@ class Test3Desk(unittest.TestCase):
 class Test5CliHardening(unittest.TestCase):
     def test_untrusted_desk_output(self):
         sys.path.insert(0, os.path.join(ROOT, "cli"))
-        import phaselab_worker as cli
+        import nullcline_worker as cli
         self.assertEqual(cli.printable({"a": ["\x1b[2Jok\x07", 1, None]}), {"a": ["[2Jok", 1, None]})
 
         class EvilDesk:

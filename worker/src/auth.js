@@ -9,7 +9,7 @@
 import { HttpError, isObject, json, nowSeconds, readJsonBody, sha256Hex } from "./http.js";
 
 const SESSION_SECONDS = 30 * 24 * 3600;
-const USER_AGENT = "phaselab-desk";
+const USER_AGENT = "nullcline-desk";
 const LOGIN_RE = /^[a-z\d][a-z\d_-]{0,99}$/;
 const DEVICE_CODE_RE = /^[\w-]{1,200}$/;
 

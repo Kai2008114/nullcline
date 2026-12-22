@@ -1,4 +1,4 @@
-// Phaselab Desk API: hands out simulation tasks, collects results and marks a
+// Nullcline Desk API: hands out simulation tasks, collects results and marks a
 // task verified once enough different GitHub accounts submit the same state_hash.
 
 import { authDevice, authLogout, authMe, authToken, requireSession } from "./auth.js";

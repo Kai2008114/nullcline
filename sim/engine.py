@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Phaselab deterministic evolution engine (standard library only).
+"""Nullcline deterministic evolution engine (standard library only).
 
 Same (engine_version, scenario_id, params, seed) -> byte-identical canonical
 JSON and sha256 state_hash on any IEEE-754 binary64 platform.
@@ -446,7 +446,7 @@ def run(scenario_id, params, seed):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="Phaselab deterministic evolution engine")
+    ap = argparse.ArgumentParser(description="Nullcline deterministic evolution engine")
     ap.add_argument("--scenario", required=True, choices=sorted(SIMULATORS))
     ap.add_argument("--params", required=True,
                     help="JSON object, or '-' to read it from stdin "

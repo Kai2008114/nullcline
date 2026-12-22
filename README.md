@@ -1,4 +1,4 @@
-# Phaselab
+# Nullcline
 
 Distributed, reproducible evolution experiments. Contributors run small
 deterministic simulations; a result counts once two different handles submit the
@@ -12,7 +12,7 @@ not forecasts about Mars settlers or real oceans.**
 |---|---|
 | `sim/engine.py` | Deterministic engine (Python 3.8+, standard library) |
 | `worker/` | Cloudflare Worker + D1 Desk API, schema and 200 seed tasks |
-| `cli/phaselab_worker.py` | Contributor worker (standard library) |
+| `cli/nullcline_worker.py` | Contributor worker (standard library) |
 | `tests/test_e2e.py` | End-to-end tests against a local Worker |
 
 ## Run a simulation
@@ -43,15 +43,15 @@ Needs Node and wrangler 4.
 
 ```sh
 cd worker
-npx wrangler d1 execute phaselab --local --file schema.sql
-npx wrangler d1 execute phaselab --local --file seed.sql
+npx wrangler d1 execute nullcline --local --file schema.sql
+npx wrangler d1 execute nullcline --local --file seed.sql
 npx wrangler dev
 ```
 
 Then, from the repository root:
 
 ```sh
-python cli/phaselab_worker.py --desk http://127.0.0.1:8787 --handle mygithub --max-tasks 5
+python cli/nullcline_worker.py --desk http://127.0.0.1:8787 --handle mygithub --max-tasks 5
 ```
 
 The first run signs you in: it prints a GitHub URL and a one-time code. The app
