@@ -40,7 +40,7 @@ python tests/test_e2e.py Test3Desk       # the server tests alone
 node --test tests/test_hutter_verify.mjs # Hutter verifier, about 4 s
 node --test tests/test_fmm_verify.mjs    # FMM verifier, about 15 s
 node --test tests/test_hutter_tracks.mjs # track rules and guides, under 1 s
-python tests/test_hutter_desk.py         # Hutter on the Desk, about 80 s; suites can run in parallel
+python tests/test_hutter_desk.py         # Hutter on the Desk, about 2 minutes; suites can run in parallel
 python sim/engine.py --scenario ocean-plus4c --params - --seed 42 < params.json
 python worker/seed_tasks.py              # rewrite worker/seed.sql and public/sim/grid.json
 ```
@@ -87,7 +87,10 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
   compared against it.
 - A new record in `site.json` needs one more `row skeleton` in `hutter.html`, or the page jumps while loading.
 - The header is written in five places: `index`, `hutter`, `sim`, `worker/seed_hutter.mjs` and `worker/src/records.js`.
-- Pages load fonts from Google: `_headers` (CSP), every page's `<head>`, `worker/seed_hutter.mjs` and `worker/src/records.js` go together.
+- Fonts are served from `worker/public/brand/fonts/`. A new font file gets a new name (`/brand/*` is cached for a week), and `style.css`,
+  every page's `<head>`, `worker/seed_hutter.mjs` and `worker/src/records.js` name it. `_headers` covers static files only: `records.js` sets its own.
+- `/judge/hutter/next` counts a judge attempt; a third run without a verdict fails the entry as `judge_error` (`failed`, so it may be sent again).
+- `schema.sql` never adds a column to an existing table: put the `ALTER TABLE` in `worker/DEPLOY.md` and run it before the deploy.
 - The models use standard theory with illustrative, uncalibrated constants. Say so
   anywhere results are presented; they are not forecasts.
 

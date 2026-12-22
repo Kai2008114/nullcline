@@ -12,6 +12,11 @@ const BADGE_RETRY_SECONDS = 2 * 3600;
 const ID_RE = /^[1-9]\d{0,15}$/;
 
 const badgeKey = (githubId) => `badge/${githubId}.svg`;
+// For the submit script and the account's page. An account with accepted work has both.
+export const shareLinks = (githubId) => ({
+  profile_url: `${SITE}/u/${githubId}`,
+  badge_markdown: `[![Nullcline](${LIVE}/${badgeKey(githubId)})](${SITE}/u/${githubId})`,
+});
 const bytes = (n) => n.toLocaleString("en-US");
 const plural = (n, one, many = `${one}s`) => `${bytes(n)} ${n === 1 ? one : many}`;
 const day = (seconds) => new Date(seconds * 1000).toISOString().slice(0, 10);
@@ -134,9 +139,8 @@ function page(title, description, path, body, status = 200) {
 <meta property="og:url" content="${SITE}${escape(path)}">
 <meta property="og:image" content="${SITE}/brand/og.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@600;700&amp;display=swap">
+<link rel="preload" href="/brand/fonts/inter-v21.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/brand/fonts/space-grotesk-v22.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/records.css">
 <header>
@@ -161,9 +165,12 @@ ${body}
     headers: {
       "content-type": "text/html; charset=utf-8",
       "cache-control": status === 200 ? "public, max-age=60" : "no-store",
-      "content-security-policy": "default-src 'none'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+      "content-security-policy": "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
       "x-content-type-options": "nosniff",
       "referrer-policy": "strict-origin-when-cross-origin",
+      // As in public/_headers, which covers static files only.
+      "strict-transport-security": "max-age=31536000; includeSubDomains",
+      "permissions-policy": "camera=(), microphone=(), geolocation=()",
     },
   });
 }
@@ -239,7 +246,7 @@ ${table([account.runs && row("Simulation runs", bytes(account.runs)), account.re
     <h2>Badge</h2>
     <p>${badgeSvg(text)}</p>
     <p>Paste this into a GitHub README. The badge follows new results by itself.</p>
-    <pre><code>[![Nullcline](${LIVE}/${badgeKey(account.github_id)})](${SITE}/u/${account.github_id})</code></pre>
+    <pre><code>${shareLinks(account.github_id).badge_markdown}</code></pre>
   </section>`);
   }
   const github = isLogin(account.handle)
@@ -294,7 +301,7 @@ ${table([
   </section>
   <section>
     <h2>Check it yourself</h2>
-    <p>In a clone of <a href="https://github.com/taiwancapex/nullcline">the repository</a>, with Node 24 and a Unix shell. It must print the result sha256 above as <code>state_hash</code>.</p>
+    <p>In a clone of <a href="https://github.com/taiwancapex/nullcline">the repository</a>, with Node 22.13 or later and a Unix shell. It must print the result sha256 above as <code>state_hash</code>.</p>
     <pre><code>curl -o entry.bundle "${SITE}${bundle}"
 head -c ${e.decoder_bytes} entry.bundle &gt; decoder.wasm
 tail -c +${e.decoder_bytes + 1} entry.bundle &gt; blob.bin

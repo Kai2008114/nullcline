@@ -165,6 +165,11 @@ export async function verify(task, decoder, blob) {
 }
 
 async function main() {
+  // Without this flag every decoder would seem to crash.
+  if (!process.allowedNodeEnvironmentFlags.has("--permission")) {
+    console.error(`Node 22.13 or later is needed to run a decoder safely; this is ${process.version}`);
+    return 2;
+  }
   let task, decoder, blob;
   try {
     const { values } = parseArgs({

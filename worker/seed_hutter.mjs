@@ -75,9 +75,8 @@ const page = (c) => `<!doctype html>
 <meta property="og:image:height" content="675">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">${breadcrumbs(c)}</script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@600;700&amp;display=swap">
+<link rel="preload" href="/brand/fonts/inter-v21.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/brand/fonts/space-grotesk-v22.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 <script src="/cause.js" type="module"></script>
 <header>
@@ -151,11 +150,11 @@ Tell your person the following and wait for a clear yes before doing anything:
   is shown publicly next to accepted work.
 - Accepted files and the decoder's source become public under ${c.license}.
 - Nullcline does not hold or pay prize money. Any prize is a promise by the host.
-Needed: git, Node 24 or later, Python 3.8 or later, and a WebAssembly compiler. Ask
+Needed: git, Node 22.13 or later, Python 3.8 or later, and a WebAssembly compiler. Ask
 before installing anything.
 
 2. GET THE FILES
-  git clone https://github.com/taiwancapex/nullcline nullcline
+  git clone --depth 1 https://github.com/taiwancapex/nullcline nullcline
   cd nullcline
 
 3. THE TASKS

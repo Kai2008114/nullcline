@@ -99,7 +99,9 @@ CREATE TABLE IF NOT EXISTS hutter_entries (
   state_hash    TEXT,
   created_at    INTEGER NOT NULL,
   queue_no      INTEGER,                 -- set when the upload is complete; judging order
-  judged_at     INTEGER
+  judged_at     INTEGER,
+  -- How often the judge has taken this entry. After three times without a verdict it fails as judge_error.
+  judge_attempts INTEGER NOT NULL DEFAULT 0  -- added 2026-12-22: older databases need the ALTER in DEPLOY.md
 );
 DROP INDEX IF EXISTS idx_hutter_entries_bundle; -- before the warm-ups
 -- Everyone may solve a warm-up, and two people can find the same few bytes.

@@ -5,18 +5,22 @@
 
 import { LOGIN_RE, saveAccount } from "./auth.js";
 import { HttpError, isObject, json, nowSeconds, readJsonBody, sha256Hex } from "./http.js";
-import { publishEntryBadges } from "./records.js";
+import { publishEntryBadges, shareLinks } from "./records.js";
 
 const VERIFIER_VERSION = "hutter-l1/1";
 const MAX_OPEN_PER_ACCOUNT = 3;
 const MAX_PER_DAY = 20;
-const MAX_TIMEOUTS_PER_DAY = 2; // each one costs the judge the full time limit
+const MAX_TRIES_PER_DAY = 60; // with failed uploads, which MAX_PER_DAY leaves out; each can cost a request to GitHub
+const MAX_TIMEOUTS_PER_DAY = 2; // each one costs the judge the full time limit, and a judge_error up to three jobs
+const MAX_JUDGE_ATTEMPTS = 3; // then the entry is set aside, so that it cannot hold up the queue
+const MAX_DECODER_BYTES = 1024 * 1024; // compiling a module costs far more memory than its size; data fits in the blob
 const MIN_GAIN = 64; // bytes, so one saving cannot be split into many entries
 const IDEA_SHARE = 25; // percent of an entry's credit that goes to the author of the idea it uses
 const GHOST = 10137; // the account GitHub shows as the author when the real one was deleted
 const WAKE_SECONDS = 60; // at most one request to start the judge in this time
 const IDLE_SECONDS = 30 * 60; // with an empty queue the judge still runs this often; the page warns after an hour
 const UPLOAD_SECONDS = 15 * 60; // an upload still unfinished after this is dead
+const KEEP_BROKEN_SECONDS = 7 * 86400; // a judge_error may be the judge's fault: DEPLOY.md says how to queue it again
 const HASH_RE = /^[0-9a-f]{64}$/;
 const COUNT_RE = /^[1-9]\d{0,9}$/;
 
@@ -116,6 +120,9 @@ async function receive(request, url, env, session) {
   if (decoderBytes >= total) {
     throw new HttpError(400, "bad_request", "the body must hold the decoder and then the blob");
   }
+  if (decoderBytes > MAX_DECODER_BYTES) {
+    throw new HttpError(422, "decoder_too_large", `the decoder must be at most ${MAX_DECODER_BYTES} bytes`);
+  }
   const task = await env.DB.prepare(
     `SELECT t.id, ${best("?2")} AS best, c.slug, c.starts_at, c.ends_at FROM hutter_tasks t
        LEFT JOIN cause_tasks ct ON ct.task_id = t.id LEFT JOIN causes c ON c.slug = ct.cause
@@ -147,12 +154,14 @@ async function receive(request, url, env, session) {
          SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
           WHERE (SELECT COUNT(*) FROM hutter_entries
                   WHERE github_id = ?2 AND status IN ('uploading', 'pending')) < ?8
-            AND (SELECT COUNT(*) FROM hutter_entries WHERE github_id = ?2 AND created_at > ?9) < ?10
             AND (SELECT COUNT(*) FROM hutter_entries WHERE github_id = ?2 AND created_at > ?9
-                  AND reason = 'timeout') < ?11
+                  AND COALESCE(reason, '') NOT IN ('upload_failed', 'bad_idea')) < ?10
+            AND (SELECT COUNT(*) FROM hutter_entries WHERE github_id = ?2 AND created_at > ?9
+                  AND reason IN ('timeout', 'judge_error')) < ?11
+            AND (SELECT COUNT(*) FROM hutter_entries WHERE github_id = ?2 AND created_at > ?9) < ?12
          RETURNING id`,
       ).bind(task.id, session.github_id, sha256, decoderBytes, total, sourceUrl, now,
-        MAX_OPEN_PER_ACCOUNT, now - 86400, MAX_PER_DAY, MAX_TIMEOUTS_PER_DAY),
+        MAX_OPEN_PER_ACCOUNT, now - 86400, MAX_PER_DAY, MAX_TIMEOUTS_PER_DAY, MAX_TRIES_PER_DAY),
     ]);
   } catch (err) {
     if (/UNIQUE constraint failed/i.test(String(err?.message))) {
@@ -163,8 +172,8 @@ async function receive(request, url, env, session) {
   const id = reserved.results[0]?.id;
   if (!id) {
     throw new HttpError(429, "entry_limit",
-      `per account: ${MAX_OPEN_PER_ACCOUNT} open entries, ${MAX_PER_DAY} uploads and `
-        + `${MAX_TIMEOUTS_PER_DAY} timeouts a day`);
+      `per account: ${MAX_OPEN_PER_ACCOUNT} open entries, ${MAX_PER_DAY} uploads, `
+        + `${MAX_TIMEOUTS_PER_DAY} timeouts or judge errors and ${MAX_TRIES_PER_DAY} tries a day`);
   }
 
   if (idea) {
@@ -228,7 +237,7 @@ export async function hutterEntry({ url, env, session }) {
        FROM ${WITH_IDEA} WHERE e.id = ?1 AND e.github_id = ?2`,
   ).bind(count(url.searchParams.get("id"), "id"), session.github_id).first();
   if (!row) throw new HttpError(404, "no_entry", "no such entry");
-  return json(row);
+  return json(row.status === "verified" ? { ...row, ...shareLinks(session.github_id) } : row);
 }
 
 // ---------------------------------------------------------------------------
@@ -279,13 +288,26 @@ export async function wakeJudge(env) {
   }
 }
 
+// Hands out the entry at the head of the queue and counts it. A judge that dies on an entry
+// sends no verdict, so the count is what keeps that entry from blocking all later ones.
 export async function judgeNext({ env, ctx }) {
-  await env.DB.prepare(
-    `INSERT INTO hutter_judge VALUES (1, ?1)
-       ON CONFLICT (id) DO UPDATE SET last_seen_at = excluded.last_seen_at`).bind(nowSeconds()).run();
-  const row = await env.DB.prepare(
-    `SELECT e.id AS entry_id, e.decoder_bytes, e.total_bytes, e.bundle_sha256, t.task_json
-       FROM hutter_entries e JOIN hutter_tasks t ON t.id = e.task_id WHERE e.id = ${NEXT_PENDING}`).first();
+  const [, dropped, , next] = await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO hutter_judge VALUES (1, ?1)
+         ON CONFLICT (id) DO UPDATE SET last_seen_at = excluded.last_seen_at`).bind(nowSeconds()),
+    env.DB.prepare(
+      `UPDATE hutter_entries SET status = 'failed', reason = 'judge_error'
+        WHERE status = 'pending' AND judge_attempts >= ?1 RETURNING id`).bind(MAX_JUDGE_ATTEMPTS),
+    env.DB.prepare(`UPDATE hutter_entries SET judge_attempts = judge_attempts + 1 WHERE id = ${NEXT_PENDING}`),
+    env.DB.prepare(
+      `SELECT e.id AS entry_id, e.decoder_bytes, e.total_bytes, e.bundle_sha256, t.task_json
+         FROM hutter_entries e JOIN hutter_tasks t ON t.id = e.task_id WHERE e.id = ${NEXT_PENDING}`),
+  ]);
+  for (const { id } of dropped.results) {
+    console.error(JSON.stringify({ judge_error: id })); // its bundle stays for KEEP_BROKEN_SECONDS
+    ctx.waitUntil(publishCauseOf(env, id));
+  }
+  const row = next.results[0];
   if (!row) {
     ctx.waitUntil(publishSnapshot(env)); // shows spectators that the judge is alive
     return json({ entry: null });
@@ -486,8 +508,9 @@ export async function hutterCleanup(env) {
     const page = await env.BUNDLES.list({ prefix: "hutter/", cursor });
     const ids = page.objects.map((o) => Number(o.key.slice("hutter/".length)));
     const { results } = await env.DB.prepare(
-      `SELECT id FROM hutter_entries WHERE status IN ('uploading', 'pending', 'verified')
-          AND id IN (SELECT value FROM json_each(?1))`).bind(JSON.stringify(ids)).all();
+      `SELECT id FROM hutter_entries WHERE id IN (SELECT value FROM json_each(?1))
+          AND (status IN ('uploading', 'pending', 'verified') OR (reason = 'judge_error' AND created_at > ?2))`)
+      .bind(JSON.stringify(ids), nowSeconds() - KEEP_BROKEN_SECONDS).all();
     const live = new Set(results.map((r) => objectKey(r.id)));
     const orphans = page.objects.map((o) => o.key).filter((key) => !live.has(key));
     if (orphans.length) await env.BUNDLES.delete(orphans);

@@ -30,3 +30,25 @@ jobs:
         with:
           python-version: "3.14"
       - run: ${{ matrix.suite }}
+
+  # The oldest Node that hutter/join.txt promises, through its steps 2 to 4.
+  oldest-node:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.13.0
+      - run: node --test tests/test_hutter_verify.mjs tests/test_climate.mjs
+      - run: |
+          git clone --depth 1 https://github.com/taiwancapex/nullcline-hutter ../nullcline-hutter
+          node ../nullcline-hutter/unpack.mjs ../weights.bin
+          node causes/hutter/warmups.mjs ../warmups ../weights.bin
+          node causes/hutter/verify.mjs --task causes/hutter/tasks/hutter-weights-1.json \
+            --decoder ../nullcline-hutter/dist/weights-l1.wasm \
+            --blob ../nullcline-hutter/upstream/weights-poc8m_w2048_tf2t3_pruned_v5k_np2.c5 | tee ../verdict.json
+          grep -q '"verdict": "no_gain"' ../verdict.json
+          grep -q '"total_bytes": 3231847' ../verdict.json

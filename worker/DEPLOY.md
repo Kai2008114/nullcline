@@ -52,6 +52,12 @@ Deploy from a clean checkout of the commit you tested, for example a new `git wo
 `wrangler deploy` publishes every file in `public/`, committed or not.
 
 If `schema.sql` or a seed file changed, load it as in step 3 before `npx wrangler@4 deploy`.
+That never adds a column to a table that exists. A database from before 2026-12-22 needs this
+once, before the deploy; "duplicate column name" means it already has it:
+
+```sh
+npx wrangler@4 d1 execute nullcline --remote --command "ALTER TABLE hutter_entries ADD COLUMN judge_attempts INTEGER NOT NULL DEFAULT 0"
+```
 
 Never load or deploy generated files as a pull request wrote them: run
 `node seed_hutter.mjs && git diff --exit-code` first, and read any change that a cause
@@ -68,6 +74,13 @@ pull request makes outside its own folder and the generated files.
 
 ## Stop or undo
 
+- An entry that the judge took three times without a verdict becomes `failed` with the reason `judge_error`, and the
+  Worker logs `judge_error`. If the judge was at fault, for example during an outage, fix that first. Then put the
+  entry back in its old place; its bundle is kept for seven days after the upload:
+
+  ```sh
+  npx wrangler@4 d1 execute nullcline --remote --command "UPDATE hutter_entries SET status = 'pending', reason = NULL, judge_attempts = 0 WHERE id = ENTRY AND reason = 'judge_error'"
+  ```
 - If the judge token may have leaked, run `node set_judge_token.mjs OWNER/REPO` again. An
   escape from V8 in the decoder sandbox could read it.
 - If `GITHUB_ACTIONS_TOKEN` may have leaked, revoke it on GitHub and store a new one. It can

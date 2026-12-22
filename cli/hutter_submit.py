@@ -5,7 +5,7 @@
         --decoder d.wasm --blob b.bin --source-url https://github.com/you/your-decoder
     python cli/hutter_submit.py --desk URL --status 12
 
-Needs Node 24 or later. Verified bundles and the source link become public, except
+Needs Node 22.13 or later. Verified bundles and the source link become public, except
 for warm-up tasks, which need no source link.
 """
 import argparse
@@ -45,6 +45,8 @@ def main(argv=None):
             print("Credit: %d bytes%s" % (e["credit_bytes"] - e["idea_credit_bytes"],
                   ", and %d for the author of idea #%d" % (e["idea_credit_bytes"], e["idea"])
                   if e["idea_credit_bytes"] else ""))
+        if e.get("profile_url"):
+            print("\nYour public page: %s\nBadge for a GitHub README:\n%s" % (e["profile_url"], e["badge_markdown"]))
         return 0
     if not (a.task and a.decoder and a.blob):
         ap.error("--task, --decoder and --blob are required")

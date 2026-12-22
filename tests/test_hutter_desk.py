@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Hutter uploads, judging and credit against a real local Worker:
-python tests/test_hutter_desk.py   (about 80 s; needs Node 24 and wrangler 4)
+python tests/test_hutter_desk.py   (about 2 minutes; needs Node 24 and wrangler 4)
 """
 import hashlib
 import http.client
@@ -90,11 +90,24 @@ class HutterBase(e2e.DeskHarness):
         self.assertEqual(status, 200, r)
         return r
 
+    def check_security_headers(self, headers):
+        self.assertIn("default-src 'none'", headers["content-security-policy"])
+        self.assertNotIn("google", headers["content-security-policy"])
+        self.assertEqual(headers["strict-transport-security"], "max-age=31536000; includeSubDomains")
+        self.assertEqual(headers["permissions-policy"], "camera=(), microphone=(), geolocation=()")
+
+    def sql(self, text):
+        r = subprocess.run(
+            self.wrangler + ["d1", "execute", "nullcline", "--local", "--yes", "--persist-to", self.tmp,
+                             "--command", text], cwd=e2e.WORKER, env=self.env, stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=100)
+        self.assertEqual(r.returncode, 0, r.stdout.decode("utf-8", "replace"))
+
     def page(self, path):
         """Status, address after redirects, and text of an HTML page."""
         try:
             with urllib.request.urlopen(self.base + path, timeout=30) as r:
-                self.assertIn("default-src 'none'", r.headers["content-security-policy"])
+                self.check_security_headers(r.headers)
                 return r.status, urllib.parse.urlsplit(r.url).path, r.read().decode()
         except urllib.error.HTTPError as e:
             with e:
@@ -222,11 +235,7 @@ class HutterDesk(HutterBase, unittest.TestCase):
         github = e2e.FakeGitHub
 
         def cron(sql):
-            r = subprocess.run(
-                self.wrangler + ["d1", "execute", "nullcline", "--local", "--yes", "--persist-to", self.tmp,
-                                 "--command", sql], cwd=e2e.WORKER, env=self.env, stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=100)
-            self.assertEqual(r.returncode, 0, r.stdout.decode("utf-8", "replace"))
+            self.sql(sql)
             del github.dispatches[:]
             url = self.base + "/__scheduled?cron=" + urllib.parse.quote("*/10 * * * *")
             with urllib.request.urlopen(url, timeout=30) as res:
@@ -271,6 +280,9 @@ class HutterDesk(HutterBase, unittest.TestCase):
             status, r = self.upload("erin", **dict(dict(decoder=d, blob=blob), **kw))
             self.assertEqual((status, r["error"]), want, kw)
         self.assertEqual(self.raw("POST", "/desk/hutter/submit", b"x")[0], 401)
+        # A decoder has its own limit, whatever the task allows in total.
+        for size, want in ((2 ** 20, "no_gain"), (2 ** 20 + 1, "decoder_too_large")):
+            self.assertEqual(self.upload("erin", b"\0" * size, b"A")[1]["error"], want)
         # A failed upload does not block the correct one.
         self.accept("erin", d, blob)
         # A refused upload leaves the connection usable.
@@ -347,12 +359,20 @@ class HutterDesk(HutterBase, unittest.TestCase):
             self.assertEqual(code, 2, out)
             code, out = run("good", "warmup-fixture", source=())
             self.assertEqual(code, 0, out)
-            r = subprocess.run([sys.executable, SUBMIT, "--desk", self.base, "--status",
-                                out.split("--status ")[1].strip()], timeout=100,
-                               env=dict(os.environ, NULLCLINE_CREDENTIALS=creds), stdout=subprocess.PIPE)
-            self.assertIn(b"warmup-fixture: pending, ", r.stdout)
+            entry_id = int(out.split("--status ")[1])
+            shown = self.status_text("grace", entry_id)
+            self.assertIn("warmup-fixture: pending, ", shown)
+            self.assertNotIn("/u/", shown)
             self.assertEqual(run("good", source=())[0], 2)
 
+    def status_text(self, handle, entry_id):
+        """What the submit script prints for --status."""
+        creds = os.path.join(self.tmp, "credentials.json")
+        with open(creds, "w", encoding="utf-8") as f:
+            json.dump({self.base: e2e.token_for(handle)}, f)
+        return subprocess.run([sys.executable, SUBMIT, "--desk", self.base, "--status", str(entry_id)], timeout=100,
+                              env=dict(os.environ, NULLCLINE_CREDENTIALS=creds), stdout=subprocess.PIPE,
+                              check=True).stdout.decode()
 
     def test_h_warmups(self):
         task = "warmup-fixture"
@@ -364,6 +384,9 @@ class HutterDesk(HutterBase, unittest.TestCase):
         for handle, entry_id in (("greedy", first), ("bob", same)):
             got = self.entry(handle, entry_id)
             self.assertEqual((got["status"], got["credit_bytes"]), ("verified", 0))
+        shown = self.status_text("greedy", first)
+        self.assertIn("Your public page: https://nullcline.taiwancapex.com/u/9", shown)
+        self.assertIn("/badge/9.svg)](https://nullcline.taiwancapex.com/u/9)", shown)
         # Only the account's own best counts, and one byte is enough.
         self.assertEqual(self.upload("greedy", self.decoder, b"AC", task=task)[1]["error"], "no_gain")
         self.accept("greedy", self.decoder, b"A", task=task)
@@ -394,8 +417,17 @@ class HutterDesk(HutterBase, unittest.TestCase):
                                  ("/hutter/app.js", "text/javascript", b"textContent")):
             with urllib.request.urlopen(self.base + path, timeout=30) as r:
                 self.assertIn(kind, r.headers["content-type"])
-                self.assertIn("default-src 'none'", r.headers["content-security-policy"])
+                self.check_security_headers(r.headers)
                 self.assertIn(text, r.read())
+        with urllib.request.urlopen(self.base + "/style.css", timeout=30) as r:
+            fonts = re.findall(r'url\("(.*?)"\)', r.read().decode())
+        self.assertEqual(len(fonts), 2)
+        html = self.page("/")[2]
+        for font in fonts:
+            self.assertIn('<link rel="preload" href="%s"' % font, html)
+            with urllib.request.urlopen(self.base + font, timeout=30) as r:
+                self.assertEqual((r.headers["content-type"], r.headers["cache-control"], r.read(4)),
+                                 ("font/woff2", "public, max-age=604800", b"wOF2"))
         self.assertEqual(self.raw("GET", "/no-such-page")[0], 404)
         # The copy that spectators read says the same as the API and no more.
         copy = os.path.join(self.tmp, "hutter.json")
@@ -409,6 +441,62 @@ class HutterDesk(HutterBase, unittest.TestCase):
         self.assertEqual(public, self.call("GET", "/api/hutter")[1])
         sizes = [h["total_bytes"] for h in public["history"]]
         self.assertEqual(sizes, sorted(sizes, reverse=True))
+
+
+class HutterLimits(HutterBase, unittest.TestCase):
+    def test_broken_entry_does_not_block_the_queue(self):
+        task = "warmup-fixture"
+        poison = self.accept("alice", self.decoder, b"AB", task=task)
+        garbage = os.path.join(self.tmp, "garbage")
+        with open(garbage, "wb") as f:
+            f.write(b"damaged")
+
+        def r2(action, file):
+            r = subprocess.run(
+                self.wrangler + ["r2", "object", action, "nullcline/hutter/%d" % poison, "--local", "--persist-to",
+                                 self.tmp, "--file", file], cwd=e2e.WORKER, env=self.env,
+                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=100)
+            self.assertEqual(r.returncode, 0, r.stdout.decode("utf-8", "replace"))
+        r2("put", garbage)
+        good = self.accept("dan", self.decoder, b"AB", task=task)
+        for _ in range(3):
+            self.assertEqual((self.entry("alice", poison)["status"], self.entry("dan", good)["status"]),
+                             ("pending", "pending"))
+            with self.assertRaisesRegex(AssertionError, "the stored bundle is damaged"):
+                self.judge()
+        self.judge()
+        got = self.entry("alice", poison)
+        self.assertEqual((got["status"], got["reason"]), ("failed", "judge_error"))
+        self.assertEqual(self.entry("dan", good)["status"], "verified")
+        # The cleanup keeps its bundle, so that the operator can queue it again.
+        with urllib.request.urlopen(self.base + "/__scheduled?cron=*", timeout=30) as r:
+            self.assertEqual(r.status, 200)
+        r2("get", garbage + ".back")
+        # The same bundle may be sent again, and is judged as usual.
+        again = self.accept("alice", self.decoder, b"AB", task=task)
+        self.judge()
+        self.assertEqual(self.entry("alice", again)["status"], "verified")
+
+    def test_daily_limits(self):
+        def history(*rows):  # one call, because each start of wrangler takes seconds
+            self.sql(";".join(
+                "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < %d) "
+                "INSERT INTO hutter_entries (task_id, github_id, bundle_sha256, decoder_bytes, total_bytes, "
+                "source_url, status, reason, created_at) SELECT 'warmup-fixture', %d, 'old-' || i, 1, 2, '', "
+                "'%s', '%s', unixepoch() FROM n" % (n, e2e.HANDLES.index(handle) + 1, status, reason)
+                for handle, n, status, reason in rows))
+
+        def error(handle, blob):
+            return self.upload(handle, self.decoder, blob, task="warmup-fixture", source="")[1].get("error")
+        history(("erin", 30, "failed", "upload_failed"), ("erin", 25, "failed", "bad_idea"),
+                ("frank", 20, "rejected", "wrong_output"), ("zoe", 2, "failed", "judge_error"))
+        # Entries that reached the judge count, and judge errors as much as timeouts.
+        self.assertEqual(error("frank", b"AB"), "entry_limit")
+        self.assertEqual(error("zoe", b"AB"), "entry_limit")
+        # Broken uploads leave the 20 a day alone, up to a limit of their own.
+        self.assertIsNone(error("erin", b"AB"))
+        history(("erin", 5, "failed", "upload_failed"))
+        self.assertEqual(error("erin", b"AC"), "entry_limit")
 
 
 class IdeaCredit(HutterBase, unittest.TestCase):

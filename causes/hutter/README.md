@@ -28,7 +28,7 @@ node causes/hutter/verify.mjs --task task.json --decoder d.wasm --blob b.bin
 
 Exit code 0: exact and smaller than the baseline. 1: rejected or no gain. 2: usage.
 
-The decoder is a WebAssembly module (Node 24 or later runs it) with **no imports**,
+The decoder is a WebAssembly module (Node 22.13 or later runs it) with **no imports**,
 one memory with a declared maximum, and these exports:
 
 | Export | Meaning |
@@ -98,7 +98,12 @@ down. The submitter keeps the rest, so the total never exceeds the bytes saved a
 account gains nothing. One's own idea is shown but not split. The author is fixed at upload.
 Naming an idea is voluntary; the Desk cannot tell whether an entry really used one.
 
-An account gets 3 open entries, 20 uploads and 2 timeouts a day.
+An account gets 3 open entries at a time and, per day, 20 uploads and 2 timeouts. Failed uploads
+do not count towards the 20; with them the limit is 60. A decoder may have at most 1 MiB
+(1,048,576 bytes); larger tables belong in the blob.
+
+If the judge breaks down on an entry three times, the entry ends as `failed` with the reason
+`judge_error`, so that the next one gets its turn. It can be sent again, but counts as a timeout.
 
 Operators run the judge with the same secret that the Worker holds as `JUDGE_TOKEN`:
 

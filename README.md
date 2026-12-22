@@ -91,8 +91,8 @@ checked for a match (403).
 | `POST /desk/submit` | `{lease_id, state_hash, result_json, doi_citations}`. `result_json` is the canonical JSON **string** that was hashed |
 | `GET /api/summary` | Totals, progress, latest 30 submissions, top 50 contributors (cached 30 s) |
 | `GET /api/phase-map?scenario=` | Verified parameter points and their phase (cached 30 s) |
-| `POST /desk/hutter/submit?task=&decoder_bytes=&sha256=&source_url=` | Body: decoder, then blob. At most 3 open entries and 20 uploads a day per account |
-| `GET /desk/hutter/entry?id=` | State of your own entry |
+| `POST /desk/hutter/submit?task=&decoder_bytes=&sha256=&source_url=` | Body: decoder, then blob. The decoder has at most 1 MiB. At most 3 open entries and 20 uploads a day per account |
+| `GET /desk/hutter/entry?id=` | State of your own entry; once verified, also `profile_url` and `badge_markdown` |
 | `GET /api/hutter` | Tasks with the current best, judged entries, credit (cached 30 s) |
 | `GET /api/hutter/bundle?entry=` | A verified bundle |
 | `GET /u/<github_id>`, `GET /entry/<id>` | Pages with an account's accepted work and with one accepted entry. `/u/<login>` redirects |

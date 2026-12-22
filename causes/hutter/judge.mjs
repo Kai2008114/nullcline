@@ -1,6 +1,7 @@
 // Judge: takes pending bundles from the Desk, verifies them and reports back.
 //   NULLCLINE_JUDGE_TOKEN=... node causes/hutter/judge.mjs --desk https://...
-// Runs until the queue is empty. If it stops halfway, the entry stays pending.
+// Runs until the queue is empty. If it stops halfway, the entry stays pending and the
+// next run takes it again; after three such runs the Desk sets it aside as judge_error.
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { Rejected, sha256, verify } from "./verify.mjs";
