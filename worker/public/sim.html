@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evolution and ecology phase maps | Nullcline</title>
+<meta name="description" content="Phase maps of two simple population models, filled in cell by cell by independent runs that agree exactly. Illustrative constants, not forecasts.">
+<link rel="canonical" href="https://nullcline.taiwancapex.com/sim">
+<link rel="icon" type="image/png" href="/brand/icon-64.png">
+<link rel="apple-touch-icon" href="/brand/icon-180.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Nullcline">
+<meta property="og:title" content="Where populations hold, shift or collapse">
+<meta property="og:description" content="Phase maps of two simple population models. Illustrative constants, not forecasts.">
+<meta property="og:url" content="https://nullcline.taiwancapex.com/sim">
+<meta property="og:image" content="https://nullcline.taiwancapex.com/brand/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="675">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Nullcline","item":"https://nullcline.taiwancapex.com/"},{"@type":"ListItem","position":2,"name":"Phase maps","item":"https://nullcline.taiwancapex.com/sim"}]}</script>
+<link rel="stylesheet" href="/style.css">
+<script src="/sim/app.js" type="module"></script>
+<header>
+  <a class="brand" href="/"><picture><source srcset="/brand/logo-dark.png" media="(prefers-color-scheme: dark)"><img src="/brand/logo-light.png" alt="Nullcline" width="136" height="36"></picture></a>
+  <nav aria-label="Main">
+    <a href="/hutter">Hutter Prize</a>
+    <a href="/sim" aria-current="page">Phase maps</a>
+    <a class="wide" href="https://taiwancapex.com/">TaiwanCapex</a>
+  </nav>
+</header>
+<main>
+  <h1>Where populations hold, shift or collapse</h1>
+  <p class="lead">Each cell is one simulation with its own settings. It gets a colour once two GitHub accounts have run it and got exactly the same result.</p>
+  <p class="notice"><strong>Not a forecast.</strong> The models use standard population-genetics and ecology theory with illustrative, uncalibrated constants. They explore qualitative regimes and are not forecasts about Mars settlers or real oceans.</p>
+
+  <div class="tabs pick" id="scenarios" role="tablist" aria-label="Scenario">
+    <button type="button" role="tab" aria-controls="map-panel" data-value="mars-038g-human" aria-selected="true">Mars 0.38g Human<small id="count-mars-038g-human">100 cells</small></button>
+    <button type="button" role="tab" aria-controls="map-panel" data-value="ocean-plus4c" aria-selected="false">Ocean +4°C<small id="count-ocean-plus4c">100 cells</small></button>
+  </div>
+  <div class="explorer" id="map-panel" role="tabpanel" aria-label="Phase map">
+    <div>
+      <p id="about"></p>
+      <ul class="legend" id="legend"></ul>
+      <div class="maps" id="maps"></div>
+    </div>
+    <aside class="inspector" aria-live="polite">
+      <h2 id="cell-title">Pick a cell</h2>
+      <dl class="facts" id="cell-facts"></dl>
+    </aside>
+  </div>
+  <p class="pulse off" id="status" role="status">Loading results</p>
+  <details>
+    <summary>Verified cells as a table</summary>
+    <div class="scroll"><table id="points">
+      <thead><tr></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <p class="soft" id="points-empty">No cell of this map is verified yet.</p>
+  </details>
+
+  <section id="run">
+    <h2>Fill in a cell</h2>
+    <p>The worker needs git and Python 3.8 or later. It signs you in with GitHub without asking for permissions, runs three open cells on your computer and sends the results. Your GitHub login is shown next to them.</p>
+    <pre><code>git clone https://github.com/Kai2008114/nullcline
+cd nullcline
+python cli/nullcline_worker.py --desk https://nullcline.taiwancapex.com --max-tasks 3</code></pre>
+  </section>
+</main>
+<footer>
+  <p>The model sources are listed in the <a href="https://github.com/Kai2008114/nullcline#model-sources">README</a>. Nullcline is an independent open-source project hosted by <a href="https://taiwancapex.com/">TaiwanCapex</a>.</p>
+</footer>
+</html>
