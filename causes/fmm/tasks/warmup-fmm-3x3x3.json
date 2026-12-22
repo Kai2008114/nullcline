@@ -1,0 +1,8 @@
+{
+  "id": "warmup-fmm-3x3x3",
+  "n": [3, 3, 3],
+  "ring": "ZT",
+  "baseline_rank": 23,
+  "baseline_additions": null,
+  "source": "https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/ranks.md"
+}

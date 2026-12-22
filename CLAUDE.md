@@ -26,6 +26,8 @@ Read `README.md` first for what the API and the scoring do.
 | `worker/public/hutter/tracks.js`, `attack.txt`, `research.txt`, `audit.txt` | Which track the page suggests, by fixed rules; each guide builds on the numbered steps of `join.txt`, so renumber them together |
 | `worker/DEPLOY.md`, `worker/set_judge_token.mjs` | First deploy, checks, rollback; creates the judge secret |
 | `cli/hutter_submit.py` | Verifies a bundle locally and uploads it |
+| `causes/fmm/` | Cause, not open yet: `verify.mjs` checks matrix multiplication schemes exactly (rank, additions); tasks and spec in its README |
+| `tests/test_fmm_verify.mjs`, `tests/fmm_fixture.mjs` | That verifier; the fixture's catalogue schemes are MIT data with Perminov's notice |
 | `tests/test_hutter_verify.mjs` | Cheating and corruption tests for that verifier; decoders are assembled by hand in `tests/wasm_fixture.mjs` |
 | `tests/test_hutter_desk.py` | Upload, judging and credit against a local Worker |
 | `cli/nullcline_worker.py` (292) | Contributor worker: sign-in, lease, run, heartbeat, submit |
@@ -36,6 +38,7 @@ Read `README.md` first for what the API and the scoring do.
 python tests/test_e2e.py                 # all of it, about 35 s; needs Node + wrangler 4
 python tests/test_e2e.py Test3Desk       # the server tests alone
 node --test tests/test_hutter_verify.mjs # Hutter verifier, about 4 s
+node --test tests/test_fmm_verify.mjs    # FMM verifier, about 15 s
 node --test tests/test_hutter_tracks.mjs # track rules and guides, under 1 s
 python tests/test_hutter_desk.py         # Hutter on the Desk, about 80 s; suites can run in parallel
 python sim/engine.py --scenario ocean-plus4c --params - --seed 42 < params.json
@@ -95,6 +98,9 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
 - `playwright` is not used here. Tests talk to the Worker over plain HTTP.
 
 ## Not done yet
+
+- FMM (`causes/fmm/`): verifier only. The Desk has no entry kind for schemes, so the folder has no
+  `cause.json` (with one, `seed_hutter.mjs` would read its tasks as Hutter tasks and fail).
 
 - Hutter: `.github/workflows/judge.yml` runs the judge when `wakeJudge` in the Desk starts it (upload, or a
   10-minute check; secret `GITHUB_ACTIONS_TOKEN`), with GitHub's schedule as fallback, while the repository
