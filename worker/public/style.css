@@ -168,7 +168,7 @@ tr.skeleton td { height: 4.2rem; vertical-align: middle; }
 .agent { min-height: 15.5rem; } /* common.js fills it, so keep its room */
 .agent.with-commands { min-height: 18.5rem; }
 .copy { min-width: 7rem; } /* room for "Copied" */
-.tracks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; border: 0; margin: 0 0 1rem; padding: 0; }
+.tracks { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .75rem; border: 0; margin: 0 0 1rem; padding: 0; }
 .tracks legend { padding: 0; margin-bottom: .5rem; font-weight: 600; }
 .tracks label { display: grid; grid-template-columns: auto 1fr; gap: .25rem .6rem; align-content: start; align-items: center; border: 2px solid color-mix(in srgb, var(--page) 35%, transparent); border-radius: 6px; padding: .8rem; cursor: pointer; }
 .tracks label:has(:checked) { border-color: var(--page); }
@@ -202,6 +202,8 @@ th { text-align: left; font-weight: 600; }
 th, td { padding: .45rem 1rem .45rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
 table ~ p, .scroll ~ p, button + p { margin-top: 1rem; }
 .copy-note:empty { display: none; }
+#warmup-table td:first-child { min-width: 10rem; }
+#warmup-table td:nth-child(5) { min-width: 9rem; overflow-wrap: anywhere; }
 .spec { margin: 0; }
 .spec summary { padding: 0; }
 .spec summary span { display: block; padding-left: 1rem; }
@@ -290,8 +292,7 @@ pre { overflow-x: auto; margin: 0 0 1rem; padding: 1rem; background: var(--sheet
   .inspector { position: static; }
   .split { grid-template-columns: 1fr; gap: 3rem; }
   .steps { grid-template-columns: 1fr; gap: .75rem; }
-  .tracks { grid-template-columns: 1fr; }
-  #tracks { min-height: 29rem; }
+  #tracks { min-height: 38.25rem; }
   .agent { min-height: 24.75rem; }
   .agent.with-commands { min-height: 34.25rem; }
   #track-why, .meter + p { min-height: 4.8em; }
@@ -307,6 +308,10 @@ pre { overflow-x: auto; margin: 0 0 1rem; padding: 1rem; background: var(--sheet
   #warmup-table :is(th, td):nth-child(2) { grid-column: 2; }
   #warmup-table :is(th, td):nth-child(3) { grid-column: 3; }
   #warmup-table :is(th, td):nth-child(4) { grid-column: 4; }
+  #warmup-table td:first-child { min-width: 0; }
+  #warmup-table th:nth-child(5), #warmup-table td.nobody { display: none; }
+  #warmup-table td:nth-child(5) { grid-column: 1 / -1; padding: 0 0 .6rem 1rem; }
+  #warmup-table td:nth-child(5)::before { content: "Held by "; }
   #warmup-table .skeleton td, #warmup-table td:has([open]) { grid-column: 1 / -1; }
   #entry-table thead { display: none; }
   #entry-table tr { display: grid; grid-template-columns: 1fr auto; padding: .6rem 0; border-bottom: 1px solid var(--line); }

@@ -34,6 +34,12 @@ export function svg(tag, attributes, text) {
   return node;
 }
 
+// "Claude Code, Opus 5.6" under a handle: what the submitter says made the entry.
+export function madeWith(agent, model) {
+  const text = [agent, model].filter(Boolean).join(", ");
+  return text ? [el("br"), el("span", { className: "soft made", textContent: text })] : [];
+}
+
 async function get(url) {
   const res = await fetch(url, { credentials: "omit" });
   if (!res.ok) throw new Error(`${url}: ${res.status}`);

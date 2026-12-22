@@ -16,7 +16,8 @@
     {
       "title": "General-purpose compressors on the unpacked weights",
       "text": "All of them lose to the 3,231,847-byte baseline. Brotli 11 reaches 3,349,517 bytes, xz 9e 3,593,404, bzip2 9 3,695,946 and zstd 22 3,733,345, before counting a decoder.",
-      "source": null
+      "source": null,
+      "by": "taiwancapex"
     },
     {
       "title": "Hand-tuning the classical context models",

@@ -1,6 +1,6 @@
 // Live numbers of a hosted cause. Text from contributors is only ever inserted
 // as text, never as HTML.
-import { $, agentCard, bytes, el, everyMinute, now, when } from "/common.js";
+import { $, agentCard, bytes, el, everyMinute, madeWith, now, when } from "/common.js";
 
 const slug = document.querySelector("main").dataset.slug;
 const LIVE = location.hostname === "nullcline.taiwancapex.com"
@@ -40,7 +40,7 @@ async function refresh() {
     fill("tasks", data.tasks.map((t) => [t.id, t.baseline_bytes, t.best_bytes, t.pending]), "No tasks yet.");
     fill("board", data.leaderboard.map((r) => [`@${r.handle}`, r.verified_entries + r.warmups, r.credit_bytes]),
       "Nothing has been accepted yet.");
-    fill("entries", data.entries.map((e) => [when(e.judged_at), `@${e.handle}`, e.task_id, result(e),
+    fill("entries", data.entries.map((e) => [when(e.judged_at), el("span", {}, `@${e.handle}`, ...madeWith(e.agent, e.model)), e.task_id, result(e),
       e.total_bytes ?? ""]), "No entry has been checked yet.");
     loaded = true;
     $("freshness").replaceChildren("Updated ", when(now()), ". Refreshes every minute.");

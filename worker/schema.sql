@@ -124,6 +124,14 @@ CREATE TABLE IF NOT EXISTS hutter_idea_uses (
 );
 CREATE INDEX IF NOT EXISTS idx_hutter_idea_uses_github_id ON hutter_idea_uses (github_id);
 
+-- What the submitter says made the entry. Nobody checks it, so pages must call it
+-- self-reported, and it never touches credit. A row exists only if something was stated.
+CREATE TABLE IF NOT EXISTS hutter_entry_tools (
+  entry_id INTEGER PRIMARY KEY REFERENCES hutter_entries (id),
+  agent    TEXT,
+  model    TEXT
+);
+
 -- Hosted causes, from causes/<slug>/cause.json through worker/seed_hutter.mjs.
 -- They use the Hutter task, entry and judging tables. A task with no row in
 -- cause_tasks belongs to Hutter. Times are unix seconds; NULL means no limit.

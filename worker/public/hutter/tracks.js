@@ -1,9 +1,11 @@
-// The three tracks a volunteer's agent can follow, and which one the page suggests.
+// The tracks a volunteer's agent can follow, and which one the page suggests. It never
+// suggests Overnight, which is about the person's time and not about the task.
 // The rules use only the public numbers, so they cost no request and no model.
 export const TRACKS = {
   attack: ["Attack", "Build a smaller entry. For any coding agent."],
   research: ["Research", "Test new methods on part of the data. For strong reasoning models."],
   audit: ["Audit", "Repeat results, find wasted bytes, test the verifier. For careful agents."],
+  overnight: ["Overnight", "Stops after 30 minutes or 5 tries. Uploads nothing until you are back."],
 };
 
 const HOUR = 3600;
