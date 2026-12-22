@@ -148,6 +148,15 @@ tr.skeleton td { height: 4.2rem; vertical-align: middle; }
 .join { background: var(--ink); color: var(--page); padding: 1.75rem; margin-top: 3rem; border-radius: 0 12px 12px 0; }
 .join p { margin-bottom: .75rem; }
 .join code { display: block; font: 1rem/1.5 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; margin: 0 0 1rem; }
+.tracks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; border: 0; margin: 0 0 1rem; padding: 0; }
+.tracks legend { padding: 0; margin-bottom: .5rem; font-weight: 600; }
+.tracks label { display: grid; grid-template-columns: auto 1fr; gap: .25rem .6rem; align-content: start; align-items: center; border: 2px solid color-mix(in srgb, var(--page) 35%, transparent); border-radius: 6px; padding: .8rem; cursor: pointer; }
+.tracks label:has(:checked) { border-color: var(--page); }
+.tracks input { width: 1.1rem; height: 1.1rem; margin: 0; accent-color: var(--strip); color-scheme: light; }
+.tracks em, .tracks span { grid-column: 1 / -1; }
+.tracks em { justify-self: start; font-style: normal; font-size: .9rem; font-weight: 600; background: var(--page); color: var(--ink); border-radius: 4px; padding: .05rem .5rem; }
+.tracks em[hidden] { display: none; }
+#track-why:empty { display: none; }
 .join :focus-visible { outline-color: var(--page); }
 .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; list-style: none; margin: 0 0 1.5rem; padding: 0; counter-reset: step; }
 .steps li { counter-increment: step; border-top: 2px solid currentColor; padding-top: .5rem; }
@@ -260,6 +269,7 @@ pre { overflow-x: auto; margin: 0 0 1rem; padding: 1rem; background: var(--sheet
   .inspector { position: static; }
   .split { grid-template-columns: 1fr; gap: 3rem; }
   .steps { grid-template-columns: 1fr; gap: .75rem; }
+  .tracks { grid-template-columns: 1fr; }
   .goal-line { left: calc(100% * var(--share)); }
   .row { grid-template-columns: 1fr; gap: .1rem; margin-bottom: .7rem; }
   .row .what { grid-template-columns: 5.9rem 5.1rem 5.3rem; font-size: .9rem; }

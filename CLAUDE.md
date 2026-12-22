@@ -21,6 +21,7 @@ Read `README.md` first for what the API and the scoring do.
 | `causes/hutter/` | Cause #1. `verify.mjs` checks L1 submissions, `run-decoder.mjs` is its sandboxed child, `judge.mjs` works off the Desk's queue; spec in its README |
 | `causes/hutter/warmups.mjs`, `causes/hutter/starter/` | Target files of the warm-up tasks; a Rust decoder to start from |
 | `worker/public/` | Static pages (`index`, `hutter`, `sim`; helpers they share in `common.js`), `hutter/join.txt`, `hutter/site.json` (records, dead ends, `open` switch) |
+| `worker/public/hutter/tracks.js`, `attack.txt`, `research.txt`, `audit.txt` | Which track the page suggests, by fixed rules; each guide builds on the numbered steps of `join.txt`, so renumber them together |
 | `worker/DEPLOY.md`, `worker/set_judge_token.mjs` | First deploy, checks, rollback; creates the judge secret |
 | `cli/hutter_submit.py` | Verifies a bundle locally and uploads it |
 | `tests/test_hutter_verify.mjs` | Cheating and corruption tests for that verifier; decoders are assembled by hand in `tests/wasm_fixture.mjs` |
@@ -33,6 +34,7 @@ Read `README.md` first for what the API and the scoring do.
 python tests/test_e2e.py                 # all of it, about 35 s; needs Node + wrangler 4
 python tests/test_e2e.py Test3Desk       # the server tests alone
 node --test tests/test_hutter_verify.mjs # Hutter verifier, about 4 s
+node --test tests/test_hutter_tracks.mjs # track rules and guides, under 1 s
 python tests/test_hutter_desk.py         # Hutter on the Desk, about 80 s; suites can run in parallel
 python sim/engine.py --scenario ocean-plus4c --params - --seed 42 < params.json
 python worker/seed_tasks.py              # rewrite worker/seed.sql and public/sim/grid.json
@@ -70,6 +72,7 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
   in `worker/src/hutter.js` too.
 - A pending Hutter entry may show its handle, task and time, never its size, hash or source: a
   copy could be credited first. Warm-up solutions (`warmup-*` ids) are never published.
+- Research and audits earn no credit yet; only accepted entries do. No page may promise otherwise.
 - A published task file never changes; make a new id, then run `node worker/seed_hutter.mjs`.
 - The handle always comes from the session token. A client-supplied `handle` is only
   compared against it.

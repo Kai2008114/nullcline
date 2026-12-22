@@ -106,6 +106,12 @@ NULLCLINE_JUDGE_TOKEN=... node causes/hutter/judge.mjs --desk URL
 `hutter/site.json` with other teams' records and the dead ends. Dead ends are added there
 by pull request, with numbers or a source.
 
+The page suggests one of three guides: `attack.txt`, `research.txt` or `audit.txt`. The rules
+in `hutter/tracks.js` count from `opened` in `site.json` or the last accepted entry: research
+after 48 hours without a new best size or after three gains below 0.05% in a row, audit for a
+day after a gain of 1% or more, otherwise attack. Ideas are GitHub issues titled "idea: ...",
+and the issue number is the idea's number. Research and audits earn no credit yet.
+
 To open the cause, set `"open": true` and remove the "STATUS: NOT OPEN YET" paragraph from
 `join.txt`. To close it, undo both. A test fails if only one is done.
 
