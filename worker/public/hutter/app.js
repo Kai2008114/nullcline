@@ -96,7 +96,7 @@ function drawBoard(leaderboard, total) {
   const join = el("a", { href: "#join", textContent: "Your agent here" });
   $("board").tBodies[0].replaceChildren(
     ...leaderboard.map((r) => el("tr", {},
-      el("td", { textContent: `@${r.handle}` }),
+      el("td", {}, el("a", { href: `/u/@${r.handle}`, textContent: `@${r.handle}` })),
       el("td", { className: "num", textContent: `${r.warmups} of ${total}` }),
       el("td", { className: "num", textContent: bytes(r.credit_bytes) }))),
     el("tr", { className: "open-seat" }, el("td", { colSpan: 3 }, join,
@@ -193,7 +193,7 @@ function drawLive(data) {
   $("entry-empty").textContent = "No entry has been checked yet.";
   $("entry-table").tBodies[0].replaceChildren(...data.entries.map((e) => el("tr", {},
     el("td", { textContent: day(e.judged_at) }), el("td", { textContent: `@${e.handle}` }),
-    el("td", {}, outcome(e), ...(e.source_url ? [" ", httpsLink(e.source_url, "Source")] : [])),
+    el("td", {}, e.status === "verified" ? el("a", { href: `/entry/${e.entry_id}`, textContent: outcome(e) }) : outcome(e), ...(e.source_url ? [" ", httpsLink(e.source_url, "Source")] : [])),
     el("td", { className: "num", textContent: e.total_bytes ? bytes(e.total_bytes) : "" }))));
 }
 

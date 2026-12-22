@@ -9,10 +9,12 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import urllib.error
 import urllib.parse
 import urllib.request
+from xml.etree import ElementTree
 
 import test_e2e as e2e
 
@@ -138,6 +140,8 @@ class HutterDesk(e2e.DeskHarness, unittest.TestCase):
         self.assertGreater(public["judge_seen_at"], 0)
         self.assertIsNone(next(e for e in public["entries"] if e["entry_id"] == wrong)["source_url"])
 
+        self.check_records(first, (worse, wrong), total)
+
         # Moving blob bytes into the decoder must neither earn credit by itself nor
         # take credit away from the next honest entry.
         stuffed = padded(self.decoder, total - 64 - len(self.decoder) - 1)
@@ -148,6 +152,48 @@ class HutterDesk(e2e.DeskHarness, unittest.TestCase):
         board = {r["handle"]: r["credit_bytes"] for r in self.call("GET", "/api/hutter")[1]["leaderboard"]}
         self.assertEqual(board, {"alice": credit, "carol": 128,
                                  "dan": 2 * (total - 64 - len(self.decoder) - 400)})
+
+    def page(self, path):
+        """Status, address after redirects, and text of an HTML page."""
+        try:
+            with urllib.request.urlopen(self.base + path, timeout=30) as r:
+                self.assertIn("default-src 'none'", r.headers["content-security-policy"])
+                return r.status, urllib.parse.urlsplit(r.url).path, r.read().decode()
+        except urllib.error.HTTPError as e:
+            with e:
+                return e.code, path, e.read().decode()
+
+    def badge(self, github_id):
+        time.sleep(1)  # written after the reply to the judge; reading a missing object can hang wrangler
+        path = os.path.join(self.tmp, "badge.svg")
+        r = subprocess.run(
+            self.wrangler + ["r2", "object", "get", "nullcline-public/badge/%d.svg" % github_id, "--local",
+                             "--persist-to", self.tmp, "--file", path], cwd=e2e.WORKER, env=self.env,
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=100)
+        self.assertEqual(r.returncode, 0, r.stdout.decode("utf-8", "replace"))
+        with open(path, encoding="utf-8") as f:
+            return ElementTree.fromstring(f.read()).get("aria-label")
+
+    def check_records(self, first, hidden, total):
+        saved = 1000 - total
+        status, _, html = self.page("/entry/%d" % first)
+        self.assertEqual(status, 200)
+        got = self.entry("alice", first)
+        for text in ("%d bytes smaller" % saved, "from 1,000 to %d bytes" % total, got["state_hash"], SOURCE,
+                     "%d bytes: %d saved, and the file counts 2 times" % (2 * saved, saved), "Smallest so far",
+                     "head -c %d " % got["decoder_bytes"], "permanent id 1<"):
+            self.assertIn(text, html)
+        for path in ["/entry/%d" % n for n in hidden] + ["/entry/0", "/entry/x", "/entry/", "/entry/9999"]:
+            self.assertEqual(self.page(path)[0], 404, path)
+        for path in ("/u/1", "/u/alice", "/u/Alice", "/u/@alice"):
+            status, final, html = self.page(path)
+            self.assertEqual((status, final), (200, "/u/1"), path)
+        self.assertIn('href="/entry/%d"' % first, html)
+        self.assertIn("/badge/1.svg)](https://nullcline.taiwancapex.com/u/1)", html)
+        # No accepted work, no page and no hint that the account exists.
+        for path in ("/u/2", "/u/999", "/u/", "/u/a%3Cb"):
+            self.assertEqual(self.page(path)[0], 404, path)
+        self.assertEqual(self.badge(1), "Nullcline: 1 record \u00b7 %d bytes saved" % (2 * saved))
 
     def test_b_bad_uploads(self):
         d, blob = self.decoder, b"A" * 300
@@ -269,6 +315,9 @@ class HutterDesk(e2e.DeskHarness, unittest.TestCase):
                          (True, 4, len(self.decoder) + 1, None))  # these three and grace, from test_d
         board = {r["handle"]: (r["warmups"], r["credit_bytes"], r["verified_entries"]) for r in after["leaderboard"]}
         self.assertEqual([board[h] for h in ("greedy", "bob", "mallory")], [(1, 0, 0)] * 3)
+        self.assertEqual(self.badge(9), "Nullcline: 1 warm-up solved")
+        self.assertEqual(self.page("/entry/%d" % first)[0], 404)
+        self.assertNotIn("/entry/", self.page("/u/9")[2])
         # Solutions stay private, and the main task's lists do not change.
         self.assertEqual(self.raw("GET", "/api/hutter/bundle?entry=%d" % first)[0], 404)
         self.assertEqual((after["entries"], after["history"]), (before["entries"], before["history"]))

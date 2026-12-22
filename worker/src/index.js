@@ -8,6 +8,7 @@ import {
 import {
   hutterBundle, hutterCleanup, hutterEntry, hutterSubmit, hutterSummary, judgeBundle, judgeNext, judgeVerdict, requireJudge,
 } from "./hutter.js";
+import { entryPage, profilePage, publishTaskBadges, refreshRecentBadges } from "./records.js";
 
 const LEASE_SECONDS = 20 * 60;
 const MAX_LEASE_LIFETIME = 24 * 3600; // renewals stop here, so no task is held forever
@@ -182,7 +183,7 @@ function evidenceParams(task, result) {
   });
 }
 
-async function deskSubmit(request, env, session) {
+async function deskSubmit(request, env, ctx, session) {
   const body = await readJsonBody(request);
   checkHandle(body.handle, session);
   const { github_id: githubId } = session;
@@ -295,6 +296,7 @@ async function deskSubmit(request, env, session) {
   ).bind(task.id, stateHash).first();
   const consensus = state.status === "verified" ? "verified"
     : state.agreeing < state.submissions ? "disputed" : "pending";
+  if (consensus === "verified") ctx.waitUntil(publishTaskBadges(env, task.id, stateHash));
   return json({
     accepted: true,
     task_id: task.id,
@@ -401,7 +403,7 @@ const ROUTES = {
   "/auth/logout": ["POST", "member", ({ env, session }) => authLogout(session, env)],
   "/desk/next": ["GET", "member", ({ url, env, session }) => deskNext(url, env, session)],
   "/desk/beat": ["POST", "member", ({ url, env, session }) => deskBeat(url, env, session)],
-  "/desk/submit": ["POST", "member", ({ request, env, session }) => deskSubmit(request, env, session)],
+  "/desk/submit": ["POST", "member", ({ request, env, ctx, session }) => deskSubmit(request, env, ctx, session)],
   "/desk/hutter/submit": ["POST", "member", hutterSubmit],
   "/desk/hutter/entry": ["GET", "member", hutterEntry],
   "/judge/hutter/next": ["GET", "judge", judgeNext],
@@ -412,6 +414,15 @@ const ROUTES = {
   "/api/summary": ["GET", "public", (c) => cached(c, apiSummary)],
   "/api/phase-map": ["GET", "public", (c) => cached(c, apiPhaseMap)],
 };
+
+// Paths that end in an id. All are public.
+const PAGES = [["/u/", profilePage], ["/entry/", entryPage]];
+
+function findRoute(path) {
+  if (Object.hasOwn(ROUTES, path)) return ROUTES[path];
+  const page = PAGES.find(([prefix]) => path.startsWith(prefix));
+  return page ? ["GET", "public", page[1]] : null;
+}
 
 async function authorize(access, request, env) {
   if (access === "login") await rateLimit(env.LOGIN_LIMITER, clientNetwork(request));
@@ -429,6 +440,7 @@ async function authorize(access, request, env) {
 
 export default {
   async scheduled(controller, env) {
+    await refreshRecentBadges(env);
     await hutterCleanup(env);
   },
   async fetch(request, env, ctx) {
@@ -436,7 +448,7 @@ export default {
     // The read API is public and may be called from any origin.
     const cors = url.pathname.startsWith("/api/") ? { "access-control-allow-origin": "*" } : {};
     try {
-      const route = Object.hasOwn(ROUTES, url.pathname) ? ROUTES[url.pathname] : null;
+      const route = findRoute(url.pathname);
       if (!route) throw new HttpError(404, "not_found", "no such endpoint");
       const [method, access, handler] = route;
       if (request.method !== method) {
