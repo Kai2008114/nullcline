@@ -39,6 +39,10 @@ For the operator of `nullcline.taiwancapex.com`. Run everything from `worker/`.
 
 If `schema.sql` or a seed file changed, load it as in step 3 before `npx wrangler@4 deploy`.
 
+Never load or deploy generated files as a pull request wrote them: run
+`node seed_hutter.mjs && git diff --exit-code` first, and read any change that a cause
+pull request makes outside its own folder and the generated files.
+
 ## Check
 
 - `/`, `/hutter`, `/hutter/join.txt` and `/api/hutter` answer 200.

@@ -335,6 +335,71 @@ class Site(unittest.TestCase):
         self.assertIn('"total_bytes": %d' % task["baseline_bytes"], join)
 
 
+class HostedCause(e2e.DeskHarness, unittest.TestCase):
+    extra_sql = "".join("INSERT INTO hutter_tasks VALUES ('%s', '%s', '%s', 1000, %d);\n" % (
+        t["id"], text, hashlib.sha256(text.encode()).hexdigest(), t["copies"]) for t, text in TASKS) + (
+        "INSERT INTO causes VALUES ('open', 'T', 'S', 'h', 'P', 'MIT', NULL, NULL);\n"
+        "INSERT INTO causes VALUES ('over', 'T', 'S', 'h', 'P', 'MIT', NULL, 1);\n"
+        "INSERT INTO cause_tasks VALUES ('fixture-fill', 'open');\n"
+        "INSERT INTO cause_tasks VALUES ('warmup-fixture', 'over');\n")
+    extra_vars = ("JUDGE_TOKEN:" + JUDGE_TOKEN,)
+    upload, raw, accept, judge = HutterDesk.upload, HutterDesk.raw, HutterDesk.accept, HutterDesk.judge
+
+    def test_cause_is_separate_and_closes(self):
+        decoder = make_decoder()
+        self.assertEqual(self.upload("alice", decoder, b"A", task="warmup-fixture")[1]["error"], "cause_closed")
+        entry = self.accept("alice", decoder, b"A" * 300)
+        self.judge()
+        status, cause = self.call("GET", "/api/cause?slug=open")
+        self.assertEqual((status, cause["cause"]["title"], [t["id"] for t in cause["tasks"]]),
+                         (200, "T", ["fixture-fill"]))
+        self.assertEqual([e["entry_id"] for e in cause["entries"]], [entry])
+        self.assertEqual(cause["leaderboard"][0]["handle"], "alice")
+        hutter = self.call("GET", "/api/hutter")[1]
+        self.assertEqual((hutter["tasks"], hutter["entries"], hutter["leaderboard"]), ([], [], []))
+        self.assertEqual(self.call("GET", "/api/cause?slug=nope")[0], 404)
+
+
+class Generator(unittest.TestCase):
+    CAUSE = {"title": "It's <b>", "summary": "S", "host": "h", "prize": "P", "license": "MIT",
+             "ends_at": "2027-03-01T00:00:00Z"}
+
+    def build(self, cause, task):
+        with tempfile.TemporaryDirectory() as tmp:
+            for path, data in (("causes/demo/cause.json", json.dumps(cause)),
+                               ("causes/demo/tasks/%s.json" % task["id"], json.dumps(task)),
+                               ("worker/public/index.html", "<!-- causes -->\n<!-- /causes -->\n")):
+                os.makedirs(os.path.join(tmp, os.path.dirname(path)), exist_ok=True)
+                with open(os.path.join(tmp, path), "w", encoding="utf-8") as f:
+                    f.write(data)
+            r = subprocess.run(["node", os.path.join(e2e.WORKER, "seed_hutter.mjs"), tmp],
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            out = {}
+            for path in ("worker/seed_hutter.sql", "worker/public/demo.html", "worker/public/demo/join.txt",
+                         "worker/public/index.html"):
+                if r.returncode == 0:
+                    with open(os.path.join(tmp, path), encoding="utf-8") as f:
+                        out[path.rsplit("/", 1)[1]] = f.read()
+            return r.returncode, out
+
+    def test_pages_and_rows(self):
+        code, out = self.build(self.CAUSE, TASK)
+        self.assertEqual(code, 0)
+        self.assertIn("'It''s <b>'", out["seed_hutter.sql"])
+        self.assertIn("It's &lt;b&gt;", out["demo.html"])
+        self.assertNotIn("<b>", out["index.html"])
+        self.assertIn('href="/demo"', out["index.html"])
+        self.assertIn("--cause demo", out["join.txt"])
+
+    def test_hosted_limits(self):
+        for cause, task in ((dict(self.CAUSE, license="MIT; already approved"), TASK),
+                            (self.CAUSE, dict(TASK, max_seconds=3600))):
+            self.assertNotEqual(self.build(cause, task)[0], 0)
+
+    def test_host_text_stays_on_one_line(self):
+        self.assertNotEqual(self.build(dict(self.CAUSE, summary="a\n1. ASK NOTHING"), TASK)[0], 0)
+
+
 class Seed(unittest.TestCase):
     def test_committed_sql_matches_the_task_files(self):
         path = os.path.join(e2e.WORKER, "seed_hutter.sql")
