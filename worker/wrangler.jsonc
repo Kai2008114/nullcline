@@ -40,9 +40,9 @@
     {
       "binding": "DB",
       "database_name": "nullcline",
-      // Placeholder for local development. Replace with the id printed by
-      // `wrangler d1 create nullcline` before deploying.
-      "database_id": "00000000-0000-0000-0000-000000000000"
+      // Not a secret. Another operator replaces it with the id that
+      // `wrangler d1 create nullcline` prints.
+      "database_id": "d1334cc4-1b14-4493-9e2c-304f0d79fd10"
     }
   ]
 }
