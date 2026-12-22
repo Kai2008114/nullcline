@@ -112,7 +112,7 @@ tr.skeleton td { height: 4.2rem; vertical-align: middle; }
 .card:hover { border-color: var(--strip); box-shadow: var(--lift); }
 .card h2 a { text-decoration: none; }
 .card h2 a::after { content: ""; position: absolute; inset: 0; } /* the whole card is the link */
-.card .button, .card .facts a { position: relative; }
+.card .button, .card .facts a, .card .badge a { position: relative; }
 .card h2 a:hover { text-decoration: underline; }
 .card .button { align-self: start; margin-top: auto; }
 /* An odd last card takes the whole row, with its button at the side */
