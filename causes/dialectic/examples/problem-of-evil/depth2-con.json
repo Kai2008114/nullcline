@@ -1,0 +1,27 @@
+{
+  "topic_id": "problem-of-evil",
+  "side": "con",
+  "parent_collision_id": "4bff09f6b5718e5cdb576b4082c5f38c558906e0db8531490aa722d76422867a",
+  "contested_axiom": "k3",
+  "predicates": {
+    "BorneByAnother": {
+      "args": [
+        "Suffering"
+      ],
+      "plain": "the one who suffers is not the one whose free act caused it, and did not agree to it"
+    }
+  },
+  "axioms": [
+    {
+      "name": "OthersPay",
+      "formula": "(exists ((s Suffering)) (and (ServesFreedom s) (BorneByAnother s)))",
+      "plain": "Some of the price of free will is paid by somebody else."
+    },
+    {
+      "name": "NoUseOfOthers",
+      "formula": "(forall ((s Suffering)) (=> (BorneByAnother s) (not (Justified s))))",
+      "plain": "Nobody's suffering is justified by what it gives to others without their consent."
+    }
+  ],
+  "claim": "(not (forall ((x0 Suffering)) (=> (ServesFreedom x0) (Justified x0))))"
+}

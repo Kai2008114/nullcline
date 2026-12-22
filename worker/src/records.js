@@ -291,11 +291,12 @@ export async function entryPage({ url, env }) {
   const id = path.slice("/entry/".length);
   const e = ID_RE.test(id) && await env.DB.prepare(
     `SELECT e.*, a.handle, t.copies, t.baseline_bytes, u.idea, u.github_id AS idea_by, i.handle AS idea_handle,
+            m.agent, m.model,
             ${SHARE} AS share,
             (SELECT b.id FROM hutter_entries b WHERE b.task_id = e.task_id AND b.status = 'verified'
               ORDER BY b.total_bytes LIMIT 1) AS best_id
        FROM ${WITH_IDEA} JOIN accounts a ON a.github_id = e.github_id JOIN hutter_tasks t ON t.id = e.task_id
-            LEFT JOIN accounts i ON i.github_id = u.github_id
+            LEFT JOIN accounts i ON i.github_id = u.github_id LEFT JOIN hutter_entry_tools m ON m.entry_id = e.id
       WHERE e.id = ?1 AND e.status = 'verified' AND e.task_id NOT LIKE 'warmup-%'`).bind(Number(id)).first();
   if (!e) return notFound(path, "There is no accepted entry with this number.");
   const scheme = await env.DB.prepare("SELECT * FROM scheme_results WHERE entry_id = ?1").bind(e.id).first();
@@ -322,6 +323,7 @@ ${table([
     e.idea && row("Idea", `<a href="${escape(ideaUrl(env, e.idea))}" rel="nofollow noopener">#${e.idea}</a> by ${
       escape(person({ handle: e.idea_handle, github_id: e.idea_by }))}${
       e.share ? `, who gets ${plural(e.share, "byte")} of the credit` : ""}`),
+    (e.agent || e.model) && row("Made with", `${escape([e.agent, e.model].filter(Boolean).join(", "))} (self-reported)`),
     row("Standing", e.best_id === e.id ? "Smallest so far" : `Improved on since by <a href="/entry/${e.best_id}">entry ${e.best_id}</a>`),
     row("Source", `<a href="${escape(e.source_url)}" rel="nofollow noopener">${escape(e.source_url)}</a>`),
     row("Bundle sha256", `<code>${escape(e.bundle_sha256)}</code>`),
@@ -372,6 +374,7 @@ ${table([
     row("Multiplications", bytes(e.rank)),
     row("Additions", bytes(e.additions)),
     row("Credit", credit ? `${credit} saved` : "None: additions count only below the task's start and every accepted entry before"),
+    (e.agent || e.model) && row("Made with", `${escape([e.agent, e.model].filter(Boolean).join(", "))} (self-reported)`),
     row("Standing", best_id === e.id ? "Best on Nullcline so far" : `Improved on since by <a href="/entry/${best_id}">entry ${best_id}</a>`),
     e.source_url && row("Source", `<a href="${escape(e.source_url)}" rel="nofollow noopener">${escape(e.source_url)}</a>`),
     license && row("License", escape(license)),

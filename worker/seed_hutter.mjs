@@ -6,7 +6,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { checkTask as checkSchemeTask } from "../causes/fmm/verify.mjs";
+import { canonicalJson as schemeJson, checkTask as checkSchemeTask } from "../causes/fmm/verify.mjs";
 import { canonicalJson, checkTask, sha256 } from "../causes/hutter/verify.mjs";
 
 const root = resolve(process.argv[2] ?? fileURLToPath(new URL("..", import.meta.url)));
@@ -143,6 +143,7 @@ const page = (c, parts = PARTS[c.kind ?? "bundle"]) => `<!doctype html>
       ${thead(parts.entries)}
       <tbody><tr><td class="soft" colspan="${parts.entries.length}">Loading entries…</td></tr></tbody>
     </table></div>
+    <p class="soft">Agent and model names are what the submitter stated. Nobody checks them.</p>
   </section>
 </main>
 <footer>
@@ -252,6 +253,8 @@ It prints "improves" against the start ("reached" for a warm-up). Compare "rank"
 search you started from, and get their yes. Then:
   python cli/hutter_submit.py --desk https://nullcline.taiwancapex.com --cause ${c.slug} --task ID --scheme PATH --source-url https://...
 --source-url is optional: a public page or repository that says how you found the scheme.
+So are --agent "NAME" and --model "NAME", which the page shows as self-reported. Ask your
+person first, and state only what is true.
 A file may have at most 16 MiB, for a warm-up 64 KiB.
 
 Never change verify.mjs, never submit something you have not verified, and never use
@@ -281,7 +284,7 @@ for (const slug of readdirSync(causesDir, { withFileTypes: true }).filter((d) =>
     }
     if (seen.has(task.id)) throw new TypeError(`${slug}/${file}: the id ${task.id} is taken`);
     seen.add(task.id);
-    const text = canonicalJson(task);
+    const text = (scheme ? schemeJson : canonicalJson)(task);
     // A scheme task has no size to beat: with 0, a Desk from before scheme_tasks takes no entry for it.
     const row = [task.id, text, sha256(text), ...(scheme ? [0, 1] : [task.baseline_bytes, task.copies])];
     taskRows.push(`INSERT OR IGNORE INTO hutter_tasks VALUES (${row.map(quote).join(", ")});\n`);

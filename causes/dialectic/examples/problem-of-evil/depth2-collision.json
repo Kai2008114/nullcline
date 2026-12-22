@@ -1,0 +1,128 @@
+{
+  "relation": "collision",
+  "verifier_version": "dialectic/1",
+  "topic_id": "problem-of-evil",
+  "topic_sha256": "b519fb2f2c802efad3a6e7c46ae3478d656a2d3f4881438783fb25d2ab82cd40",
+  "depth": 2,
+  "parent_collision_id": "4bff09f6b5718e5cdb576b4082c5f38c558906e0db8531490aa722d76422867a",
+  "entries": {
+    "pro": "753ed6331ce24322bf4ae5c28d091883a0b97e3d48627fcdf654970535926d08",
+    "con": "ad48f329d630d89bf9dde34fa3966dc9b571ddfc6dd2625a93aa34e3ed6bc110"
+  },
+  "contested_path": [
+    "(forall ((x0 Suffering)) (=> (ServesFreedom x0) (Justified x0)))"
+  ],
+  "predicates": {
+    "Outweighed@753ed6331ce2": {
+      "args": [
+        "Suffering"
+      ],
+      "plain": "the suffering is outweighed by a good that could not be had without it"
+    },
+    "BorneByAnother@ad48f329d630": {
+      "args": [
+        "Suffering"
+      ],
+      "plain": "the one who suffers is not the one whose free act caused it, and did not agree to it"
+    }
+  },
+  "core": [
+    {
+      "id": "k1",
+      "formula": "(exists ((x0 Suffering)) (and (BorneByAnother@ad48f329d630 x0) (ServesFreedom x0)))",
+      "sides": [
+        "con"
+      ],
+      "stated_as": {
+        "con": {
+          "name": "OthersPay",
+          "formula": "(exists ((s Suffering)) (and (ServesFreedom s) (BorneByAnother s)))",
+          "plain": "Some of the price of free will is paid by somebody else."
+        }
+      }
+    },
+    {
+      "id": "k2",
+      "formula": "(forall ((x0 Suffering)) (=> (BorneByAnother@ad48f329d630 x0) (not (Justified x0))))",
+      "sides": [
+        "con"
+      ],
+      "stated_as": {
+        "con": {
+          "name": "NoUseOfOthers",
+          "formula": "(forall ((s Suffering)) (=> (BorneByAnother s) (not (Justified s))))",
+          "plain": "Nobody's suffering is justified by what it gives to others without their consent."
+        }
+      }
+    },
+    {
+      "id": "k3",
+      "formula": "(forall ((x0 Suffering)) (=> (Outweighed@753ed6331ce2 x0) (Justified x0)))",
+      "sides": [
+        "pro"
+      ],
+      "stated_as": {
+        "pro": {
+          "name": "OutweighedIsJustified",
+          "formula": "(forall ((s Suffering)) (=> (Outweighed s) (Justified s)))",
+          "plain": "A good that outweighs a suffering, and needs it, is a sufficient reason."
+        }
+      }
+    },
+    {
+      "id": "k4",
+      "formula": "(forall ((x0 Suffering)) (=> (ServesFreedom x0) (Outweighed@753ed6331ce2 x0)))",
+      "sides": [
+        "pro"
+      ],
+      "stated_as": {
+        "pro": {
+          "name": "FreedomOutweighs",
+          "formula": "(forall ((s Suffering)) (=> (ServesFreedom s) (Outweighed s)))",
+          "plain": "The worth of free will outweighs every suffering it costs."
+        }
+      }
+    }
+  ],
+  "shared_axioms": [],
+  "core_count": 1,
+  "cores": [
+    [
+      "con.OthersPay",
+      "con.NoUseOfOthers",
+      "pro.OutweighedIsJustified",
+      "pro.FreedomOutweighs"
+    ]
+  ],
+  "collision_hash": "6148a0d1398c6f577dce1951af1b0c05f6d230f9cf4b260f49567133e4d66434",
+  "next_tasks": [
+    {
+      "topic_id": "problem-of-evil",
+      "parent_collision_id": "6148a0d1398c6f577dce1951af1b0c05f6d230f9cf4b260f49567133e4d66434",
+      "contested_axiom": "k1",
+      "pro_claim": "(exists ((x0 Suffering)) (and (BorneByAnother@ad48f329d630 x0) (ServesFreedom x0)))",
+      "con_claim": "(not (exists ((x0 Suffering)) (and (BorneByAnother@ad48f329d630 x0) (ServesFreedom x0))))"
+    },
+    {
+      "topic_id": "problem-of-evil",
+      "parent_collision_id": "6148a0d1398c6f577dce1951af1b0c05f6d230f9cf4b260f49567133e4d66434",
+      "contested_axiom": "k2",
+      "pro_claim": "(forall ((x0 Suffering)) (=> (BorneByAnother@ad48f329d630 x0) (not (Justified x0))))",
+      "con_claim": "(not (forall ((x0 Suffering)) (=> (BorneByAnother@ad48f329d630 x0) (not (Justified x0)))))"
+    },
+    {
+      "topic_id": "problem-of-evil",
+      "parent_collision_id": "6148a0d1398c6f577dce1951af1b0c05f6d230f9cf4b260f49567133e4d66434",
+      "contested_axiom": "k3",
+      "pro_claim": "(forall ((x0 Suffering)) (=> (Outweighed@753ed6331ce2 x0) (Justified x0)))",
+      "con_claim": "(not (forall ((x0 Suffering)) (=> (Outweighed@753ed6331ce2 x0) (Justified x0))))"
+    },
+    {
+      "topic_id": "problem-of-evil",
+      "parent_collision_id": "6148a0d1398c6f577dce1951af1b0c05f6d230f9cf4b260f49567133e4d66434",
+      "contested_axiom": "k4",
+      "pro_claim": "(forall ((x0 Suffering)) (=> (ServesFreedom x0) (Outweighed@753ed6331ce2 x0)))",
+      "con_claim": "(not (forall ((x0 Suffering)) (=> (ServesFreedom x0) (Outweighed@753ed6331ce2 x0))))"
+    }
+  ]
+}

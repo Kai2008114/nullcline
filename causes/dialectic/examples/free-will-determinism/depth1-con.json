@@ -1,0 +1,22 @@
+{
+  "topic_id": "free-will-determinism",
+  "side": "con",
+  "axioms": [
+    {
+      "name": "Determinism",
+      "formula": "(forall ((a Act)) (Determined a))",
+      "plain": "Every act is determined by earlier causes."
+    },
+    {
+      "name": "OwnReasonsExist",
+      "formula": "(exists ((a Act)) (FromOwnReasons a))",
+      "plain": "Some acts flow from the person's own reasons."
+    },
+    {
+      "name": "OwnReasonsSuffice",
+      "formula": "(forall ((a Act)) (=> (FromOwnReasons a) (Responsible a)))",
+      "plain": "Acting from one's own reasons is enough for responsibility."
+    }
+  ],
+  "claim": "(and (forall ((a Act)) (Determined a)) (exists ((a Act)) (Responsible a)))"
+}

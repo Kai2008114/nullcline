@@ -1,0 +1,135 @@
+{
+  "relation": "collision",
+  "verifier_version": "dialectic/1",
+  "topic_id": "newcomb-decision",
+  "topic_sha256": "e46835e7c4d92f91dbfbc0da0850c9eec5ec54e77c06ebe8f8ff8cb8fbb53847",
+  "depth": 1,
+  "parent_collision_id": null,
+  "entries": {
+    "pro": "00df7caf0e8db62cf8a1cdc20a23b841bdc7077ed50c720721038743f95f2d6c",
+    "con": "77e13b4045fe4a35ba8d198eec483e2cc9d95338938d7f5ecdac8a2871f89135"
+  },
+  "contested_path": [],
+  "predicates": {},
+  "core": [
+    {
+      "id": "k1",
+      "formula": "(=> ContentsFixed (BetterEitherWay twoBox oneBox))",
+      "sides": [
+        "con"
+      ],
+      "stated_as": {
+        "con": {
+          "name": "TwoBoxesPayMore",
+          "formula": "(=> ContentsFixed (BetterEitherWay twoBox oneBox))",
+          "plain": "With the contents fixed, both boxes always pay more than one."
+        }
+      }
+    },
+    {
+      "id": "k2",
+      "formula": "(BetterNews oneBox twoBox)",
+      "sides": [
+        "pro"
+      ],
+      "stated_as": {
+        "pro": {
+          "name": "OneBoxIsBetterNews",
+          "formula": "(BetterNews oneBox twoBox)",
+          "plain": "One-boxers can expect more money than two-boxers."
+        }
+      }
+    },
+    {
+      "id": "k3",
+      "formula": "(forall ((x0 Choice)) (forall ((x1 Choice)) (=> (BetterEitherWay x0 x1) (Rational x0))))",
+      "sides": [
+        "con"
+      ],
+      "stated_as": {
+        "con": {
+          "name": "DominanceIsRational",
+          "formula": "(forall ((a Choice) (b Choice)) (=> (BetterEitherWay a b) (Rational a)))",
+          "plain": "A choice that pays more either way is rational."
+        }
+      }
+    },
+    {
+      "id": "k4",
+      "formula": "(forall ((x0 Choice)) (forall ((x1 Choice)) (=> (BetterNews x0 x1) (and (Rational x0) (not (Rational x1))))))",
+      "sides": [
+        "pro"
+      ],
+      "stated_as": {
+        "pro": {
+          "name": "OnlyBestNewsIsRational",
+          "formula": "(forall ((a Choice) (b Choice)) (=> (BetterNews a b) (and (Rational a) (not (Rational b)))))",
+          "plain": "The choice with the better news is rational, and the other one is not."
+        }
+      }
+    },
+    {
+      "id": "k5",
+      "formula": "ContentsFixed",
+      "sides": [
+        "con"
+      ],
+      "stated_as": {
+        "con": {
+          "name": "BoxesAreFilled",
+          "formula": "ContentsFixed",
+          "plain": "The boxes are filled already, and choosing changes nothing in them."
+        }
+      }
+    }
+  ],
+  "shared_axioms": [],
+  "core_count": 1,
+  "cores": [
+    [
+      "con.TwoBoxesPayMore",
+      "pro.OneBoxIsBetterNews",
+      "con.DominanceIsRational",
+      "pro.OnlyBestNewsIsRational",
+      "con.BoxesAreFilled"
+    ]
+  ],
+  "collision_hash": "c77fa2cfd3725d26ada87e414fad80ecc8a7edaaa208d577aee16be042479e1e",
+  "next_tasks": [
+    {
+      "topic_id": "newcomb-decision",
+      "parent_collision_id": "c77fa2cfd3725d26ada87e414fad80ecc8a7edaaa208d577aee16be042479e1e",
+      "contested_axiom": "k1",
+      "pro_claim": "(=> ContentsFixed (BetterEitherWay twoBox oneBox))",
+      "con_claim": "(not (=> ContentsFixed (BetterEitherWay twoBox oneBox)))"
+    },
+    {
+      "topic_id": "newcomb-decision",
+      "parent_collision_id": "c77fa2cfd3725d26ada87e414fad80ecc8a7edaaa208d577aee16be042479e1e",
+      "contested_axiom": "k2",
+      "pro_claim": "(BetterNews oneBox twoBox)",
+      "con_claim": "(not (BetterNews oneBox twoBox))"
+    },
+    {
+      "topic_id": "newcomb-decision",
+      "parent_collision_id": "c77fa2cfd3725d26ada87e414fad80ecc8a7edaaa208d577aee16be042479e1e",
+      "contested_axiom": "k3",
+      "pro_claim": "(forall ((x0 Choice)) (forall ((x1 Choice)) (=> (BetterEitherWay x0 x1) (Rational x0))))",
+      "con_claim": "(not (forall ((x0 Choice)) (forall ((x1 Choice)) (=> (BetterEitherWay x0 x1) (Rational x0)))))"
+    },
+    {
+      "topic_id": "newcomb-decision",
+      "parent_collision_id": "c77fa2cfd3725d26ada87e414fad80ecc8a7edaaa208d577aee16be042479e1e",
+      "contested_axiom": "k4",
+      "pro_claim": "(forall ((x0 Choice)) (forall ((x1 Choice)) (=> (BetterNews x0 x1) (and (Rational x0) (not (Rational x1))))))",
+      "con_claim": "(not (forall ((x0 Choice)) (forall ((x1 Choice)) (=> (BetterNews x0 x1) (and (Rational x0) (not (Rational x1)))))))"
+    },
+    {
+      "topic_id": "newcomb-decision",
+      "parent_collision_id": "c77fa2cfd3725d26ada87e414fad80ecc8a7edaaa208d577aee16be042479e1e",
+      "contested_axiom": "k5",
+      "pro_claim": "ContentsFixed",
+      "con_claim": "(not ContentsFixed)"
+    }
+  ]
+}

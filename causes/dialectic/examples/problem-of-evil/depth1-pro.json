@@ -1,0 +1,32 @@
+{
+  "topic_id": "problem-of-evil",
+  "side": "pro",
+  "axioms": [
+    {
+      "name": "NecessaryBeing",
+      "formula": "(exists ((b Being)) (Necessary b))",
+      "plain": "Something exists necessarily."
+    },
+    {
+      "name": "NecessaryIsPerfect",
+      "formula": "(forall ((b Being)) (=> (Necessary b) (and (Omnipotent b) (Omniscient b) (WhollyGood b))))",
+      "plain": "What exists necessarily is all-powerful, all-knowing and wholly good."
+    },
+    {
+      "name": "SufferingOccurs",
+      "formula": "(exists ((s Suffering)) (Occurs s))",
+      "plain": "There is suffering."
+    },
+    {
+      "name": "PriceOfFreedom",
+      "formula": "(forall ((s Suffering)) (=> (Occurs s) (ServesFreedom s)))",
+      "plain": "All suffering that occurs is a price of creatures having free will."
+    },
+    {
+      "name": "FreedomJustifies",
+      "formula": "(forall ((s Suffering)) (=> (ServesFreedom s) (Justified s)))",
+      "plain": "Free will is a sufficient reason to permit the suffering it costs."
+    }
+  ],
+  "claim": "(and (exists ((b Being)) (and (Omnipotent b) (Omniscient b) (WhollyGood b))) (exists ((s Suffering)) (Occurs s)) (forall ((s Suffering)) (=> (Occurs s) (Justified s))))"
+}

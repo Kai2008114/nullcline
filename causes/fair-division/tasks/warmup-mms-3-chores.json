@@ -1,0 +1,7 @@
+{
+  "id": "warmup-mms-3-chores",
+  "people": 3,
+  "items": "chores",
+  "baseline": [44, 43],
+  "source": "https://arxiv.org/abs/2104.04977"
+}

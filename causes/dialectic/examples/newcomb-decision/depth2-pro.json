@@ -1,0 +1,28 @@
+{
+  "topic_id": "newcomb-decision",
+  "side": "pro",
+  "parent_collision_id": "c77fa2cfd3725d26ada87e414fad80ecc8a7edaaa208d577aee16be042479e1e",
+  "contested_axiom": "k3",
+  "predicates": {
+    "RaisesPayoff": {
+      "args": [
+        "Choice",
+        "Choice"
+      ],
+      "plain": "making the first choice instead of the second would cause you to have more money"
+    }
+  },
+  "axioms": [
+    {
+      "name": "DominanceIsCausal",
+      "formula": "(forall ((a Choice) (b Choice)) (=> (BetterEitherWay a b) (RaisesPayoff a b)))",
+      "plain": "A choice that pays more either way would cause you to have more money."
+    },
+    {
+      "name": "CausingMoreIsRational",
+      "formula": "(forall ((a Choice) (b Choice)) (=> (RaisesPayoff a b) (Rational a)))",
+      "plain": "It is rational to do what would cause you to have more money."
+    }
+  ],
+  "claim": "(forall ((x0 Choice)) (forall ((x1 Choice)) (=> (BetterEitherWay x0 x1) (Rational x0))))"
+}

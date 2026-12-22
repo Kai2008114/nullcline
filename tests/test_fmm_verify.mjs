@@ -6,9 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { MAX_EXPAND, MAX_WORK, Rejected, checkTask, measure, verdictOf, verify } from "../causes/fmm/verify.mjs";
+import { MAX_EXPAND, MAX_WORK, Rejected, canonicalJson, checkTask, measure, verdictOf, verify } from "../causes/fmm/verify.mjs";
 import { verifyApart } from "../causes/fmm/run-verify.mjs";
-import { canonicalJson } from "../causes/hutter/verify.mjs";
 import { naive, perminovFull222, perminovReduced222, perminovReduced223, product, strassen } from "./fmm_fixture.mjs";
 
 const VERIFY = fileURLToPath(new URL("../causes/fmm/verify.mjs", import.meta.url));

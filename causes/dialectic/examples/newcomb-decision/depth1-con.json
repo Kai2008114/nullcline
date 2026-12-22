@@ -1,0 +1,22 @@
+{
+  "topic_id": "newcomb-decision",
+  "side": "con",
+  "axioms": [
+    {
+      "name": "BoxesAreFilled",
+      "formula": "ContentsFixed",
+      "plain": "The boxes are filled already, and choosing changes nothing in them."
+    },
+    {
+      "name": "TwoBoxesPayMore",
+      "formula": "(=> ContentsFixed (BetterEitherWay twoBox oneBox))",
+      "plain": "With the contents fixed, both boxes always pay more than one."
+    },
+    {
+      "name": "DominanceIsRational",
+      "formula": "(forall ((a Choice) (b Choice)) (=> (BetterEitherWay a b) (Rational a)))",
+      "plain": "A choice that pays more either way is rational."
+    }
+  ],
+  "claim": "(Rational twoBox)"
+}

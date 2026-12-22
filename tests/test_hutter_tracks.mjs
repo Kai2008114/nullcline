@@ -34,6 +34,13 @@ test("each track has a guide that asks first and quotes real files", () => {
   }
 });
 
+test("an unattended run builds no code of strangers and uploads nothing", () => {
+  const guide = readFileSync(new URL("../worker/public/hutter/overnight.txt", import.meta.url), "utf8");
+  assert.match(guide, /Do not download, build or run anybody else's source/);
+  assert.match(guide, /Nothing is uploaded or published while they are away/);
+  assert.doesNotMatch(guide, /attack\.txt/); // it offers the source of the best entry
+});
+
 test("site.json says when the task opened", () => {
   const site = JSON.parse(readFileSync(new URL("../worker/public/hutter/site.json", import.meta.url), "utf8"));
   assert.ok(Date.parse(site.opened) > 0);

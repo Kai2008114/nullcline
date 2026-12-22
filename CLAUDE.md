@@ -26,9 +26,14 @@ Read `README.md` first for what the API and the scoring do.
 | `worker/public/hutter/tracks.js`, `attack.txt`, `research.txt`, `audit.txt` | Which track the page suggests, by fixed rules; each guide builds on the numbered steps of `join.txt`, so renumber them together |
 | `worker/DEPLOY.md`, `worker/set_judge_token.mjs` | First deploy, checks, rollback; creates the judge secret |
 | `cli/hutter_submit.py` | Verifies a bundle locally and uploads it |
+| `cli/overnight.py`, `worker/public/hutter/overnight.txt` | Clock and guide of an unattended run: 30 minutes or 5 rounds, no uploads |
 | `causes/fmm/` | Cause of the kind `scheme`: `verify.mjs` checks matrix multiplication schemes exactly (rank, additions), `run-verify.mjs` runs it for the judge under a time and memory limit; tasks and spec in its README |
 | `worker/src/schemes.js` | Scoring and public results of schemes. Upload, queue, limits and judge routes are those of `hutter.js` |
 | `tests/test_fmm_verify.mjs`, `tests/fmm_fixture.mjs` | That verifier; the fixture's catalogue schemes are MIT data with Perminov's notice |
+| `causes/fair-division/` | Not open: `verify.mjs` scores instances where no division gives everybody a fair share (maximin share), exactly; published instances in `known/` |
+| `tests/test_fair_division.mjs` | That verifier, compared with listing every division |
+| `causes/dialectic/` | Not open: `verify.mjs` checks formal arguments (consistent, imply the claim) and finds the smallest clash between two; `logic.mjs` is its solver; topics and samples next to it |
+| `tests/test_dialectic_verify.mjs` | That verifier, compared with all small worlds on random sentences; pins the hashes in `examples/` |
 | `tests/test_hutter_verify.mjs` | Cheating and corruption tests for that verifier; decoders are assembled by hand in `tests/wasm_fixture.mjs` |
 | `tests/test_hutter_desk.py` | Upload, judging and credit against a local Worker |
 | `cli/nullcline_worker.py` (292) | Contributor worker: sign-in, lease, run, heartbeat, submit |
@@ -40,6 +45,8 @@ python tests/test_e2e.py                 # all of it, about 35 s; needs Node + w
 python tests/test_e2e.py Test3Desk       # the server tests alone
 node --test tests/test_hutter_verify.mjs # Hutter verifier, about 4 s
 node --test tests/test_fmm_verify.mjs    # FMM verifier, about 15 s
+node --test tests/test_fair_division.mjs # fair division, about 14 s
+node --test tests/test_dialectic_verify.mjs # formal arguments, about 9 s
 node --test tests/test_hutter_tracks.mjs # track rules and guides, under 1 s
 python tests/test_hutter_desk.py         # Hutter and schemes on the Desk, about 3 minutes; suites can run in parallel
 python tests/test_hutter_desk.py SchemeDesk  # schemes alone
@@ -78,6 +85,8 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
 - Changing what `causes/hutter/verify.mjs` accepts or reports needs a new `VERIFIER_VERSION`,
   in `worker/src/hutter.js` too.
 - The same holds for `causes/fmm/verify.mjs`, whose version is also in `worker/src/schemes.js`.
+- `canonicalJson` in `causes/hutter/verify.mjs` writes an array as an object. Hashes of `fair-division` and `dialectic` depend on
+  that, so leave it; `causes/fmm/verify.mjs` has its own for tasks with an array.
 - Rank and additions of schemes live in `scheme_results`. They never enter `credit_bytes`, which stays 0 for a scheme, and
   every query over `hutter_entries` that counts records has to tell the two apart. `cause.json` needs `"kind": "scheme"`.
 - A pending Hutter entry may show its handle, task and time, never its size, hash or source: a
@@ -86,7 +95,11 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
   compression records. `credit_bytes` is already multiplied by `copies`.
 - Credit exists only for accepted entries. An idea's author gets a 25% share of an entry that names it
   (`hutter_idea_uses`); `hutter_entries.credit_bytes` is the whole credit, so boards must subtract the share.
-  Audits and dead ends earn nothing, and no page may promise otherwise.
+  Audits and dead ends earn nothing, and no page may promise otherwise. A dead end only names its finder (`by`).
+- `agent` and `model` of an entry (`hutter_entry_tools`) are the submitter's words: label them self-reported, show
+  them only for accepted entries, and never let them touch credit.
+- Dialectic results never say which side is right, and valid entries earn no credit: shallow arguments pass every check.
+  A topic file's hash is in every collision id, so changing one breaks `examples/` and all deeper entries.
 - A published task file never changes; make a new id, then run `node worker/seed_hutter.mjs`.
 - The handle always comes from the session token. A client-supplied `handle` is only
   compared against it.
@@ -104,6 +117,7 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
 
 ## Test gotchas
 
+- Never name a file `con.json` (or `aux`, `nul`, `prn`): Windows reserves these names and git cannot add it.
 - The fake GitHub server must stay on HTTP/1.1; workerd reuses connections and
   HTTP/1.0 closes them, which surfaces as a confusing `github_error`.
 - On Windows the suite kills `wrangler` with `taskkill /T /F` and retries deleting its
@@ -115,6 +129,11 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
 
 - FMM (`causes/fmm/`): works on a local Worker, not deployed. The live database first needs the two tables from
   "Later deploys" in `worker/DEPLOY.md`. Accepted records are not sent to the catalogue or to fmm.univ-lille.fr.
+- Fair division (`causes/fair-division/`): verifier only, no `cause.json` (with one,
+  `seed_hutter.mjs` would read its tasks as Hutter tasks and fail). The Desk needs an entry
+  kind whose score is a fraction; build it on the kind for matrix schemes.
+- Dialectic (`causes/dialectic/`): verifier only, no `cause.json` for the same reason. Before the Desk takes entries it
+  needs a table of collisions, a limit per account and task, and a review of the plain text.
 - Hutter: `.github/workflows/judge.yml` runs the judge when `wakeJudge` in the Desk starts it (upload, or a
   10-minute check; secret `GITHUB_ACTIONS_TOKEN`), with GitHub's schedule as fallback, while the repository
   variable `JUDGE_ENABLED` is `true`. The first task is

@@ -13,6 +13,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -26,6 +27,8 @@ SCHEME_TASK = ("id", "n", "ring", "baseline_rank", "baseline_additions", "source
 def score(rank, additions):
     return "%d multiplications%s" % (rank, "" if additions is None else ", %d additions" % additions)
 
+TOOL = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._:+/()-]{0,39}")  # as in worker/src/hutter.js
+
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Submit a Hutter bundle")
@@ -35,6 +38,9 @@ def main(argv=None):
     ap.add_argument("--scheme", help="file of a matrix scheme, instead of --decoder and --blob")
     ap.add_argument("--idea", type=int, metavar="ISSUE",
                     help="number of the idea you built on; its author gets 25%% of the credit")
+    for name in ("agent", "model"):
+        ap.add_argument("--" + name, help="the %s that made this entry, optional; shown publicly as "
+                        "self-reported" % name)
     ap.add_argument("--cause", help="slug of a hosted cause; leave out for Hutter")
     ap.add_argument("--status", type=int, metavar="ENTRY", help="show one of your entries and stop")
     a = ap.parse_args(argv)
@@ -65,6 +71,9 @@ def main(argv=None):
         ap.error("--task is required, with --decoder and --blob, or with --scheme")
     if not a.source_url and not a.scheme and not a.task.startswith("warmup-"):
         ap.error("--source-url is required, except for warm-ups and schemes")
+    for name in ("agent", "model"):
+        if getattr(a, name) and not TOOL.fullmatch(getattr(a, name)):
+            ap.error("--%s takes up to 40 letters, digits, spaces and . _ : + / ( ) -" % name)
 
     try:
         tasks = {t["id"]: t for t in desk.call(
@@ -116,7 +125,7 @@ def main(argv=None):
         reply = desk.call("POST", "/desk/hutter/submit", {
             "task": a.task, **({} if a.scheme else {"decoder_bytes": len(decoder)}),
             "sha256": hashlib.sha256(bundle).hexdigest(), "source_url": a.source_url or "",
-            **({"idea": a.idea} if a.idea else {})},
+            **{k: getattr(a, k) for k in ("idea", "agent", "model") if getattr(a, k)}},
             raw=bundle, attempts=1)
     except nc.DeskError as e:
         print("Desk error: %s" % e, file=sys.stderr)

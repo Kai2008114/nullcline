@@ -87,9 +87,12 @@ export async function schemeSummary(env, slug) {
               CASE WHEN e.status = 'verified' THEN r.saved_additions END AS saved_additions,
               CASE WHEN e.status = 'verified' THEN e.bundle_sha256 END AS scheme_sha256,
               CASE WHEN e.status = 'verified' THEN e.source_url END AS source_url,
+              CASE WHEN e.status = 'verified' THEN m.agent END AS agent,
+              CASE WHEN e.status = 'verified' THEN m.model END AS model,
               CASE WHEN e.status = 'verified' THEN e.state_hash END AS state_hash
          FROM hutter_entries e JOIN accounts a ON a.github_id = e.github_id
               LEFT JOIN scheme_results r ON r.entry_id = e.id
+              LEFT JOIN hutter_entry_tools m ON m.entry_id = e.id
         WHERE e.judged_at IS NOT NULL AND NOT ${warmup("e.task_id")} AND ${inCause("e.task_id")}
         ORDER BY e.judged_at DESC, e.id DESC LIMIT 50`).bind(slug),
     env.DB.prepare(

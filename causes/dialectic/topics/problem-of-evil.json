@@ -1,0 +1,86 @@
+{
+  "id": "problem-of-evil",
+  "title": "The problem of evil",
+  "question": "Can an all-powerful, all-knowing and wholly good being exist in a world with suffering?",
+  "sorts": {
+    "Being": "a being",
+    "Suffering": "a case of suffering"
+  },
+  "constants": {},
+  "predicates": {
+    "Omnipotent": {
+      "args": [
+        "Being"
+      ],
+      "plain": "is all-powerful"
+    },
+    "Omniscient": {
+      "args": [
+        "Being"
+      ],
+      "plain": "is all-knowing"
+    },
+    "WhollyGood": {
+      "args": [
+        "Being"
+      ],
+      "plain": "is wholly good"
+    },
+    "Necessary": {
+      "args": [
+        "Being"
+      ],
+      "plain": "exists necessarily"
+    },
+    "Knows": {
+      "args": [
+        "Being",
+        "Suffering"
+      ],
+      "plain": "the being knows of the suffering"
+    },
+    "CanPrevent": {
+      "args": [
+        "Being",
+        "Suffering"
+      ],
+      "plain": "the being is able to prevent the suffering"
+    },
+    "Prevents": {
+      "args": [
+        "Being",
+        "Suffering"
+      ],
+      "plain": "the being prevents the suffering"
+    },
+    "Occurs": {
+      "args": [
+        "Suffering"
+      ],
+      "plain": "the suffering occurs"
+    },
+    "ServesFreedom": {
+      "args": [
+        "Suffering"
+      ],
+      "plain": "the suffering is a price of creatures having free will"
+    },
+    "Justified": {
+      "args": [
+        "Suffering"
+      ],
+      "plain": "there is a morally sufficient reason to permit the suffering"
+    }
+  },
+  "claims": {
+    "pro": {
+      "formula": "(and (exists ((b Being)) (and (Omnipotent b) (Omniscient b) (WhollyGood b))) (exists ((s Suffering)) (Occurs s)) (forall ((s Suffering)) (=> (Occurs s) (Justified s))))",
+      "plain": "Such a being exists, suffering occurs, and all of it is permitted for a sufficient reason."
+    },
+    "con": {
+      "formula": "(not (exists ((b Being)) (and (Omnipotent b) (Omniscient b) (WhollyGood b))))",
+      "plain": "No being is all-powerful, all-knowing and wholly good."
+    }
+  },
+  "notes": "Con follows Mackie's and Rowe's arguments, pro a free-will theodicy with a necessary being. Both are simplified."
+}

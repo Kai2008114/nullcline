@@ -1,0 +1,7 @@
+{
+  "id": "warmup-mms-3-goods",
+  "people": 3,
+  "items": "goods",
+  "baseline": [39, 40],
+  "source": "https://arxiv.org/abs/2104.04977"
+}

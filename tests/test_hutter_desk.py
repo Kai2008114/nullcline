@@ -56,12 +56,12 @@ class HutterBase(e2e.DeskHarness):
         super().setUpClass()
         cls.decoder = make_decoder()
 
-    def upload(self, handle, decoder, blob, sha=None, source=SOURCE, task="fixture-fill", size=None, idea=None):
+    def upload(self, handle, decoder, blob, sha=None, source=SOURCE, task="fixture-fill", size=None, idea=None, **tools):
         body = decoder + blob
         query = urllib.parse.urlencode({
             "task": task, "decoder_bytes": len(decoder) if size is None else size,
             "sha256": sha or hashlib.sha256(body).hexdigest(), "source_url": source,
-            **({} if idea is None else {"idea": idea})})
+            **({} if idea is None else {"idea": idea}), **tools})
         return self.raw("POST", "/desk/hutter/submit?" + query, body, e2e.token_for(handle))
 
     def raw(self, method, path, body=None, token=None):
@@ -118,8 +118,8 @@ class HutterBase(e2e.DeskHarness):
 class HutterDesk(HutterBase, unittest.TestCase):
     def test_a_queue_judging_and_credit(self):
         big = padded(self.decoder, 50)
-        first = self.accept("alice", big, b"A" * 500)
-        worse = self.accept("bob", self.decoder, b"A" * 600)
+        first = self.accept("alice", big, b"A" * 500, agent="Claude Code", model=" org/model-1:32b ")
+        worse = self.accept("bob", self.decoder, b"A" * 600, agent="Hidden agent")
         wrong = self.accept("mallory", self.decoder, b"B" * 100)
 
         # Three uploads at once start the judge once.
@@ -176,6 +176,15 @@ class HutterDesk(HutterBase, unittest.TestCase):
         self.assertEqual(public["queue"], [])
         self.assertGreater(public["judge_seen_at"], 0)
         self.assertIsNone(next(e for e in public["entries"] if e["entry_id"] == wrong)["source_url"])
+
+        # What made an entry is shown once it is accepted, and only then.
+        tools = {e["entry_id"]: (e["agent"], e["model"]) for e in public["entries"]}
+        self.assertEqual(tools, {first: ("Claude Code", "org/model-1:32b"), worse: (None, None), wrong: (None, None)})
+        self.assertNotIn("Hidden agent", json.dumps(public))
+        best = public["tasks"][0]
+        self.assertEqual((best["best_by"], best["best_agent"], best["best_model"]),
+                         ("alice", "Claude Code", "org/model-1:32b"))
+        self.assertIn("Claude Code, org/model-1:32b (self-reported)", self.page("/entry/%d" % first)[2])
 
         self.check_records(first, (worse, wrong), total)
 
@@ -358,7 +367,9 @@ class HutterDesk(HutterBase, unittest.TestCase):
             self.assertIn("duplicate", out)
             code, out = run("good", "nope")
             self.assertEqual(code, 2, out)
-            code, out = run("good", "warmup-fixture", source=())
+            code, out = run("good", "warmup-fixture", source=("--agent", "<b>"))
+            self.assertEqual(code, 2, out)
+            code, out = run("good", "warmup-fixture", source=("--agent", "Codex"))
             self.assertEqual(code, 0, out)
             entry_id = int(out.split("--status ")[1])
             shown = self.status_text("grace", entry_id)
@@ -390,13 +401,15 @@ class HutterDesk(HutterBase, unittest.TestCase):
         self.assertIn("/badge/9.svg)](https://nullcline.taiwancapex.com/u/9)", shown)
         # Only the account's own best counts, and one byte is enough.
         self.assertEqual(self.upload("greedy", self.decoder, b"AC", task=task)[1]["error"], "no_gain")
-        self.accept("greedy", self.decoder, b"A", task=task)
+        self.accept("greedy", self.decoder, b"A", task=task, model="Model G")
         self.accept("mallory", self.decoder, b"A" * 400, task=task)
         self.judge()
         after = self.call("GET", "/api/hutter")[1]
         got = next(t for t in after["tasks"] if t["id"] == task)
         self.assertEqual((got["warmup"], got["solvers"], got["best_bytes"], got["best_entry_id"]),
                          (True, 4, len(self.decoder) + 1, None))  # these three and grace, from test_d
+        # On a tie the one who sent it first holds the warm-up: grace, from test_d.
+        self.assertEqual((got["best_by"], got["best_agent"], got["best_model"]), ("grace", "Codex", None))
         board = {r["handle"]: (r["warmups"], r["credit_bytes"], r["verified_entries"]) for r in after["leaderboard"]}
         self.assertEqual([board[h] for h in ("greedy", "bob", "mallory")], [(1, 0, 0)] * 3)
         self.assertEqual(self.badge(9), "Nullcline: 1 warm-up solved")
@@ -414,6 +427,7 @@ class HutterDesk(HutterBase, unittest.TestCase):
                                  ("/hutter/attack.txt", "text/plain", b"ATTACK TRACK"),
                                  ("/hutter/research.txt", "text/plain", b"RESEARCH TRACK"),
                                  ("/hutter/audit.txt", "text/plain", b"AUDIT TRACK"),
+                                 ("/hutter/overnight.txt", "text/plain", b"OVERNIGHT TRACK"),
                                  ("/hutter/tracks.js", "text/javascript", b"recommend"),
                                  ("/hutter/app.js", "text/javascript", b"textContent")):
             with urllib.request.urlopen(self.base + path, timeout=30) as r:
@@ -645,8 +659,8 @@ class SchemeDesk(HutterBase, unittest.TestCase):
 
     def test_a_from_upload_to_credit(self):
         s = self.schemes
-        first = self.send("alice", s["strassen"], source_url=SOURCE)   # 7 multiplications, 18 additions
-        tie = self.send("bob", s["tie"])                               # 7 and 18 as well
+        first = self.send("alice", s["strassen"], source_url=SOURCE, agent="Claude Code", model="m-1")  # 7 multiplications, 18 additions
+        tie = self.send("bob", s["tie"], agent="Hidden agent")         # 7 and 18 as well
         fewer = self.send("carol", s["fewer"])                         # 7 and 15
         naive = self.send("dan", s["naive"])                           # 8 and 4: more multiplications
         wrong = self.send("mallory", s["strassen"].replace(b"-1", b"1", 1))
@@ -661,6 +675,7 @@ class SchemeDesk(HutterBase, unittest.TestCase):
         self.assertEqual((task["best_rank"], task["best_additions"], task["best_entry_id"], task["pending"]), (8, 17, None, 5))
         self.assertEqual(self.public_copy(), before)
         shown = json.dumps([before, self.call("GET", "/api/hutter")[1]])
+        self.assertNotIn("Claude Code", shown)
         for body in s.values():
             self.assertNotIn(hashlib.sha256(body).hexdigest(), shown)
         self.assertNotIn(SOURCE, shown)
@@ -703,6 +718,9 @@ class SchemeDesk(HutterBase, unittest.TestCase):
         # Entries that were not accepted keep their score and hash to themselves.
         entries = {e["entry_id"]: e for e in after["entries"]}
         self.assertEqual(len(entries), 5)
+        self.assertEqual((entries[first]["agent"], entries[first]["model"]), ("Claude Code", "m-1"))
+        self.assertIn("Claude Code, m-1 (self-reported)", self.page("/entry/%d" % first)[2])
+        self.assertNotIn("Hidden agent", json.dumps(after))
         for hidden in (tie, naive, wrong):
             self.assertEqual({v for k, v in entries[hidden].items() if k in (
                 "rank", "additions", "saved_multiplications", "saved_additions", "scheme_sha256", "source_url", "state_hash")}, {None})
@@ -871,6 +889,12 @@ class Site(unittest.TestCase):
             self.assertIsNotNone(guide, name)
             self.assertTrue(os.path.exists(os.path.join(public, guide.group(1))), guide.group(1))
 
+    def test_dead_ends_name_a_github_login(self):
+        for d in json.loads(self.read("site.json"))["dead_ends"]:
+            self.assertLessEqual(set(d), {"title", "text", "source", "by"})
+            if "by" in d:
+                self.assertRegex(d["by"], r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$")
+
     def test_join_is_either_closed_or_complete(self):
         site, join = json.loads(self.read("site.json")), self.read("join.txt")
         self.assertEqual(site["open"], "STATUS: NOT OPEN YET" not in join)
@@ -879,7 +903,7 @@ class Site(unittest.TestCase):
     def test_page_and_join_know_every_warmup(self):
         tasks = os.path.join(e2e.ROOT, "causes", "hutter", "tasks")
         names = [n for n in os.listdir(tasks) if n.startswith("warmup-")]
-        self.assertEqual(len(names), 3)
+        self.assertEqual(len(names), 4)
         for name in names:
             with open(os.path.join(tasks, name), encoding="utf-8") as f:
                 task = json.load(f)
@@ -900,6 +924,31 @@ class Site(unittest.TestCase):
             task = json.load(f)
         self.assertIn("{:,}".format(task["target_bytes"]), join)
         self.assertIn('"total_bytes": %d' % task["baseline_bytes"], join)
+
+
+class Overnight(unittest.TestCase):
+    def run_clock(self, folder, *args):
+        r = subprocess.run([sys.executable, os.path.join(e2e.ROOT, "cli", "overnight.py"), folder, "an idea", *args],
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=30)
+        return r.returncode, r.stdout.decode()
+
+    def test_rounds_and_time_run_out(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for n in range(1, 6):
+                self.assertEqual(self.run_clock(tmp)[0], 0, n)
+            for args in ((), ("--rounds", "9")):  # a later call cannot raise the limit
+                code, out = self.run_clock(tmp, *args)
+                self.assertEqual((code, out[:26]), (1, "STOP: the rounds are used "))
+            folder = os.path.join(tmp, "second")
+            self.assertEqual(self.run_clock(folder, "--minutes", "10")[1].strip(), "Round 1 of 5, 10 minutes left.")
+            path = os.path.join(folder, "overnight.json")
+            with open(path, encoding="utf-8") as f:
+                run = json.load(f)
+            run["started"] -= 600
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(run, f)
+            self.assertIn("the time is used up", self.run_clock(folder)[1])
+            self.assertEqual(self.run_clock(tmp, "--minutes", "0")[0], 2)
 
 
 class HostedCause(e2e.DeskHarness, unittest.TestCase):

@@ -1,0 +1,129 @@
+{
+  "relation": "collision",
+  "verifier_version": "dialectic/1",
+  "topic_id": "newcomb-decision",
+  "topic_sha256": "e46835e7c4d92f91dbfbc0da0850c9eec5ec54e77c06ebe8f8ff8cb8fbb53847",
+  "depth": 2,
+  "parent_collision_id": "c77fa2cfd3725d26ada87e414fad80ecc8a7edaaa208d577aee16be042479e1e",
+  "entries": {
+    "pro": "73e66526d042c5f77077d563735bd8137deba0e083a67391327dbfc4ac55377f",
+    "con": "222138b2990fa27b80c81225ee7f6b8eb2948da670eca0c80e7cfcba32d80150"
+  },
+  "contested_path": [
+    "(forall ((x0 Choice)) (forall ((x1 Choice)) (=> (BetterEitherWay x0 x1) (Rational x0))))"
+  ],
+  "predicates": {
+    "RaisesPayoff@73e66526d042": {
+      "args": [
+        "Choice",
+        "Choice"
+      ],
+      "plain": "making the first choice instead of the second would cause you to have more money"
+    },
+    "LosesOnAverage@222138b2990f": {
+      "args": [
+        "Choice"
+      ],
+      "plain": "people who make this choice leave with less money on average"
+    }
+  },
+  "core": [
+    {
+      "id": "k1",
+      "formula": "(and (BetterEitherWay twoBox oneBox) (LosesOnAverage@222138b2990f twoBox))",
+      "sides": [
+        "con"
+      ],
+      "stated_as": {
+        "con": {
+          "name": "TwoBoxersLose",
+          "formula": "(and (BetterEitherWay twoBox oneBox) (LosesOnAverage twoBox))",
+          "plain": "Two boxes pay more either way, and yet two-boxers leave with less."
+        }
+      }
+    },
+    {
+      "id": "k2",
+      "formula": "(forall ((x0 Choice)) (=> (LosesOnAverage@222138b2990f x0) (not (Rational x0))))",
+      "sides": [
+        "con"
+      ],
+      "stated_as": {
+        "con": {
+          "name": "LosingIsNotRational",
+          "formula": "(forall ((a Choice)) (=> (LosesOnAverage a) (not (Rational a))))",
+          "plain": "A choice whose takers do worse on average is not rational."
+        }
+      }
+    },
+    {
+      "id": "k3",
+      "formula": "(forall ((x0 Choice)) (forall ((x1 Choice)) (=> (BetterEitherWay x0 x1) (RaisesPayoff@73e66526d042 x0 x1))))",
+      "sides": [
+        "pro"
+      ],
+      "stated_as": {
+        "pro": {
+          "name": "DominanceIsCausal",
+          "formula": "(forall ((a Choice) (b Choice)) (=> (BetterEitherWay a b) (RaisesPayoff a b)))",
+          "plain": "A choice that pays more either way would cause you to have more money."
+        }
+      }
+    },
+    {
+      "id": "k4",
+      "formula": "(forall ((x0 Choice)) (forall ((x1 Choice)) (=> (RaisesPayoff@73e66526d042 x0 x1) (Rational x0))))",
+      "sides": [
+        "pro"
+      ],
+      "stated_as": {
+        "pro": {
+          "name": "CausingMoreIsRational",
+          "formula": "(forall ((a Choice) (b Choice)) (=> (RaisesPayoff a b) (Rational a)))",
+          "plain": "It is rational to do what would cause you to have more money."
+        }
+      }
+    }
+  ],
+  "shared_axioms": [],
+  "core_count": 1,
+  "cores": [
+    [
+      "con.TwoBoxersLose",
+      "con.LosingIsNotRational",
+      "pro.DominanceIsCausal",
+      "pro.CausingMoreIsRational"
+    ]
+  ],
+  "collision_hash": "9d28ea6be28e66beb3777300cd78eaef01d34c260c279c7c25e4aa9afdb11011",
+  "next_tasks": [
+    {
+      "topic_id": "newcomb-decision",
+      "parent_collision_id": "9d28ea6be28e66beb3777300cd78eaef01d34c260c279c7c25e4aa9afdb11011",
+      "contested_axiom": "k1",
+      "pro_claim": "(and (BetterEitherWay twoBox oneBox) (LosesOnAverage@222138b2990f twoBox))",
+      "con_claim": "(not (and (BetterEitherWay twoBox oneBox) (LosesOnAverage@222138b2990f twoBox)))"
+    },
+    {
+      "topic_id": "newcomb-decision",
+      "parent_collision_id": "9d28ea6be28e66beb3777300cd78eaef01d34c260c279c7c25e4aa9afdb11011",
+      "contested_axiom": "k2",
+      "pro_claim": "(forall ((x0 Choice)) (=> (LosesOnAverage@222138b2990f x0) (not (Rational x0))))",
+      "con_claim": "(not (forall ((x0 Choice)) (=> (LosesOnAverage@222138b2990f x0) (not (Rational x0)))))"
+    },
+    {
+      "topic_id": "newcomb-decision",
+      "parent_collision_id": "9d28ea6be28e66beb3777300cd78eaef01d34c260c279c7c25e4aa9afdb11011",
+      "contested_axiom": "k3",
+      "pro_claim": "(forall ((x0 Choice)) (forall ((x1 Choice)) (=> (BetterEitherWay x0 x1) (RaisesPayoff@73e66526d042 x0 x1))))",
+      "con_claim": "(not (forall ((x0 Choice)) (forall ((x1 Choice)) (=> (BetterEitherWay x0 x1) (RaisesPayoff@73e66526d042 x0 x1)))))"
+    },
+    {
+      "topic_id": "newcomb-decision",
+      "parent_collision_id": "9d28ea6be28e66beb3777300cd78eaef01d34c260c279c7c25e4aa9afdb11011",
+      "contested_axiom": "k4",
+      "pro_claim": "(forall ((x0 Choice)) (forall ((x1 Choice)) (=> (RaisesPayoff@73e66526d042 x0 x1) (Rational x0))))",
+      "con_claim": "(not (forall ((x0 Choice)) (forall ((x1 Choice)) (=> (RaisesPayoff@73e66526d042 x0 x1) (Rational x0)))))"
+    }
+  ]
+}

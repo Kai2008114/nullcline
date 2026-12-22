@@ -1,0 +1,9 @@
+{
+  "id": "warmup-4-magnitudes",
+  "target_sha256": "8613fb56ebba15d0edeb86c414bb43363d1bc4991be5ce5e870e8bb3d7ad9bbb",
+  "target_bytes": 196608,
+  "baseline_bytes": 48000,
+  "copies": 1,
+  "max_memory_mib": 16,
+  "max_seconds": 30
+}

@@ -10,7 +10,7 @@
 import { readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { Rejected, canonicalJson, sha256 } from "../hutter/verify.mjs";
+import { Rejected, sha256 } from "../hutter/verify.mjs";
 
 export { Rejected };
 export const VERIFIER_VERSION = "fmm/2"; // also in worker/src/schemes.js
@@ -23,6 +23,10 @@ export const MAX_EXPAND = 4e6; // terms copied while rewriting fresh variables
 export const MAX_WORK_BIG = 5e8; // the same with BigInts of up to 64 bits; less for longer ones
 export const MAX_COEFFICIENT = 2n ** 64n; // numerators and denominators stay below it
 const MAX_FACTOR = 2n ** 256n; // common denominator of one matrix
+
+// Sorted keys and no spaces. The one in ../hutter/verify.mjs writes an array as an object, and
+// the hashes of other causes depend on that. Tasks and results here hold no nested objects.
+export const canonicalJson = (value) => JSON.stringify(value, Object.keys(value).sort());
 
 export function checkTask(task) {
   const dim = (v) => Number.isSafeInteger(v) && v >= 1 && v <= MAX_DIM;

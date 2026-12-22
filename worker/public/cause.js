@@ -1,6 +1,6 @@
 // Live numbers of a hosted cause. Text from contributors is only ever inserted
 // as text, never as HTML.
-import { $, agentCard, bytes, el, everyMinute, getCause, now, when } from "/common.js";
+import { $, agentCard, bytes, el, everyMinute, getCause, madeWith, now, when } from "/common.js";
 
 const { slug, kind = "bundle" } = document.querySelector("main").dataset;
 
@@ -27,6 +27,8 @@ function result(entry, noGain) {
   return td;
 }
 
+const who = (entry) => el("span", {}, `@${entry.handle}`, ...madeWith(entry.agent, entry.model));
+
 // Multiplications, then additions where they count.
 const score = (rank, additions) => (additions === null ? bytes(rank) : `${bytes(rank)} / ${bytes(additions)}`);
 
@@ -35,7 +37,7 @@ const ROWS = {
   bundle: {
     task: (t) => [t.id, t.baseline_bytes, t.best_bytes, t.pending],
     board: (r) => [`@${r.handle}`, r.verified_entries + r.warmups, r.credit_bytes],
-    entry: (e) => [when(e.judged_at), `@${e.handle}`, e.task_id, result(e, "Exact, but not small enough"),
+    entry: (e) => [when(e.judged_at), who(e), e.task_id, result(e, "Exact, but not small enough"),
       e.total_bytes ?? ""],
   },
   scheme: {
@@ -43,7 +45,7 @@ const ROWS = {
       t.best_entry_id ? el("a", { href: `/entry/${t.best_entry_id}` }, score(t.best_rank, t.best_additions))
         : score(t.best_rank, t.best_additions), t.pending],
     board: (r) => [`@${r.handle}`, r.verified_entries + r.warmups, r.saved_multiplications, r.saved_additions],
-    entry: (e) => [when(e.judged_at), `@${e.handle}`, e.task_id, result(e, "Exact, but no better than the best"),
+    entry: (e) => [when(e.judged_at), who(e), e.task_id, result(e, "Exact, but no better than the best"),
       e.status === "verified" ? el("a", { href: `/entry/${e.entry_id}` }, score(e.rank, e.additions)) : ""],
   },
 }[kind];

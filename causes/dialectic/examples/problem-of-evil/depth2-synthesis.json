@@ -1,0 +1,22 @@
+{
+  "topic_id": "problem-of-evil",
+  "side": "synthesis",
+  "parent_collision_id": "4bff09f6b5718e5cdb576b4082c5f38c558906e0db8531490aa722d76422867a",
+  "contested_axiom": "k3",
+  "predicates": {
+    "Accepted": {
+      "args": [
+        "Suffering"
+      ],
+      "plain": "the one who suffers accepts it as the price of freedom"
+    }
+  },
+  "axioms": [
+    {
+      "name": "AcceptedFreedomJustifies",
+      "formula": "(forall ((s Suffering)) (=> (and (ServesFreedom s) (Accepted s)) (Justified s)))",
+      "plain": "Free will justifies the suffering it costs where the one who suffers accepts it."
+    }
+  ],
+  "claim": "(exists ((s Suffering)) (and (Occurs s) (ServesFreedom s) (not (Accepted s))))"
+}
