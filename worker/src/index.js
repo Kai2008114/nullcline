@@ -6,7 +6,7 @@ import {
   HttpError, clientNetwork, isObject, json, nowSeconds, rateLimit, readJsonBody, sha256Hex,
 } from "./http.js";
 import {
-  hutterBundle, hutterCleanup, hutterEntry, hutterSubmit, hutterSummary, judgeBundle, judgeNext, judgeVerdict, requireJudge,
+  hutterBundle, hutterCleanup, wakeJudge, hutterEntry, hutterSubmit, hutterSummary, judgeBundle, judgeNext, judgeVerdict, requireJudge,
 } from "./hutter.js";
 
 const LEASE_SECONDS = 20 * 60;
@@ -427,9 +427,11 @@ async function authorize(access, request, env) {
   return session;
 }
 
+const WAKE_CRON = "*/10 * * * *"; // the same text as in wrangler.jsonc
+
 export default {
   async scheduled(controller, env) {
-    await hutterCleanup(env);
+    await (controller.cron === WAKE_CRON ? wakeJudge(env) : hutterCleanup(env));
   },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);

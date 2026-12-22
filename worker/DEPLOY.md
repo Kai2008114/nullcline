@@ -33,9 +33,23 @@ For the operator of `nullcline.taiwancapex.com`. Run everything from `worker/`.
 5. `npx wrangler@4 deploy`. This also creates the DNS record and the certificate.
 6. `node set_judge_token.mjs OWNER/REPO` stores one new token in the Worker and in GitHub.
 7. Start the judge: `gh variable set JUDGE_ENABLED --body true --repo OWNER/REPO`.
-   GitHub may start it late, and stops schedules after 60 days without repository activity.
+   GitHub may start its schedule late or not at all, and stops it after 60 days without
+   repository activity, so the Desk also starts the judge itself. That needs step 8.
+8. On GitHub, create a fine-grained personal access token: **Only select repositories** with
+   the one repository that runs the judge, and under repository permissions **Actions: Read
+   and write**, nothing else. Then store it; the command asks for it and does not show it:
+
+   ```sh
+   npx wrangler@4 secret put GITHUB_ACTIONS_TOKEN
+   ```
+
+   Replace it before it expires. Without a valid token the Worker logs `judge_wake` errors
+   and only GitHub's schedule is left.
 
 ## Later deploys
+
+Deploy from a clean checkout of the commit you tested, for example a new `git worktree`:
+`wrangler deploy` publishes every file in `public/`, committed or not.
 
 If `schema.sql` or a seed file changed, load it as in step 3 before `npx wrangler@4 deploy`.
 
@@ -44,7 +58,7 @@ If `schema.sql` or a seed file changed, load it as in step 3 before `npx wrangle
 - `/`, `/hutter`, `/hutter/join.txt` and `/api/hutter` answer 200.
 - `https://nullcline-live.taiwancapex.com/hutter.json` exists after the first hourly run
   (minute 17) or the first verdict.
-- `gh workflow run judge` ends with "0 entries judged".
+- `gh workflow run judge.yml` ends with "0 entries judged".
 - `python ../cli/nullcline_worker.py --desk https://nullcline.taiwancapex.com --max-tasks 1`
   signs in and submits.
 
@@ -52,7 +66,12 @@ If `schema.sql` or a seed file changed, load it as in step 3 before `npx wrangle
 
 - If the judge token may have leaked, run `node set_judge_token.mjs OWNER/REPO` again. An
   escape from V8 in the decoder sandbox could read it.
+- If `GITHUB_ACTIONS_TOKEN` may have leaked, revoke it on GitHub and store a new one. It can
+  start, cancel and delete workflow runs, disable workflows and approve runs from forks, but
+  not read secrets or change code. Check that the judge still works afterwards:
+  `gh workflow enable judge.yml --repo OWNER/REPO`, then `gh workflow run judge.yml --repo OWNER/REPO`.
 - Stop judging: `gh variable set JUDGE_ENABLED --body false`. Entries stay pending.
 - Previous version: `npx wrangler@4 rollback`. It does not undo database changes.
   Then run `node set_judge_token.mjs OWNER/REPO` again: a rollback can restore an old token.
+  For the same reason, store `GITHUB_ACTIONS_TOKEN` again if it was replaced.
 - Close joining: see "Pages" in `causes/hutter/README.md`, then deploy.
