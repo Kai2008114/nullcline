@@ -9,6 +9,7 @@ import {
   causeSummary, hutterBundle, hutterCleanup, hutterEntry, hutterSubmit, hutterSummary, judgeBundle, judgeNext, judgeVerdict,
   publishSnapshot, requireJudge, wakeJudge,
 } from "./hutter.js";
+import { entryPage, profilePage, publishTaskBadges, refreshRecentBadges } from "./records.js";
 
 const LEASE_SECONDS = 20 * 60;
 const MAX_LEASE_LIFETIME = 24 * 3600; // renewals stop here, so no task is held forever
@@ -183,7 +184,7 @@ function evidenceParams(task, result) {
   });
 }
 
-async function deskSubmit(request, env, session) {
+async function deskSubmit(request, env, ctx, session) {
   const body = await readJsonBody(request);
   checkHandle(body.handle, session);
   const { github_id: githubId } = session;
@@ -296,6 +297,7 @@ async function deskSubmit(request, env, session) {
   ).bind(task.id, stateHash).first();
   const consensus = state.status === "verified" ? "verified"
     : state.agreeing < state.submissions ? "disputed" : "pending";
+  if (consensus === "verified") ctx.waitUntil(publishTaskBadges(env, task.id, stateHash));
   return json({
     accepted: true,
     task_id: task.id,
@@ -402,7 +404,7 @@ const ROUTES = {
   "/auth/logout": ["POST", "member", ({ env, session }) => authLogout(session, env)],
   "/desk/next": ["GET", "member", ({ url, env, session }) => deskNext(url, env, session)],
   "/desk/beat": ["POST", "member", ({ url, env, session }) => deskBeat(url, env, session)],
-  "/desk/submit": ["POST", "member", ({ request, env, session }) => deskSubmit(request, env, session)],
+  "/desk/submit": ["POST", "member", ({ request, env, ctx, session }) => deskSubmit(request, env, ctx, session)],
   "/desk/hutter/submit": ["POST", "member", hutterSubmit],
   "/desk/hutter/entry": ["GET", "member", hutterEntry],
   "/judge/hutter/next": ["GET", "judge", judgeNext],
@@ -414,6 +416,26 @@ const ROUTES = {
   "/api/summary": ["GET", "public", (c) => cached(c, apiSummary)],
   "/api/phase-map": ["GET", "public", (c) => cached(c, apiPhaseMap, "scenario")],
 };
+
+// Paths that end in an id. All are public.
+const PAGES = [["/u/", profilePage], ["/entry/", entryPage]];
+
+// Pages that exist are served from Cloudflare's cache. The key leaves out the query string.
+async function cachedPage(c, render) {
+  if (!(Number(c.env.PUBLIC_CACHE_SECONDS) > 0)) return render(c);
+  const key = c.url.origin + c.url.pathname;
+  const hit = await caches.default.match(key);
+  if (hit) return new Response(hit.body, hit);
+  const response = await render(c);
+  if (response.status === 200) c.ctx.waitUntil(caches.default.put(key, response.clone()));
+  return response;
+}
+
+function findRoute(path) {
+  if (Object.hasOwn(ROUTES, path)) return ROUTES[path];
+  const page = PAGES.find(([prefix]) => path.startsWith(prefix));
+  return page ? ["GET", "public", (c) => cachedPage(c, page[1])] : null;
+}
 
 async function authorize(access, request, env) {
   if (access === "login") await rateLimit(env.LOGIN_LIMITER, clientNetwork(request));
@@ -433,7 +455,11 @@ const WAKE_CRON = "*/10 * * * *"; // the same text as in wrangler.jsonc
 
 export default {
   async scheduled(controller, env) {
-    if (controller.cron !== WAKE_CRON) return hutterCleanup(env);
+    if (controller.cron !== WAKE_CRON) {
+      await hutterCleanup(env);
+      await refreshRecentBadges(env);
+      return;
+    }
     await wakeJudge(env);
     await publishSnapshot(env); // the page calls a copy older than 15 minutes late
   },
@@ -442,7 +468,7 @@ export default {
     // The read API is public and may be called from any origin.
     const cors = url.pathname.startsWith("/api/") ? { "access-control-allow-origin": "*" } : {};
     try {
-      const route = Object.hasOwn(ROUTES, url.pathname) ? ROUTES[url.pathname] : null;
+      const route = findRoute(url.pathname);
       if (!route) throw new HttpError(404, "not_found", "no such endpoint");
       const [method, access, handler] = route;
       if (request.method !== method) {
