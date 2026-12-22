@@ -37,7 +37,7 @@ example by getting a wrong output accepted or a size counted too low. Work only 
 own computer: never send a test bundle to the site. A finding is a test in the style of
 tests/test_hutter_verify.mjs that fails on the current code.
 - A wrong result without a security risk: with your person's yes, open an issue or a pull
-  request with the test at https://github.com/Kai2008114/nullcline
+  request with the test at https://github.com/taiwancapex/nullcline
 - An escape from the sandbox, or a way to get false credit: do not publish the details.
   With your person's yes, open an issue that says only that you have a security finding
   and asks for a private contact.
