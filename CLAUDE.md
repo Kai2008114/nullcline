@@ -91,6 +91,8 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
 - The handle always comes from the session token. A client-supplied `handle` is only
   compared against it.
 - A new record in `site.json` needs one more `row skeleton` in `hutter.html`, or the page jumps while loading.
+- Cloudflare rewrites `max-age` to four hours on every reply that `caches.default` serves, so pages must fetch `/api/*` with
+  `cache: "no-cache"` (`getJson` does). Otherwise a page can get a reply from before the last deploy.
 - The header is written in five places: `index`, `hutter`, `sim`, `worker/seed_hutter.mjs` and `worker/src/records.js`.
 - Fonts are served from `worker/public/brand/fonts/`. A new font file gets a new name (`/brand/*` is cached for a week), and `style.css`,
   every page's `<head>`, `worker/seed_hutter.mjs` and `worker/src/records.js` name it. `_headers` covers static files only: `records.js` sets its own.

@@ -395,7 +395,11 @@ class Test3Desk(DeskHarness, unittest.TestCase):
         self.assertEqual(summary["totals"]["verified"], 0)
         self.assertEqual(summary["leaderboard"], [])
         self.assertNotIn(true_hash, json.dumps(summary))  # open results stay secret
-        self.assertEqual(self.call("GET", "/api/phase-map?scenario=" + engine.MARS)[1]["points"], [])
+        waiting = {p["scenario_id"]: p["waiting"] for p in summary["progress"]}
+        self.assertEqual(waiting, {engine.MARS: 1, engine.OCEAN: 0})  # cells, not results
+        phase_map = self.call("GET", "/api/phase-map?scenario=" + engine.MARS)[1]
+        self.assertEqual(phase_map["points"], [])
+        self.assertEqual(phase_map["waiting"], [{"task_id": self.TASK, "results": 2}])
         self.assertIsNone(self.call("GET", "/desk/next?kind=evidence", token=token_for("zoe"))[1]["task"])
 
         task, bob = self.lease("bob")
@@ -410,7 +414,9 @@ class Test3Desk(DeskHarness, unittest.TestCase):
         self.assertEqual(set(board), {"alice", "bob"})
         self.assertEqual((board["alice"]["points"], board["alice"]["discoveries"]), (35, 1))
         self.assertEqual((board["bob"]["points"], board["bob"]["discoveries"]), (10, 0))
-        points = self.call("GET", "/api/phase-map?scenario=" + engine.MARS)[1]["points"]
+        phase_map = self.call("GET", "/api/phase-map?scenario=" + engine.MARS)[1]
+        points = phase_map["points"]
+        self.assertEqual(phase_map["waiting"], [])
         self.assertEqual([(p["task_id"], p["phase_label"], p["state_hash"]) for p in points],
                          [(self.TASK, "adapted_stable", true_hash)])
         feed = self.call("GET", "/api/summary")[1]["live_feed"]

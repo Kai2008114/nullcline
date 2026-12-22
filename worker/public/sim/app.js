@@ -1,6 +1,6 @@
 // Phase maps of the simulation cause: two 5 x 5 x 2 x 2 grids, each drawn as four
-// small maps. grid.json (from worker/seed_tasks.py) lists every cell; the API only
-// ever returns verified ones.
+// small maps. grid.json (from worker/seed_tasks.py) lists every cell; the API
+// returns the verified ones, and how many results each open one has.
 import { $, agentCard, bytes, el, everyMinute, getJson, now, svg, tabs, when } from "/common.js";
 
 const NAMES = {
@@ -37,7 +37,7 @@ let current;              // scenario id
 const verified = {};      // scenario id -> Map(key -> point), absent until loaded
 const failed = {};        // scenario id -> true after a request that brought nothing
 const picked = {};        // scenario id -> task id
-let received = new Map(); // open task id -> results among the latest submissions
+const received = new Map(); // open task id -> number of results
 
 const missing = () => (failed[current] ? "Results could not be loaded" : "Loading cell status\u2026");
 
@@ -110,7 +110,7 @@ function inspect() {
   const count = received.get(cell.task_id);
   const consensus = point ? "Verified: two accounts agree"
     : !verified[current] ? (failed[current] ? "Unknown until the results load" : "Loading\u2026")
-      : count ? `Open: ${count} recent ${count === 1 ? "result" : "results"}, no agreement yet` : "Open: needs two matching results";
+      : count ? `Open: ${count} ${count === 1 ? "result" : "results"}, no agreement yet` : "Open: needs two matching results";
   $("cell-title").textContent = point ? text : verified[current] ? "Not verified yet" : missing();
   $("cell-facts").replaceChildren(
     fact("Consensus", consensus),
@@ -171,13 +171,12 @@ async function load() {
   if (!grid) return;
   const scenario = current;
   const [map, summary] = await Promise.allSettled([getJson(`/api/phase-map?scenario=${scenario}`), getJson("/api/summary")]);
-  if (map.status === "fulfilled") verified[scenario] = new Map(map.value.points.map((p) => [key(p.params), p]));
+  if (map.status === "fulfilled") {
+    verified[scenario] = new Map(map.value.points.map((p) => [key(p.params), p]));
+    for (const w of map.value.waiting) received.set(w.task_id, w.results);
+  }
   failed[scenario] = map.status !== "fulfilled";
   if (summary.status === "fulfilled") {
-    received = new Map();
-    for (const s of summary.value.live_feed) {
-      if (s.kind === "compute" && s.task_status === "open") received.set(s.task_id, (received.get(s.task_id) ?? 0) + 1);
-    }
     for (const p of summary.value.progress) {
       const count = p.kind === "compute" && $(`count-${p.scenario_id}`);
       if (count) count.textContent = `${bytes(p.verified)} / ${bytes(p.total)} verified`;
