@@ -268,7 +268,7 @@ class Site(unittest.TestCase):
     def test_join_is_either_closed_or_complete(self):
         site, join = json.loads(self.read("site.json")), self.read("join.txt")
         self.assertEqual(site["open"], "STATUS: NOT OPEN YET" not in join)
-        self.assertEqual(site["open"], "_REPO>" not in join)
+        self.assertNotIn("_REPO>", join)
 
     def test_join_quotes_the_published_task(self):
         join = self.read("join.txt")

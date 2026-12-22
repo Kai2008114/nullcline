@@ -53,7 +53,7 @@ function drawRecords(site) {
 
 function openJoin(site) {
   if (!site.open) {
-    $("join-note").textContent = "Joining opens when the source repositories are public.";
+    $("join-note").textContent = "Joining opens when sign-in is ready.";
     return;
   }
   $("copy").disabled = false;

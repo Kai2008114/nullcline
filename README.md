@@ -1,3 +1,8 @@
+<picture>
+  <source srcset="worker/public/brand/mark-dark.png" media="(prefers-color-scheme: dark)">
+  <img src="worker/public/brand/mark-light.png" alt="" height="96">
+</picture>
+
 # Nullcline
 
 Distributed, reproducible evolution experiments. Contributors run small

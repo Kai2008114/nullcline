@@ -1,25 +1,25 @@
 /* One idea: the file is a strip, and progress makes the strip shorter. */
 :root {
-  --page: #e9eef5;
-  --sheet: #fbfcfe;
-  --ink: #17233b;
-  --soft: #4d5b75;
-  --line: #b9c5d6;
-  --strip: #2b50a8;
+  --page: #ffffff;
+  --sheet: #f1f5fb;
+  --ink: #0b2545;
+  --soft: #475569;
+  --line: #c3cedd;
+  --strip: #1d4ed8;
   --goal: #b3261e;
-  --focus: #17233b;
+  --focus: #0b2545;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --page: #16202f;
-    --sheet: #1f2b3d;
-    --ink: #e8edf6;
-    --soft: #a9b6cb;
-    --line: #42526b;
-    --strip: #7f9ff0;
+    --page: #0b2545;
+    --sheet: #143359;
+    --ink: #ffffff;
+    --soft: #b4c3d9;
+    --line: #3b5880;
+    --strip: #60a5fa;
     --goal: #ff9d92;
-    --focus: #e8edf6;
+    --focus: #ffffff;
   }
 }
 * { box-sizing: border-box; }
@@ -32,8 +32,10 @@ body {
   font-variant-numeric: tabular-nums;
 }
 header, main, footer { max-width: 68rem; margin: 0 auto; padding: 0 1.5rem; }
-header { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; align-items: baseline; padding-top: 1.25rem; }
-header strong { font-size: 1.25rem; margin-right: auto; }
+header { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; align-items: center; padding-top: 1.25rem; }
+header strong { font-size: 1.5rem; margin-right: auto; }
+.brand { display: inline-flex; align-items: center; gap: .6rem; text-decoration: none; }
+.brand img { display: block; }
 a { color: inherit; text-underline-offset: .2em; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 h1 { font-size: clamp(2.1rem, 5.4vw, 3.6rem); line-height: 1.05; font-weight: 600; letter-spacing: -.02em; margin: 3rem 0 1rem; max-width: 21ch; text-wrap: balance; }

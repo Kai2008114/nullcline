@@ -77,7 +77,7 @@ find `wrangler.jsonc` and reports a Pages error about static files instead.
   variable `JUDGE_ENABLED` is `true`. The first task is
   `causes/hutter/tasks/hutter-weights-1.json`; its GPL-3.0 baseline lives in
   <https://github.com/Kai2008114/nullcline-hutter>, checked out next to this repository.
-- `join.txt` is open, but its submit step works only once the Desk is deployed.
+- Joining is closed until `GITHUB_CLIENT_ID` is set; see "Pages" in `causes/hutter/README.md`.
 - The simulations have no page. `/api/phase-map` returns verified points and their phase, ready to plot.
 - Never deployed. The steps are in `worker/DEPLOY.md`; the first one needs a GitHub OAuth
   app with device flow enabled.
