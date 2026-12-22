@@ -1,11 +1,8 @@
 // Live numbers of a hosted cause. Text from contributors is only ever inserted
 // as text, never as HTML.
-import { $, agentCard, bytes, el, everyMinute, now, when } from "/common.js";
+import { $, agentCard, bytes, el, everyMinute, getCause, now, when } from "/common.js";
 
 const slug = document.querySelector("main").dataset.slug;
-const LIVE = location.hostname === "nullcline.taiwancapex.com"
-  ? `https://nullcline-live.taiwancapex.com/${slug}.json` // a file in R2: costs no Worker requests
-  : `/api/cause?slug=${slug}`;
 
 const message = (id, text) => $(id).tBodies[0].replaceChildren(
   el("tr", {}, el("td", { className: "soft", colSpan: $(id).tHead.rows[0].cells.length, textContent: text })));
@@ -32,14 +29,10 @@ function result(entry) {
 let loaded = false;
 async function refresh() {
   try {
-    let res = await fetch(LIVE, { credentials: "omit" }).catch(() => null);
-    // A new cause has no file until its first entry.
-    if (!res?.ok) res = await fetch(`/api/cause?slug=${slug}`, { credentials: "omit", cache: "no-cache" });
-    if (!res.ok) throw new Error(res.status);
-    const data = await res.json();
+    const data = await getCause(slug);
     fill("tasks", data.tasks.map((t) => [t.id, t.baseline_bytes, t.best_bytes, t.pending]), "No tasks yet.");
     fill("board", data.leaderboard.map((r) => [`@${r.handle}`, r.verified_entries + r.warmups, r.credit_bytes]),
-      "Nothing has been accepted yet.");
+      "Nothing has been accepted yet. The first accepted entry opens this board.");
     fill("entries", data.entries.map((e) => [when(e.judged_at), `@${e.handle}`, e.task_id, result(e),
       e.total_bytes ?? ""]), "No entry has been checked yet.");
     loaded = true;

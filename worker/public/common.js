@@ -50,6 +50,14 @@ export async function getHutter() {
   return { data: await res.json(), at: Number.isNaN(written) ? now() : written / 1000 };
 }
 
+// A hosted cause. In production this is a file in R2, which costs no Worker requests; a
+// new cause has none until its first entry.
+export async function getCause(slug) {
+  const api = `/api/cause?slug=${slug}`;
+  if (location.hostname !== "nullcline.taiwancapex.com") return getJson(api);
+  return getJson(`https://nullcline-live.taiwancapex.com/${slug}.json`).catch(() => getJson(api));
+}
+
 export const mainTask = (data) => data.tasks.find((t) => !t.warmup);
 // Accounts with at least one warm-up. The board holds 50 rows, so a full one may hide more.
 export function warmupSolvers({ leaderboard }) {

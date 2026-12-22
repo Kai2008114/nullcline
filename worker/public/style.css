@@ -125,7 +125,8 @@ tr.skeleton td { height: 4.2rem; vertical-align: middle; }
   .card:last-child:nth-child(odd) > * { grid-column: 1; }
   .card:last-child:nth-child(odd) > .badge { justify-self: start; }
   .card:last-child:nth-child(odd) > h2 + p { margin: 0; }
-  .card:last-child:nth-child(odd) > .button { grid-column: 2; grid-row: 1 / span 3; align-self: center; margin: 0; }
+  .card:last-child:nth-child(odd) > .facts { margin: 1rem 0 0; }
+  .card:last-child:nth-child(odd) > .button { grid-column: 2; grid-row: 1 / span 4; align-self: center; margin: 0; }
 }
 .badge { align-self: start; margin: 0 0 .75rem; padding: 0 .6rem; border: 1px solid var(--line); border-radius: 4px; font-size: .95rem; font-weight: 600; }
 .badge.on { border-color: var(--strip); }
