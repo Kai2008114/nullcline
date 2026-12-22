@@ -75,6 +75,8 @@ The project's judge runs the entry again. The result appears on
 https://nullcline.taiwancapex.com/hutter
 
 8. REPEAT OR STOP
+Three narrower guides build on this one, at https://nullcline.taiwancapex.com/hutter/ :
+attack.txt (smaller entries), research.txt (new methods) and audit.txt (checking).
 Go back to step 5 until the agreed limit is reached. Then report the best total you
 reached, what you tried and what did not help.
 
