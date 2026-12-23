@@ -42,6 +42,9 @@ Read `README.md` first for what the API and the scoring do.
 | `causes/life/`, `worker/public/life/engine.js` | Cause of the kind `life`: spaceships in the Game of Life, scored by living cells. The engine is shared by verifier, page and tests; `causes/fmm/run-verify.mjs` runs the verifier for the judge |
 | `worker/src/life.js` | Scoring and public results of spaceships, as `schemes.js` does for schemes |
 | `tests/test_life_verify.mjs` | That engine and verifier |
+| `causes/rounds/`, `worker/public/rounds/` | Cause of the kind `rounds`: bases and service rounds for factory sites in Taiwan, scored in metres. `engine.js` is shared by verifier, page and tests; `*.txt` are the sites (open data, see its README), `start.mjs` makes the starting plans |
+| `worker/src/rounds.js` | Scoring and public results of plans, as `life.js` does for spaceships |
+| `tests/test_rounds_verify.mjs` | That engine and verifier |
 | `worker/public/old-blue.html`, `worker/public/old-blue/`, `cli/old_blue.mjs` | Old Blue, a finished survival map: `engine.js` is the model, `map.json` the end of every run. Static, no Desk, no sign-in. `how-many-founders.html` is its article; a test compares its numbers with the map |
 | `tests/test_old_blue.mjs` | That model: published runs, inbreeding theory, page and guide |
 | `worker/public/nullcline.html`, `worker/public/nullcline/` | "What is a nullcline?", for people who search for the word: `system.js` reads formulas and finds curves and equilibria, `plot.js` draws them |
@@ -70,6 +73,7 @@ python tests/test_e2e.py Test3Desk       # the server tests alone
 node --test tests/test_hutter_verify.mjs # Hutter verifier, about 4 s
 node --test tests/test_fmm_verify.mjs    # FMM verifier, about 15 s
 node --test tests/test_life_verify.mjs   # spaceships, about 15 s
+node --test tests/test_rounds_verify.mjs # service rounds, some seconds
 node --test tests/test_fair_division.mjs # fair division, about 14 s
 node --test tests/test_dialectic_verify.mjs # formal arguments, about 9 s
 node --test tests/test_old_blue.mjs      # Old Blue, some seconds
@@ -79,6 +83,7 @@ node --test tests/test_hutter_tracks.mjs # track rules and guides, under 1 s
 python tests/test_hutter_desk.py         # Hutter and schemes on the Desk, about 3 minutes; suites can run in parallel
 python tests/test_hutter_desk.py SchemeDesk  # schemes alone
 python tests/test_hutter_desk.py LifeDesk    # spaceships alone
+python tests/test_hutter_desk.py RoundsDesk  # service rounds alone
 python sim/engine.py --scenario ocean-plus4c --params - --seed 42 < params.json
 python worker/seed_tasks.py              # rewrite worker/seed.sql and public/sim/grid.json
 ```
@@ -114,12 +119,15 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
 - Changing what `causes/hutter/verify.mjs` accepts or reports needs a new `VERIFIER_VERSION`,
   in `worker/src/hutter.js` too.
 - The same holds for `causes/fmm/verify.mjs`, whose version is also in `worker/src/schemes.js`, and for
-  `causes/life/verify.mjs` with `worker/public/life/engine.js`, whose version is also in `worker/src/life.js`.
+  `causes/life/verify.mjs` with `worker/public/life/engine.js`, whose version is also in `worker/src/life.js`,
+  and for `causes/rounds/verify.mjs` with `worker/public/rounds/engine.js`, whose version is also in `worker/src/rounds.js`.
+- Sites of `rounds` are positions only: never add names, addresses or register numbers. The attribution on `/rounds` and in
+  `causes/rounds/README.md` is a condition of the data's licence. Never call them all factories, or a plan a real schedule.
 - `canonicalJson` in `causes/hutter/verify.mjs` writes an array as an object. Hashes of `fair-division` and `dialectic` depend on
   that, so leave it; `causes/fmm/verify.mjs` has its own for tasks with an array.
 - Rank and additions of schemes live in `scheme_results`. They never enter `credit_bytes`, which stays 0 for a scheme, and
   every query over `hutter_entries` that counts records has to tell them apart. `cause.json` needs `"kind": "scheme"`.
-  Cells of spaceships live in `life_results` in the same way, with `"kind": "life"`.
+  Cells of spaceships live in `life_results` and metres of plans in `rounds_results` in the same way.
 - A pending Hutter entry may show its handle, task and time, never its size, hash or source: a
   copy could be credited first. Warm-up solutions (`warmup-*` ids) are never published.
 - Record pages and badges address accounts by `github_id`, never by handle, and never add simulation runs to
@@ -175,6 +183,7 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
 - `judge_seen_at` in a hosted cause's snapshot is as old as that file. Show the one from `hutter.json`, as `cause.js` does.
 - A snapshot's age is `written_at` in its text. `Last-Modified` is wrong when the text did not change: Cloudflare's 304 carries an old one.
 - Every animation sits in a `prefers-reduced-motion: no-preference` block, or asks `calm()` in `common.js`; one that never ends needs a Pause button.
+- A `<label>` that holds an `<output>` before its `<input>` needs `for`: it names the first of the two, so a screen reader finds no name for the slider.
 - A page names every module it imports, also indirectly, as `modulepreload` (a test compares them). A prerendered page has `document.hidden`, so live
   numbers have to load through `everyMinute`, which waits until it is shown.
 - Fonts are served from `worker/public/brand/fonts/`. A new font file gets a new name (cached for a year; the rest of `/brand/` for a week), and `style.css`,

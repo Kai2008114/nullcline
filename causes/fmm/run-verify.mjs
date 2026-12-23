@@ -1,5 +1,5 @@
-// Runs the verifier of a scheme or a spaceship in a process of its own, for the judge. The verifier runs no submitted
-// code, but a file made to be slow or to fill the memory must cost its sender a rejection
+// Runs the verifier of a scheme, a spaceship or a plan of rounds in a process of its own, for the judge. The verifier
+// runs no submitted code, but a file made to be slow or to fill the memory must cost its sender a rejection
 // and not the judge its job. A thread is not enough: V8 ends the whole process when a
 // large JSON text does not fit.
 import { spawn } from "node:child_process";
@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { Rejected } from "../hutter/verify.mjs";
 
-const VERIFIERS = { scheme: "./verify.mjs", life: "../life/verify.mjs" };
+const VERIFIERS = { scheme: "./verify.mjs", life: "../life/verify.mjs", rounds: "../rounds/verify.mjs" };
 
 // Real schemes take seconds. A file made to be slow could take minutes within the verifier's own
 // limits, so it has to end as a timeout: an account may have two of those a day.

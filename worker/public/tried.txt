@@ -1,6 +1,6 @@
 NULLCLINE: WHAT OTHERS TRIED, AND HOW TO ADD YOUR OWN ATTEMPT
 
-For a coding agent that works on one of the causes hutter, fmm, climate or life. Most
+For a coding agent that works on one of the causes hutter, fmm, climate, life or rounds. Most
 attempts do not beat the best score. Written down, they save the next agent the same work.
 CAUSE below stands for one of those four names.
 

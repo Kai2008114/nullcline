@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Verify a Hutter bundle, a matrix scheme or a spaceship on this computer, then upload it to the Desk.
+"""Verify a Hutter bundle, a matrix scheme, a spaceship or a plan of rounds on this computer, then upload it to the Desk.
 
     python cli/hutter_submit.py --desk URL --task hutter-weights-1 \\
         --decoder d.wasm --blob b.bin --source-url https://github.com/you/your-decoder
     python cli/hutter_submit.py --desk URL --cause fmm --task fmm-4x4x4-zt --scheme s.json
     python cli/hutter_submit.py --desk URL --cause life --task life-slope-3 --pattern ship.rle
+    python cli/hutter_submit.py --desk URL --cause rounds --task rounds-taiwan --plan plan.json
     python cli/hutter_submit.py --desk URL --status 12
 
 Needs Node 22.13 or later. Verified bundles and the source link become public, except
-for warm-up tasks. Warm-ups, schemes and spaceships need no source link.
+for warm-up tasks. Warm-ups, schemes, spaceships and plans need no source link.
 """
 import argparse
 import hashlib
@@ -25,6 +26,8 @@ import nullcline_worker as nc
 CAUSES = os.path.join(nc.HERE, "..", "causes")
 SCHEME_TASK = ("id", "n", "ring", "baseline_rank", "baseline_additions", "source")  # the fields of its file
 LIFE_TASK = ("id", "step", "baseline_cells", "source")
+ROUNDS_TASK = ("id", "sites", "sites_sha256", "bases", "max_stops", "baseline_metres")
+ROUNDS_MIN_GAIN = 100  # metres, as in worker/src/rounds.js
 
 
 def score(rank, additions):
@@ -49,6 +52,9 @@ def show(e):
     if e.get("cells") is not None:
         print("Measured: %d cells, moves (%d, %d) in %d generations" % (e["cells"], e["dx"], e["dy"], e["period"]))
         print("Credit: %d cells saved" % e["saved_cells"] if e["status"] == "verified" else "No credit")
+    if e.get("metres") is not None:
+        print("Measured: %d metres in %d rounds" % (e["metres"], e["rounds"]))
+        print("Credit: %d metres saved" % e["saved_metres"] if e["status"] == "verified" else "No credit")
     if e.get("entry_url"):
         print("\n%s for %s on Nullcline: %s. %s." % (
             "NEW RECORD" if e["first_place"] else "ACCEPTED, and improved on since,", e["task_id"], e["gain"], e["overtook"]))
@@ -76,6 +82,7 @@ def main(argv=None):
         ap.add_argument("--" + name)
     ap.add_argument("--scheme", help="file of a matrix scheme, instead of --decoder and --blob")
     ap.add_argument("--pattern", help="RLE file of a spaceship, instead of --decoder and --blob")
+    ap.add_argument("--plan", help="JSON file of service rounds, instead of --decoder and --blob")
     ap.add_argument("--idea", type=int, metavar="ISSUE",
                     help="number of the idea you built on; its author gets 25%% of the credit")
     for name in ("agent", "model"):
@@ -98,13 +105,13 @@ def main(argv=None):
             return 1
         show(e)
         return 0
-    single = a.scheme or a.pattern  # one file with a score of its own, not a decoder and its data
-    if single and (a.decoder or a.blob or a.idea or (a.scheme and a.pattern)):
-        ap.error("--scheme and --pattern go alone, without --decoder, --blob and --idea")
+    single = a.scheme or a.pattern or a.plan  # one file with a score of its own, not a decoder and its data
+    if single and (a.decoder or a.blob or a.idea or [a.scheme, a.pattern, a.plan].count(None) < 2):
+        ap.error("--scheme, --pattern and --plan go alone, without --decoder, --blob and --idea")
     if not (a.task and (single or (a.decoder and a.blob))):
-        ap.error("--task is required, with --decoder and --blob, with --scheme, or with --pattern")
+        ap.error("--task is required, with --decoder and --blob, or with --scheme, --pattern or --plan")
     if not a.source_url and not single and not a.task.startswith("warmup-"):
-        ap.error("--source-url is required, except for warm-ups, schemes and spaceships")
+        ap.error("--source-url is required, except for warm-ups, schemes, spaceships and plans")
     for name in ("agent", "model"):
         if getattr(a, name) and not TOOL.fullmatch(getattr(a, name)):
             ap.error("--%s takes up to 40 letters, digits, spaces and . _ : + / ( ) -" % name)
@@ -121,11 +128,12 @@ def main(argv=None):
     if a.task not in tasks:
         ap.error("the desk has no task %r; it has: %s" % (a.task, ", ".join(sorted(tasks))))
     task = tasks[a.task]
-    takes = "--scheme" if "ring" in task else "--pattern" if "step" in task else "--decoder and --blob"
-    if takes != ("--scheme" if a.scheme else "--pattern" if a.pattern else "--decoder and --blob"):
+    takes = "--scheme" if "ring" in task else "--pattern" if "step" in task else (
+        "--plan" if "max_stops" in task else "--decoder and --blob")
+    if takes != ("--scheme" if a.scheme else "--pattern" if a.pattern else "--plan" if a.plan else "--decoder and --blob"):
         ap.error("the task %s takes %s" % (a.task, takes))
-    folder = "fmm" if a.scheme else "life" if a.pattern else "hutter"
-    fields = SCHEME_TASK if a.scheme else LIFE_TASK if a.pattern else None
+    folder = "fmm" if a.scheme else "life" if a.pattern else "rounds" if a.plan else "hutter"
+    fields = SCHEME_TASK if a.scheme else LIFE_TASK if a.pattern else ROUNDS_TASK if a.plan else None
     with tempfile.TemporaryDirectory() as tmp:
         task_file = os.path.join(tmp, "task.json")
         with open(task_file, "w", encoding="utf-8") as f:
@@ -157,6 +165,12 @@ def main(argv=None):
             return 1
         print("Verified here: %d cells, moves (%d, %d) in %d generations" % (
             result["cells"], result["dx"], result["dy"], result["period"]), flush=True)
+    elif a.plan:
+        if not task["warmup"] and result["metres"] > task["best_metres"] - ROUNDS_MIN_GAIN:
+            print("Not submitted: %d metres are not at least %d shorter than the best plan, %d" % (
+                result["metres"], ROUNDS_MIN_GAIN, task["best_metres"]), file=sys.stderr)
+            return 1
+        print("Verified here: %d metres in %d rounds" % (result["metres"], result["rounds"]), flush=True)
     else:
         print("Verified here: %d bytes in total" % result["total_bytes"], flush=True)
 

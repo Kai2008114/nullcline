@@ -7,6 +7,7 @@ import { MIN_GAIN, SHARE, WITH_IDEA, ideaUrl, inCause, warmup } from "./hutter.j
 import { nowSeconds } from "./http.js";
 import { CARD, card } from "./card.js";
 import { speed } from "../public/life/engine.js";
+import { ROUNDS_MIN_GAIN } from "./rounds.js";
 import notes, { attempts } from "./notes.js";
 
 const SITE = "https://nullcline.taiwancapex.com";
@@ -26,20 +27,21 @@ const day = (seconds) => new Date(seconds * 1000).toISOString().slice(0, 10);
 const escape = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 // ---------------------------------------------------------------------------
-// Badge. Compression work, matrix schemes, spaceships and simulation runs are different things, so
+// Badge. Compression work, matrix schemes, spaceships, service rounds and simulation runs are different things, so
 // they are never added up: a badge shows records if there are any, else ideas, else schemes, else
-// spaceships, else runs, else warm-ups.
+// spaceships, else rounds, else runs, else warm-ups.
 
 // What schemes saved: multiplications if there are any, and additions otherwise.
 function savedText({ saved_multiplications: m, saved_additions: a }) {
   return m ? `${plural(m, "multiplication")} saved` : a ? `${plural(a, "addition")} saved` : "";
 }
 
-function badgeText({ records, ideas, credit_bytes, schemes, ships, saved_cells, runs, warmups, ...saved }) {
+function badgeText({ records, ideas, credit_bytes, schemes, ships, saved_cells, plans, saved_metres, runs, warmups, ...saved }) {
   if (records) return `${plural(records, "record")} · ${plural(credit_bytes, "byte")} saved`;
   if (ideas) return `${plural(ideas, "idea")} used · ${plural(credit_bytes, "byte")} saved`;
   if (schemes) return [plural(schemes, "matrix scheme"), savedText(saved)].filter(Boolean).join(" · ");
   if (ships) return `${plural(ships, "spaceship")} · ${plural(saved_cells, "cell")} saved`;
+  if (plans) return `${plural(plans, "service plan")} · ${plural(saved_metres, "metre")} saved`;
   if (runs) return plural(runs, "verified run");
   if (warmups) return `${plural(warmups, "warm-up")} solved`;
   return null;
@@ -69,17 +71,20 @@ async function achievements(env, githubIds) {
             COALESCE(h.schemes, 0) AS schemes, COALESCE(h.saved_multiplications, 0) AS saved_multiplications,
             COALESCE(h.saved_additions, 0) AS saved_additions,
             COALESCE(h.ships, 0) AS ships, COALESCE(h.saved_cells, 0) AS saved_cells,
+            COALESCE(h.plans, 0) AS plans, COALESCE(h.saved_metres, 0) AS saved_metres,
             COALESCE(h.warmups, 0) AS warmups, COALESCE(l.verified_compute_tasks, 0) AS runs,
             COALESCE(l.verified_evidence_tasks, 0) AS reviews
        FROM accounts a LEFT JOIN leaderboard l ON l.github_id = a.github_id
-            LEFT JOIN (SELECT e.github_id, SUM(e.task_id NOT LIKE 'warmup-%' AND r.entry_id IS NULL AND s.entry_id IS NULL) AS records,
+            LEFT JOIN (SELECT e.github_id, SUM(e.task_id NOT LIKE 'warmup-%' AND r.entry_id IS NULL AND s.entry_id IS NULL
+                                AND p.entry_id IS NULL) AS records,
                               SUM(e.task_id NOT LIKE 'warmup-%' AND r.entry_id IS NOT NULL) AS schemes,
                               SUM(r.saved_multiplications) AS saved_multiplications, SUM(r.saved_additions) AS saved_additions,
                               SUM(e.task_id NOT LIKE 'warmup-%' AND s.entry_id IS NOT NULL) AS ships, SUM(s.saved_cells) AS saved_cells,
+                              SUM(e.task_id NOT LIKE 'warmup-%' AND p.entry_id IS NOT NULL) AS plans, SUM(p.saved_metres) AS saved_metres,
                               SUM(e.credit_bytes) AS saved_bytes, SUM(e.credit_bytes - ${SHARE}) AS credit_bytes,
                               COUNT(DISTINCT CASE WHEN e.task_id LIKE 'warmup-%' THEN e.task_id END) AS warmups
                          FROM ${WITH_IDEA} LEFT JOIN scheme_results r ON r.entry_id = e.id
-                              LEFT JOIN life_results s ON s.entry_id = e.id
+                              LEFT JOIN life_results s ON s.entry_id = e.id LEFT JOIN rounds_results p ON p.entry_id = e.id
                         WHERE +e.status = 'verified' AND e.github_id IN (SELECT value FROM json_each(?1)) -- + keeps the github_id index
                         GROUP BY e.github_id) h ON h.github_id = a.github_id
             LEFT JOIN (SELECT u.github_id, COUNT(DISTINCT u.idea) AS ideas, SUM(${SHARE}) AS credit_bytes
@@ -247,13 +252,14 @@ export async function profilePage({ url, env }) {
   }
   const accepted = (columns, only) => env.DB.prepare(
     `SELECT e.id, e.task_id, e.judged_at, ${columns} FROM hutter_entries e LEFT JOIN scheme_results r ON r.entry_id = e.id
-            LEFT JOIN life_results s ON s.entry_id = e.id
+            LEFT JOIN life_results s ON s.entry_id = e.id LEFT JOIN rounds_results p ON p.entry_id = e.id
       WHERE e.github_id = ?1 AND e.status = 'verified' AND e.task_id NOT LIKE 'warmup-%' AND ${only}
       ORDER BY e.id DESC LIMIT 100`).bind(account.github_id);
-  const [{ results: entries }, { results: schemes }, { results: ships }] = await env.DB.batch([
-    accepted("e.total_bytes, e.credit_bytes", "r.entry_id IS NULL AND s.entry_id IS NULL"),
+  const [{ results: entries }, { results: schemes }, { results: ships }, { results: plans }] = await env.DB.batch([
+    accepted("e.total_bytes, e.credit_bytes", "r.entry_id IS NULL AND s.entry_id IS NULL AND p.entry_id IS NULL"),
     accepted("r.rank, r.additions, r.saved_multiplications, r.saved_additions", "r.entry_id IS NOT NULL"),
     accepted("s.cells, s.saved_cells", "s.entry_id IS NOT NULL"),
+    accepted("p.metres, p.saved_metres", "p.entry_id IS NOT NULL"),
   ]);
 
   const who = person(account);
@@ -300,6 +306,18 @@ ${ships.map((e) => `      <tr><td><a href="/entry/${e.id}">Entry ${e.id}</a></td
       </tbody>
     </table></div>
 ${account.ships > ships.length ? `    <p class="soft">The latest ${ships.length} of ${bytes(account.ships)}.</p>\n` : ""}  </section>`);
+  }
+  if (account.plans) {
+    parts.push(`  <section>
+    <h2>Service rounds</h2>
+    <p>Each one was the shortest plan for its task on Nullcline when it was checked. In total they save ${plural(account.saved_metres, "metre")}.</p>
+    <div class="scroll"><table class="entries">
+      <thead><tr><th>Entry</th><th>Task</th><th>Checked</th><th class="num">Metres</th><th class="num">Metres saved</th></tr></thead>
+      <tbody>
+${plans.map((e) => `      <tr><td><a href="/entry/${e.id}">Entry ${e.id}</a></td><td>${escape(e.task_id)}</td><td>${day(e.judged_at)}</td><td class="num">${bytes(e.metres)}</td><td class="num">${bytes(e.saved_metres)}</td></tr>`).join("\n")}
+      </tbody>
+    </table></div>
+${account.plans > plans.length ? `    <p class="soft">The latest ${plans.length} of ${bytes(account.plans)}.</p>\n` : ""}  </section>`);
   }
   if (account.runs || account.reviews) {
     parts.push(`  <section>
@@ -382,6 +400,9 @@ function gain(e) {
   if (e.kind === "life") {
     return { name: "Spaceship in the Game of Life", step: [e.best_cells, e.cells, "cell"], what: `${plural(e.saved_cells, "cell")} fewer` };
   }
+  if (e.kind === "rounds") {
+    return { name: "Service rounds", step: [e.best_metres, e.metres, "metre"], what: `${plural(e.saved_metres, "metre")} shorter` };
+  }
   const saved = e.credit_bytes / e.copies;
   return { name: "Algorithmic improvement", step: [e.total_bytes + saved, e.total_bytes, "byte"], what: `${plural(saved, "byte")} smaller` };
 }
@@ -403,10 +424,10 @@ async function acceptedEntry(env, id) {
             LEFT JOIN accounts pa ON pa.github_id = p.github_id
       WHERE e.id = ?1 AND e.status = 'verified' AND NOT ${warmup("e.task_id")}`).bind(id).first();
   if (!e) return null;
-  const [schemes, ships] = await env.DB.batch(["scheme_results", "life_results"].map((table) => (
+  const [schemes, ships, plans] = await env.DB.batch(["scheme_results", "life_results", "rounds_results"].map((table) => (
     env.DB.prepare(`SELECT * FROM ${table} WHERE entry_id = ?1`).bind(id))));
-  const [scheme, ship] = [schemes.results[0], ships.results[0]];
-  const all = { ...e, ...scheme, ...ship, kind: scheme ? "scheme" : ship ? "life" : "bundle" };
+  const [scheme, ship, plan] = [schemes.results[0], ships.results[0], plans.results[0]];
+  const all = { ...e, ...scheme, ...ship, ...plan, kind: scheme ? "scheme" : ship ? "life" : plan ? "rounds" : "bundle" };
   return { ...all, ...gain(all) };
 }
 
@@ -427,6 +448,10 @@ async function target(env, e) {
   if (e.kind === "life") {
     const { cells } = await env.DB.prepare("SELECT cells FROM life_results WHERE entry_id = ?1").bind(e.best_id).first();
     return `at most ${plural(cells - 1, "living cell")}`;
+  }
+  if (e.kind === "rounds") {
+    const { metres } = await env.DB.prepare("SELECT metres FROM rounds_results WHERE entry_id = ?1").bind(e.best_id).first();
+    return `at most ${plural(metres - ROUNDS_MIN_GAIN, "metre")}`;
   }
   const { total_bytes: total } = await env.DB.prepare("SELECT total_bytes FROM hutter_entries WHERE id = ?1").bind(e.best_id).first();
   return `at most ${plural(total - MIN_GAIN, "byte")}`;
@@ -504,7 +529,7 @@ export async function entryPage({ url, env }) {
       foot: `${e.task_id} \u00b7 checked ${day(e.judged_at)}`,
     }), { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400", "x-content-type-options": "nosniff" } });
   }
-  const parts = { scheme: schemeParts, life: lifeParts, bundle: bundleParts }[e.kind](env, e);
+  const parts = { scheme: schemeParts, life: lifeParts, rounds: roundsParts, bundle: bundleParts }[e.kind](env, e);
   const [before, after, unit] = e.step;
   const start = e.kind === "bundle" && before < e.baseline_bytes ? [["Start of the task", e.baseline_bytes]] : [];
   return page(`${e.what}: ${e.task_id}`, `${parts.about} by ${person(e)}, checked by Nullcline on ${day(e.judged_at)}. ${overtook(e)}.`, `/entry/${e.id}`,
@@ -586,6 +611,24 @@ function schemeParts(env, e) {
     file: "Scheme",
     check: `curl -o scheme.json ${download(e)}
 node causes/fmm/verify.mjs --task causes/fmm/tasks/${escape(e.task_id)}.json --scheme scheme.json`,
+  };
+}
+
+function roundsParts(env, e) {
+  const { bases, max_stops: maxStops } = JSON.parse(e.task_json);
+  return {
+    about: "Plan of service rounds",
+    lead: `took the task ${escape(e.task_id)} from ${bytes(e.best_metres)} to ${plural(e.metres, "metre")}. The plan visits every site once, in ${plural(e.rounds, "round")} of at most ${plural(maxStops, "stop")} from ${plural(bases, "base")} or fewer.`,
+    rows: [
+      row("All rounds", `${plural(e.metres, "metre")}, in straight lines`),
+      row("Rounds", bytes(e.rounds)),
+      row("Longest round", plural(e.longest, "metre")),
+      row("Credit", `${plural(e.saved_metres, "metre")} saved`),
+    ],
+    best: `Shortest on Nullcline so far, <a href="/rounds#picture">see it on the map</a>`,
+    file: "Plan",
+    check: `curl -o plan.json ${download(e)}
+node causes/rounds/verify.mjs --task causes/rounds/tasks/${escape(e.task_id)}.json --plan plan.json`,
   };
 }
 

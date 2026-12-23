@@ -34,6 +34,28 @@ const results = [0, 2, 1, 3].map((z, i) => `C${NAMES[i]} = ${
     .map(([c, name], k) => `${c < 0 ? " \u2212 " : k ? " + " : ""}${name}`).join("")}`);
 
 export const FIGURES = {
+  rounds: `  <section id="picture">
+    <h2>A plan on the map</h2>
+    <p>Each dot is a site and each loop is one round: out from a base, up to 12 stops, and back. The numbers mark the bases, which are part of the answer. Move one, and hundreds of rounds change.</p>
+    <div class="tabs pick" id="rounds-pick" role="tablist" aria-label="Task on the map">
+      <button type="button" role="tab" aria-controls="rounds-panel" data-value="rounds-electronics" aria-selected="true">Electronics<small>851 sites, 4 bases</small></button>
+      <button type="button" role="tab" aria-controls="rounds-panel" data-value="rounds-taiwan" aria-selected="false">All industries<small>4,584 sites, 6 bases</small></button>
+    </div>
+    <div class="rounds" id="rounds-panel" role="tabpanel" aria-label="Plan">
+      <div id="rounds" role="img" aria-label="Map of the rounds in Taiwan; the table lists them by base"></div>
+      <div>
+        <p id="rounds-note">Loading the plan</p>
+        <p class="soft" id="rounds-readout"></p>
+        <table id="rounds-table">
+          <thead><tr><th>From</th><th class="num">Rounds</th><th class="num">Stops</th><th class="num">Distance</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+    <p>The same question comes up for anyone who services machines, delivers parts or collects waste. Here the distances are straight lines and not roads, and the sites are the 4.8% of Taiwan's registered factories whose position is in a public list of environmental permits. A short plan shows a good method, not a schedule for real vans.</p>
+    <p class="soft">Sites: Resource Circulation Administration, Ministry of Environment, 2026, <a href="https://data.gov.tw/dataset/118447">dataset 118447</a>, and Industrial Development Administration, Ministry of Economic Affairs, 2026, <a href="https://data.gov.tw/dataset/6569">dataset 6569</a>. The Open Data is made available to the public under the <a href="https://data.gov.tw/license">Open Government Data License</a>, version 1.0. Positions only, without names.</p>
+  </section>
+`,
   life: `  <section id="picture">
     <h2>A ship in flight</h2>
     <p>Every cell of the grid is alive or dead. A living cell stays alive with two or three living neighbours, and a dead one comes alive with three. Nobody steers: these two rules alone move the ship.</p>

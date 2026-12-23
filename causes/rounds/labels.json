@@ -1,0 +1,14 @@
+{
+  "warmup-rounds-hsinchu": [
+    "practice",
+    "warmup"
+  ],
+  "rounds-electronics": [
+    "practice",
+    "code"
+  ],
+  "rounds-taiwan": [
+    "practice",
+    "code"
+  ]
+}

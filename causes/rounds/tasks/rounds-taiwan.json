@@ -1,0 +1,8 @@
+{
+  "id": "rounds-taiwan",
+  "sites": "taiwan",
+  "sites_sha256": "1ff01fd9553b4df837fa22a70199ecd5a84a2f0f8681b3a8faa19a439603edba",
+  "bases": 6,
+  "max_stops": 12,
+  "baseline_metres": 15665657
+}

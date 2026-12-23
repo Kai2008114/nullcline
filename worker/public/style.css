@@ -21,7 +21,7 @@
   --lift: 0 6px 18px rgb(11 37 69 / .12);
   /* Phases, from the worst outcome to the best: one hue, validated on --page */
   --phase-0: #8fb0f7;
-  --phase-1: #5480e6;
+  --phase-1: #4270db;
   --phase-2: #173fae;
   --on-0: #0b2545;
   --on-1: #ffffff;
@@ -240,6 +240,18 @@ tr.skeleton td { height: 4.2rem; vertical-align: middle; }
 .ship svg { display: block; width: 100%; height: 100%; }
 .ship path { fill: var(--strip); }
 .ship button { position: absolute; right: .75rem; bottom: .75rem; box-shadow: inset 0 0 0 1px var(--ink); }
+
+.rounds { display: grid; grid-template-columns: minmax(0, 26rem) minmax(16rem, 1fr); gap: 1.5rem 2.5rem; align-items: start; margin: 1.5rem 0; }
+#rounds { min-height: 20rem; background: var(--sheet); border-radius: 0 12px 12px 0; padding: 1rem; }
+#rounds svg { display: block; width: 100%; max-height: 36rem; }
+#rounds path { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+#rounds .ways { stroke: var(--strip); stroke-width: .8; }
+#rounds .sites { stroke: var(--ink); stroke-width: 2; }
+#rounds .chosen { stroke: var(--goal); stroke-width: 3; }
+#rounds .base { fill: var(--ink); stroke: var(--sheet); stroke-width: 1; }
+#rounds text { fill: var(--page); font: 700 8px var(--font-display); text-anchor: middle; }
+#rounds-readout { min-height: 1.6em; }
+@media (max-width: 44rem) { .rounds { grid-template-columns: minmax(0, 1fr); } }
 
 /* Cards */
 .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 2rem; }

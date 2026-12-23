@@ -29,7 +29,8 @@ one judge serves every cause.
 
 `"kind": "scheme"` is for tasks that take matrix multiplication schemes; their files have the
 format described in [fmm/README.md](fmm/README.md). `"kind": "life"` is for tasks that take spaceships
-in the Game of Life, see [life/README.md](life/README.md). Without it entries are decoder bundles. All
+in the Game of Life, see [life/README.md](life/README.md). `"kind": "rounds"` is for tasks that take plans of
+service rounds, see [rounds/README.md](rounds/README.md); their site files are in `worker/public/rounds/`. Without it entries are decoder bundles. All
 tasks of a cause are of one kind. `starts_at` and `ends_at` are optional and apply to the time of upload. The folder name is
 the slug. A task file has the format described in [hutter/README.md](hutter/README.md),
 and its id must be new across all causes. Publish the target file, or a script that
@@ -44,7 +45,7 @@ rebuilds it, in your folder.
 What a win means: `record` (beats the best published result), `limited` (beats it only under
 a stated restriction), `part` (a step towards a record) or `practice` (no outside record).
 What it takes: `method` (nobody has beaten the published start), `code` (the start has been
-beaten here) or `warmup`. They state facts that can be checked, not difficulty, and live
+beaten here, or by the host in a trial that the README describes) or `warmup`. They state facts that can be checked, not difficulty, and live
 outside the task file so that they can change when a fact does. A cause with any task that
 is not `practice` is listed under public records on the front page.
 

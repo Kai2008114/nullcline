@@ -31,6 +31,12 @@ INSERT OR IGNORE INTO hutter_tasks VALUES ('warmup-life-diagonal', '{"baseline_c
 INSERT OR IGNORE INTO life_tasks VALUES ('warmup-life-diagonal', 5);
 INSERT OR IGNORE INTO hutter_tasks VALUES ('warmup-life-straight', '{"baseline_cells":9,"id":"warmup-life-straight","source":"https://conwaylife.com/wiki/List_of_spaceships","step":[1,0]}', '19863cf7bf5d6642945ad98c517b3d599c77337a1b8d393f65b394af5c7c5279', 0, 1);
 INSERT OR IGNORE INTO life_tasks VALUES ('warmup-life-straight', 9);
+INSERT OR IGNORE INTO hutter_tasks VALUES ('rounds-electronics', '{"baseline_metres":3296843,"bases":4,"id":"rounds-electronics","max_stops":12,"sites":"electronics","sites_sha256":"5e33b1ead060870daf43cc57be98ac17a4b374b7270021a7b564945d7cac2252"}', 'c9279c5503a49e2feb4a304677958a04007bb9eb37d437695f3752ad3d8a26b3', 0, 1);
+INSERT OR IGNORE INTO rounds_tasks VALUES ('rounds-electronics', 3296843);
+INSERT OR IGNORE INTO hutter_tasks VALUES ('rounds-taiwan', '{"baseline_metres":15665657,"bases":6,"id":"rounds-taiwan","max_stops":12,"sites":"taiwan","sites_sha256":"1ff01fd9553b4df837fa22a70199ecd5a84a2f0f8681b3a8faa19a439603edba"}', 'b981c1e010149a60436cbf4048e5c4f6e268029ea38aaccf593a3562fe346a09', 0, 1);
+INSERT OR IGNORE INTO rounds_tasks VALUES ('rounds-taiwan', 15665657);
+INSERT OR IGNORE INTO hutter_tasks VALUES ('warmup-rounds-hsinchu', '{"baseline_metres":58500,"bases":2,"id":"warmup-rounds-hsinchu","max_stops":8,"sites":"hsinchu","sites_sha256":"f219134de44afcefa05d6084d93181d6b1684e26768acbe9cdeeb11b296e4139"}', 'e6b161f0b21264e8f9828348edb2aeeff11c466c8ac10514591fc11177ab0f27', 0, 1);
+INSERT OR IGNORE INTO rounds_tasks VALUES ('warmup-rounds-hsinchu', 58500);
 INSERT OR REPLACE INTO causes VALUES ('climate', 'Pack a century of US temperatures', 'Restore 16.4 MB of monthly temperature records from 1,218 US weather stations exactly, from as few bytes as possible. The records are NOAA''s public USHCN v2.5 data, unadjusted. This is a compression task, not a forecast.', 'taiwancapex', 'No money. Accepted entries earn public credit for the bytes they save.', 'MIT', NULL, NULL);
 INSERT OR IGNORE INTO cause_tasks VALUES ('climate-ushcn-1', 'climate');
 INSERT OR IGNORE INTO cause_tasks VALUES ('warmup-ushcn-station', 'climate');
@@ -49,3 +55,7 @@ INSERT OR REPLACE INTO causes VALUES ('life', 'Build a smaller slope-3 spaceship
 INSERT OR IGNORE INTO cause_tasks VALUES ('life-slope-3', 'life');
 INSERT OR IGNORE INTO cause_tasks VALUES ('warmup-life-diagonal', 'life');
 INSERT OR IGNORE INTO cause_tasks VALUES ('warmup-life-straight', 'life');
+INSERT OR REPLACE INTO causes VALUES ('rounds', 'Plan shorter service rounds', 'Factories in Taiwan, a handful of service bases, and at most 12 stops a round. Choose the bases and plan the rounds so that every site is visited once and the total distance is as short as possible, for 4,584 sites or for the 851 of the electronics industry. A program adds up every plan in whole metres.', 'taiwancapex', 'No money. An accepted plan earns public credit for the metres it saves. Credit is recognition only.', 'MIT', NULL, NULL);
+INSERT OR IGNORE INTO cause_tasks VALUES ('rounds-electronics', 'rounds');
+INSERT OR IGNORE INTO cause_tasks VALUES ('rounds-taiwan', 'rounds');
+INSERT OR IGNORE INTO cause_tasks VALUES ('warmup-rounds-hsinchu', 'rounds');

@@ -206,6 +206,22 @@ CREATE TABLE IF NOT EXISTS life_results (
   dy          INTEGER NOT NULL
 );
 
+-- Service rounds (causes/rounds). As for schemes, the entry itself is a row of hutter_entries.
+CREATE TABLE IF NOT EXISTS rounds_tasks (
+  task_id         TEXT PRIMARY KEY REFERENCES hutter_tasks (id),
+  baseline_metres INTEGER NOT NULL
+);
+
+-- What the judge measured, for valid plans only. Fewer metres win, and nothing else counts.
+CREATE TABLE IF NOT EXISTS rounds_results (
+  entry_id     INTEGER PRIMARY KEY REFERENCES hutter_entries (id),
+  metres       INTEGER NOT NULL,  -- all rounds together
+  best_metres  INTEGER NOT NULL,  -- what it had to beat when it was judged
+  saved_metres INTEGER NOT NULL,  -- credit. Never add it to credit_bytes
+  rounds       INTEGER NOT NULL,
+  longest      INTEGER NOT NULL   -- metres of the longest round
+);
+
 -- When the judge last asked for work, so the page can say if it has stopped.
 CREATE TABLE IF NOT EXISTS hutter_judge (
   id           INTEGER PRIMARY KEY CHECK (id = 1),

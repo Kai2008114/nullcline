@@ -40,6 +40,8 @@ const who = (entry) => el("span", {}, `@${entry.handle}`, ...madeWith(entry.agen
 // Multiplications, then additions where they count.
 const score = (rank, additions) => (additions === null ? bytes(rank) : `${bytes(rank)} / ${bytes(additions)}`);
 
+const km = (metres) => (metres / 1000).toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
 const improved = (t) => Boolean(t.best_entry_id);
 
 // The cells of each table. PARTS in worker/seed_hutter.mjs has their headings.
@@ -69,6 +71,14 @@ const ROWS = {
     entry: (e) => [when(e.judged_at), who(e), e.task_id, result(e, "A spaceship, but no smaller than the best"),
       e.status === "verified" ? el("a", { href: `/entry/${e.entry_id}` }, bytes(e.cells)) : ""],
     gain: (main) => [bytes(main.reduce((n, t) => n + t.baseline_cells - t.best_cells, 0)), "against the smallest known ship"],
+  },
+  rounds: {
+    task: (t) => [t.id, km(t.baseline_metres),
+      t.best_entry_id ? el("a", { href: `/entry/${t.best_entry_id}` }, km(t.best_metres)) : km(t.best_metres), t.pending],
+    board: (r) => [`@${r.handle}`, r.verified_entries + r.warmups, km(r.saved_metres)],
+    entry: (e) => [when(e.judged_at), who(e), e.task_id, result(e, "A valid plan, but not at least 100 metres shorter"),
+      e.status === "verified" ? el("a", { href: `/entry/${e.entry_id}` }, km(e.metres)) : ""],
+    gain: (main) => [`${km(main.reduce((n, t) => n + t.baseline_metres - t.best_metres, 0))} km`, "against the starting plans"],
   },
 }[kind];
 
@@ -145,7 +155,8 @@ async function refresh() {
 }
 
 agentCard($("agent"));
-// Two causes have a figure with a script of its own.
+// Three causes have a figure with a script of its own.
 if (document.getElementById("bits")) import("/climate/bits.js");
 if (document.getElementById("ship")) import("/life/app.js");
+if (document.getElementById("rounds")) import("/rounds/app.js");
 everyMinute(refresh);

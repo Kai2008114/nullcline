@@ -29,7 +29,7 @@ export async function judgeAll(desk, token, log = console.log, limits = {}) {
     }
     let verdict;
     try {
-      const { result_json, state_hash } = entry.kind === "scheme" || entry.kind === "life"
+      const { result_json, state_hash } = ["scheme", "life", "rounds"].includes(entry.kind)
         ? await verifyApart(entry.task, bundle, { ...limits, kind: entry.kind })
         : await verify(entry.task, bundle.subarray(0, entry.decoder_bytes), bundle.subarray(entry.decoder_bytes));
       verdict = { verdict: "exact", result_json, state_hash };

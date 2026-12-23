@@ -1,6 +1,6 @@
 // Hutter cause and hosted causes: uploads, the judge's queue and the public results.
-// Schemes (schemes.js) and spaceships (life.js) use the same uploads, limits and queue, and are
-// scored apart.
+// Schemes (schemes.js), spaceships (life.js) and service rounds (rounds.js) use the same uploads,
+// limits and queue, and are scored apart.
 //
 // Workers cannot compile uploaded WebAssembly, so nothing is trusted here until
 // the judge (causes/hutter/judge.mjs) has run the bundle through verify.mjs.
@@ -9,6 +9,7 @@ import { LOGIN_RE, saveAccount } from "./auth.js";
 import { HttpError, isObject, json, nowSeconds, readJsonBody, sha256Hex } from "./http.js";
 import { placeOf, publishEntryBadges, shareLinks } from "./records.js";
 import { describesLife, lifeOf, lifeSummary, lifeVerdict, maxLifeBytes } from "./life.js";
+import { describesRounds, maxRoundsBytes, roundsOf, roundsSummary, roundsVerdict } from "./rounds.js";
 import { describesScheme, maxSchemeBytes, schemeOf, schemeSummary, schemeVerdict } from "./schemes.js";
 
 const VERIFIER_VERSION = "hutter-l1/1";
@@ -56,12 +57,15 @@ export const ideaUrl = (env, idea) => (idea ? `${env.GITHUB_WEB_URL}/${env.JUDGE
 
 // What the entries of a task are. Everything but a bundle is one file with a score of its own.
 const kindOf = (column) => `CASE WHEN EXISTS (SELECT 1 FROM scheme_tasks s WHERE s.task_id = ${column}) THEN 'scheme'
-  WHEN EXISTS (SELECT 1 FROM life_tasks l WHERE l.task_id = ${column}) THEN 'life' ELSE 'bundle' END`;
+  WHEN EXISTS (SELECT 1 FROM life_tasks l WHERE l.task_id = ${column}) THEN 'life'
+  WHEN EXISTS (SELECT 1 FROM rounds_tasks r WHERE r.task_id = ${column}) THEN 'rounds' ELSE 'bundle' END`;
 const SCORED = {
   scheme: { noun: "scheme", maxBytes: maxSchemeBytes, describes: describesScheme, verdict: schemeVerdict, summary: schemeSummary,
     file: (id) => `scheme-${id}.json` },
   life: { noun: "pattern", maxBytes: maxLifeBytes, describes: describesLife, verdict: lifeVerdict, summary: lifeSummary,
     file: (id) => `ship-${id}.rle` },
+  rounds: { noun: "plan", maxBytes: maxRoundsBytes, describes: describesRounds, verdict: roundsVerdict, summary: roundsSummary,
+    file: (id) => `plan-${id}.json` },
 };
 
 function count(raw, name) {
@@ -140,7 +144,7 @@ async function ideaAuthor(env, idea) {
 // ---------------------------------------------------------------------------
 // POST /desk/hutter/submit?task=&decoder_bytes=&sha256=&source_url=&idea=&agent=&model=&tokens=
 // The body is the decoder module followed by the blob. `idea`, `agent`, `model` and `tokens` are optional.
-// For a scheme or a spaceship the body is that one file: no decoder_bytes, and source_url is optional.
+// For a scheme, a spaceship or a plan of rounds the body is that one file: no decoder_bytes, and source_url is optional.
 
 async function receive(request, url, env, session) {
   const query = url.searchParams;
@@ -177,7 +181,7 @@ async function receive(request, url, env, session) {
   if (idea && (task.slug || isWarmup(taskId))) {
     throw new HttpError(400, "bad_idea", "ideas count only for the main Hutter tasks");
   }
-  // This also caps the size of an upload. Only the judge can tell what a scheme or a ship gains.
+  // This also caps the size of an upload. Only the judge can tell what a scheme, a ship or a plan gains.
   const limit = scored ? scored.maxBytes(isWarmup(taskId)) : task.best - (isWarmup(taskId) ? 1 : MIN_GAIN);
   if (scored && total > limit) {
     throw new HttpError(422, `${scored.noun}_too_large`, `a ${scored.noun} must be at most ${limit} bytes`);
@@ -294,7 +298,7 @@ export async function hutterEntry({ url, env, session }) {
        FROM ${WITH_IDEA} WHERE e.id = ?1 AND e.github_id = ?2`,
   ).bind(count(url.searchParams.get("id"), "id"), session.github_id).first();
   if (!row) throw new HttpError(404, "no_entry", "no such entry");
-  return json({ ...row, ...await schemeOf(env, row.entry_id), ...await lifeOf(env, row.entry_id),
+  return json({ ...row, ...await schemeOf(env, row.entry_id), ...await lifeOf(env, row.entry_id), ...await roundsOf(env, row.entry_id),
     ...(row.status === "verified" && { ...shareLinks(session.github_id), ...await placeOf(env, row.entry_id) }) });
 }
 
@@ -573,7 +577,7 @@ export async function hutterBundle({ url, env }) {
   const id = count(url.searchParams.get("entry"), "entry");
   const row = await env.DB.prepare("SELECT task_id FROM hutter_entries WHERE id = ?1").bind(id).first();
   if (row && isWarmup(row.task_id)) throw new HttpError(404, "no_entry", "warm-up solutions are not published");
-  // An accepted file never changes, and /life loads one on every visit.
+  // An accepted file never changes, and /life and /rounds load one on every visit.
   return bundle(env, id, "verified", "public, max-age=86400");
 }
 

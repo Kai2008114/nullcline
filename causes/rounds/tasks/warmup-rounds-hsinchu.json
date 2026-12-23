@@ -1,0 +1,8 @@
+{
+  "id": "warmup-rounds-hsinchu",
+  "sites": "hsinchu",
+  "sites_sha256": "f219134de44afcefa05d6084d93181d6b1684e26768acbe9cdeeb11b296e4139",
+  "bases": 2,
+  "max_stops": 8,
+  "baseline_metres": 58500
+}

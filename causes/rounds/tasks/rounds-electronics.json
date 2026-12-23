@@ -1,0 +1,8 @@
+{
+  "id": "rounds-electronics",
+  "sites": "electronics",
+  "sites_sha256": "5e33b1ead060870daf43cc57be98ac17a4b374b7270021a7b564945d7cac2252",
+  "bases": 4,
+  "max_stops": 12,
+  "baseline_metres": 3296843
+}
