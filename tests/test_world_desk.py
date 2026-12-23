@@ -342,7 +342,9 @@ class TestWorld(e2e.DeskHarness, unittest.TestCase):
                              ("POST", "/desk/hutter/submit"), ("GET", "/desk/hutter/entry?id=1")):
             status, reply = self.call(method, path, token=token)
             self.assertEqual((status, reply["error"]), (403, "github_required"), path)
-        status, r = self.call("POST", "/desk/world/design", {"parent": 0, "change": {"size": 0.3}}, token)
+        # The random values differ in every run, and in about one of a thousand the first species has died out by now.
+        parent = next(s[0] for s in self.world()["species"] if s[5] is None)
+        status, r = self.call("POST", "/desk/world/design", {"parent": parent, "change": {"temperature": 0.3}}, token)
         self.assertEqual(status, 202, r)
         self.pass_epochs(1)
         self.tick()
