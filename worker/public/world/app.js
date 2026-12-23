@@ -1,4 +1,4 @@
-import { $, agentCard, el, everyMinute, getJson, now, utc } from "/common.js";
+import { $, agentCard, badge, el, everyMinute, getJson, now, utc } from "/common.js";
 import { COLS, DISASTERS, INNOVATIONS, REGIONS, ROWS } from "./engine.js";
 import { describe } from "./chronicle.js";
 
@@ -193,6 +193,7 @@ async function refresh() {
     data = await load();
     $("world").hidden = !data.world;
     $("replay").disabled = !data.world?.epoch;
+    badge($("state"), !data.world ? "Not started" : data.world.status === "ended" ? "Ended" : now() < data.world.started_at ? "Starts soon" : "Live");
     if (!data.world) return status("No world is running yet.", "loading");
     species = data.species.map(([id, name, parent, by, born, died, t]) => ({ id, name, parent, by, born, died, t }));
     layOut();
@@ -200,6 +201,7 @@ async function refresh() {
     const late = data.world.status === "running" && now() - data.world.next_at > 1800;
     status(late ? "An epoch is late. The world waits until its public random value arrives, and nothing is lost." : `World ${data.world.id}, one epoch every ${count(Math.round(data.world.epoch_seconds / 60), "minute")}. Updated ${utc(data.world.updated_at).slice(11)} UTC.`, late ? "off" : "");
   } catch {
+    if ($("world").hidden) badge($("state"), "Offline");
     status("The world could not be loaded. The page tries again every minute.", "off");
   }
 }
