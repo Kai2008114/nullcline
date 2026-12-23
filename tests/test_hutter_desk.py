@@ -474,6 +474,8 @@ class HutterDesk(HutterBase, unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout.decode("utf-8", "replace"))
         with open(copy, encoding="utf-8") as f:
             public = json.load(f)
+        # The page reads its age from the text; a header can come from an older cached reply.
+        self.assertLess(abs(time.time() - public.pop("written_at")), 900)
         self.assertEqual(public, self.call("GET", "/api/hutter")[1])
         sizes = [h["total_bytes"] for h in public["history"]]
         self.assertEqual(sizes, sorted(sizes, reverse=True))
@@ -670,7 +672,9 @@ class SchemeDesk(HutterBase, unittest.TestCase):
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=100)
         self.assertEqual(r.returncode, 0, r.stdout.decode("utf-8", "replace"))
         with open(path, encoding="utf-8") as f:
-            return json.load(f)
+            copy = json.load(f)
+        self.assertLess(abs(time.time() - copy.pop("written_at")), 900)
+        return copy
 
     def score(self, handle, entry_id):
         e = self.entry(handle, entry_id)
@@ -917,6 +921,7 @@ class Site(unittest.TestCase):
                 self.assertIn('id="causes"', html)
                 continue
             self.assertEqual(header.count("aria-current="), 1, name)
+            self.assertIn('<p class="badge" id="state">', html, name)
             # common.js builds the card from this address, so the guide has to exist.
             guide = re.search(r'id="agent" data-guide="https://nullcline\.taiwancapex\.com/([\w/-]+\.txt)"', html)
             self.assertIsNotNone(guide, name)
@@ -1128,6 +1133,12 @@ class Seed(unittest.TestCase):
         subprocess.run(["node", os.path.join(e2e.WORKER, "seed_hutter.mjs")], check=True)
         with open(path, "rb") as f:
             self.assertEqual(f.read(), before)
+
+    def test_ci_runs_every_class_once(self):
+        with open(os.path.join(e2e.ROOT, ".github", "workflows", "test.yml"), encoding="utf-8") as f:
+            groups = re.findall(r"^ +- python tests/test_hutter_desk\.py(.*)$", f.read(), re.M)
+        classes = [name for name, c in globals().items() if isinstance(c, type) and issubclass(c, unittest.TestCase)]
+        self.assertEqual(sorted(" ".join(groups).split()), sorted(classes))
 
     def test_search_engines_can_find_every_page(self):
         public = os.path.join(e2e.WORKER, "public")

@@ -15,7 +15,8 @@ the exact output. Never use `--force` or `--no-verify`.
    On a conflict you cannot settle from both sides' intent, stop.
 3. **Review.** If sign-in, sessions, tokens, credit or the judge changed, have a subagent review
    `git diff origin/main...HEAD` for security, and fix and commit what it finds before going on. After a
-   page change, look at the page in a browser. Both come first because the next step publishes the branch.
+   page change, look at the page in a browser. Both come first because the next step publishes the branch, and
+   run the quick checks of `nc-fast.md` for what changed: every fix after the first push costs another round of CI.
 4. **Test in CI**, not on this machine: three platforms take about three minutes there.
    - `git push -u origin HEAD`, then `gh pr create --base main --fill` (a later push updates the same pull request).
    - Run `gh pr checks <number> --watch` in the background and wait for it. "No checks reported" right after a push
@@ -27,6 +28,7 @@ the exact output. Never use `--force` or `--no-verify`.
 5. **Push.** `git push origin HEAD:main`, which also marks the pull request as merged. Put it in the same background
    command as the wait, behind the conditions of step 4: other sessions ship too, and a gap here costs another round.
    If it is rejected, somebody else shipped: back to step 2, and through CI again.
+   The run on `main` skips its tests because this commit already passed; do not wait for it.
 6. **Deploy** only if `worker/src/`, `worker/public/`, `worker/wrangler.jsonc`, `worker/schema.sql`
    or a `worker/seed*.sql` changed in what was just pushed. Otherwise go to step 8.
    - `git fetch origin`; `git rev-parse HEAD origin/main` must print one hash twice, and

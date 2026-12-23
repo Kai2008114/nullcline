@@ -537,11 +537,12 @@ export async function causeSummary({ url, env }) {
 
 // Spectators read these copies from the public bucket's own domain, so watching does
 // not use up the Worker's daily requests. One call writes one cause, to stay within
-// D1's queries per request. A failure only delays a page.
+// D1's queries per request. A failure only delays a page. The time is in the text because the
+// header Last-Modified can be too old: with the same text, Cloudflare answers with an earlier one.
 export async function publishSnapshot(env, slug = "hutter") {
   try {
     const data = slug === "hutter" ? await summary(env, slug) : await hostedCause(env, slug);
-    await env.PUBLIC.put(`${slug}.json`, JSON.stringify(data), {
+    await env.PUBLIC.put(`${slug}.json`, JSON.stringify({ ...data, written_at: nowSeconds() }), {
       httpMetadata: { contentType: "application/json; charset=utf-8", cacheControl: "public, max-age=30" },
     });
   } catch (err) {

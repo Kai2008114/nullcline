@@ -141,6 +141,7 @@ const page = (c, parts = PARTS[c.kind ?? "bundle"]) => `<!doctype html>
   </nav>
 </header>
 <main data-slug="${c.slug}"${c.kind ? ` data-kind="${c.kind}"` : ""} data-labels="${escape(JSON.stringify(c.labels))}">
+  <p class="badge" id="state">Checking</p>
   <h1>${escape(c.title)}</h1>
   <p class="lead">${escape(c.summary)}</p>
   <p class="soft">Hosted by <a href="https://github.com/${escape(c.host)}" rel="nofollow noopener">@${escape(c.host)}</a>. Accepted work is published under ${escape(c.license)}.${c.starts_at ? ` Opens ${readable(c.starts_at)}.` : ""}${c.ends_at ? ` Closes ${readable(c.ends_at)}.` : ""}</p>

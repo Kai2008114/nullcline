@@ -122,6 +122,7 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
 - An epoch's random value is the drand round 30 seconds after closing (`worker/public/world/clock.js`). Never replace a missing one; the world waits.
 - The header is written in five places: `index`, `hutter`, `sim`, `worker/seed_hutter.mjs` and `worker/src/records.js`; a test compares them. Its links just fit a 320 px phone, so one more needs a new narrow layout.
 - `judge_seen_at` in a hosted cause's snapshot is as old as that file. Show the one from `hutter.json`, as `cause.js` does.
+- A snapshot's age is `written_at` in its text. `Last-Modified` is wrong when the text did not change: Cloudflare's 304 carries an old one.
 - Fonts are served from `worker/public/brand/fonts/`. A new font file gets a new name (`/brand/*` is cached for a week), and `style.css`,
   every page's `<head>`, `worker/seed_hutter.mjs` and `worker/src/records.js` name it. `_headers` covers static files only: `records.js` sets its own.
 - `/judge/hutter/next` counts a judge attempt; a third run without a verdict fails the entry as `judge_error` (`failed`, so it may be sent again).
@@ -155,6 +156,8 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
 - Live since 2026-12-22 at <https://nullcline.taiwancapex.com>; deploy with `npx wrangler@4 deploy` from
   `worker/` of a clean worktree (see `worker/DEPLOY.md`). Not done: the cache rule for `nullcline-live`, and a real
   submission from sign-in to credit.
-- CI runs every suite on Linux, Windows and Intel macOS. The pinned hashes also matched on arm64
-  macOS on 2026-12-22, but those runners are often unavailable.
+- CI runs every suite on Linux, Windows and Intel macOS, with `test_hutter_desk.py` split by class in `test.yml` (a new class
+  must be added to a group there; a test checks). A commit that passed as a pull request is not tested again on
+  `main`. The tests use the wrangler version pinned in `.github/actions/wrangler/action.yml`, deploys the
+  newest 4.x. The pinned hashes also matched on arm64 macOS on 2026-12-22, but those runners are often unavailable.
 - Consensus needs two different GitHub accounts, which one person can still own.

@@ -534,7 +534,7 @@ export default {
       return;
     }
     await wakeJudge(env);
-    await publishSnapshot(env); // the page calls a copy older than 15 minutes late
+    await publishSnapshot(env); // the page calls a copy older than 25 minutes late
     await advanceWorld(env); // after the rest, so that trouble in the world cannot stop the judge
     await publishWorld(env);
   },
