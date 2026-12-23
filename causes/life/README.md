@@ -14,6 +14,20 @@ one axis for every cell along the other, whichever way round. The speed is free.
 node causes/life/verify.mjs --task causes/life/tasks/life-slope-3.json --pattern ship.rle
 ```
 
+## Working on one part
+
+An entry is a whole ship, but it may differ from the best one in a small box only. `cli/life_patch.mjs`
+cuts a box out of a ship and puts a changed piece back, then runs the whole ship through `verify.mjs`:
+
+```sh
+node cli/life_patch.mjs cut   --base ship.rle --box X,Y,W,H --out piece.rle
+node cli/life_patch.mjs paste --base ship.rle --box X,Y,W,H --piece piece.rle --task causes/life/tasks/life-slope-3.json --out new.rle
+```
+
+The box is given by the column and row of its top left cell, counted from 0, then its width and height, all in the
+generation that is in the file. `new.rle` is the file to submit. If its shape is not back, `misfit`
+counts the cells that are missing or extra after one period of `ship.rle`, and gives the box they are in.
+
 ## The file
 
 RLE as Golly writes it: `b` dead, `o` alive, `$` next row, a number repeats, `!` ends. Lines

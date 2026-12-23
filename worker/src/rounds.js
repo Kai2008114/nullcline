@@ -10,7 +10,7 @@ import { isObject } from "./http.js";
 const VERIFIER_VERSION = "rounds/1"; // also in causes/rounds/verify.mjs
 const MAX_BYTES = 256 * 1024;
 const MAX_WARMUP_BYTES = 16 * 1024; // kept but never published
-export const ROUNDS_MIN_GAIN = 100; // metres; also in causes/rounds/verify.mjs and public/next.js
+export const ROUNDS_MIN_GAIN = 100; // metres; also in causes/rounds/verify.mjs and cli/hutter_submit.py
 export const maxRoundsBytes = (isWarmup) => (isWarmup ? MAX_WARMUP_BYTES : MAX_BYTES);
 
 // The id of the shortest accepted plan of a task. For a warm-up `account` (SQL), if given,
