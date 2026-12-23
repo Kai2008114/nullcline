@@ -17,7 +17,7 @@
     "SIGN_IN_PAGE": "https://nullcline.taiwancapex.com/world",
     // Public id of the Google OAuth client. The open world offers Google sign-in once this and the
     // secret GOOGLE_CLIENT_SECRET exist: see DEPLOY.md.
-    "GOOGLE_CLIENT_ID": "",
+    "GOOGLE_CLIENT_ID": "503257480947-oridru7t24j43h0hlbie42vf69nstqet.apps.googleusercontent.com",
     "GOOGLE_AUTH_URL": "https://accounts.google.com/o/oauth2/v2/auth",
     "GOOGLE_TOKEN_URL": "https://oauth2.googleapis.com/token",
     "PUBLIC_CACHE_SECONDS": "30",
