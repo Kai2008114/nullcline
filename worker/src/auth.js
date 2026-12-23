@@ -1,8 +1,10 @@
-// GitHub sign-in through the OAuth device flow, proxied by the Desk.
+// GitHub sign-in, proxied by the Desk: the OAuth device flow for scripts, and the
+// web flow for the page of the open world. GitHub accepts only 50 device codes an
+// hour for the whole app, so a browser uses the web flow where it can.
 //
-// The Desk itself exchanges the device code, so a client can never present a
-// GitHub token that was issued to some other app, and no client secret is
-// needed. No scopes are requested. The GitHub token is used once to read the
+// The Desk itself exchanges the code, so a client can never present a GitHub token
+// that was issued to some other app. Only the web flow needs a client secret.
+// No scopes are requested. The GitHub token is used once to read the
 // public id and login, then dropped; the client gets a separate Desk token, of
 // which only the sha256 is stored.
 
@@ -12,6 +14,7 @@ const SESSION_SECONDS = 30 * 24 * 3600;
 const USER_AGENT = "nullcline-desk";
 export const LOGIN_RE = /^[a-z\d][a-z\d_-]{0,99}$/;
 const DEVICE_CODE_RE = /^[\w-]{1,200}$/;
+const VERIFIER_RE = /^[\w-]{43,128}$/;
 
 function clientId(env) {
   if (!env.GITHUB_CLIENT_ID) {
@@ -83,7 +86,45 @@ export async function authToken(request, env) {
       throw new HttpError(410, "device_code_expired", "the code has expired; start again");
     default: throw unexpected(d);
   }
-  if (typeof d.access_token !== "string") throw unexpected(d);
+  return signIn(env, d);
+}
+
+// SIGN_IN_PAGE is the page with the sign-in button. Both steps of the web flow must name it, and
+// the OAuth app must have it as its callback URL, letter for letter.
+function webApp(env) {
+  if (!env.GITHUB_CLIENT_SECRET) {
+    throw new HttpError(503, "web_login_unavailable", "this desk offers sign-in with a code only");
+  }
+  return { client_id: clientId(env), redirect_uri: env.SIGN_IN_PAGE };
+}
+
+// GET /auth/web: the address at GitHub. The page adds `state` and `code_challenge`, whose
+// secrets never leave the browser until it comes back.
+export function authWebStart(env) {
+  return json({ url: `${env.GITHUB_WEB_URL}/login/oauth/authorize?${new URLSearchParams({
+    ...webApp(env), prompt: "select_account", // or GitHub sends the next person at a shared computer straight back
+  })}` });
+}
+
+// POST /auth/web/token {code, verifier}
+export async function authWebToken(request, env) {
+  const app = webApp(env);
+  const { code, verifier } = await readJsonBody(request);
+  if (typeof code !== "string" || !DEVICE_CODE_RE.test(code) || typeof verifier !== "string" || !VERIFIER_RE.test(verifier)) {
+    throw new HttpError(400, "bad_code", "code or verifier is missing or malformed");
+  }
+  const d = await githubForm(env, "/login/oauth/access_token", {
+    ...app, client_secret: env.GITHUB_CLIENT_SECRET, code, code_verifier: verifier,
+  });
+  if (d.error === "bad_verification_code") {
+    throw new HttpError(410, "code_expired", "GitHub no longer accepts this sign-in; start again");
+  }
+  return signIn(env, d);
+}
+
+// Turns GitHub's reply to either flow into a session of the Desk.
+async function signIn(env, d) {
+  if (d.error || typeof d.access_token !== "string") throw unexpected(d);
 
   const user = await github(`${env.GITHUB_API_URL}/user`, {
     headers: { authorization: `Bearer ${d.access_token}`, accept: "application/vnd.github+json" },
@@ -106,7 +147,7 @@ export const saveAccount = (env, githubId, handle, now) => [
   ).bind(githubId, handle, now),
 ];
 
-async function createSession(env, githubId, handle) {
+export async function createSession(env, githubId, handle) {
   const now = nowSeconds();
   const token = [...crypto.getRandomValues(new Uint8Array(32))]
     .map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -133,7 +174,7 @@ export async function requireSession(request, env) {
       WHERE s.token_hash = ?1 AND s.expires_at > ?2`,
   ).bind(await sha256Hex(match[1]), nowSeconds()).first();
   if (!session) {
-    throw new HttpError(401, "login_required", "sign in with GitHub first",
+    throw new HttpError(401, "login_required", "sign in first",
       { "www-authenticate": "Bearer" });
   }
   return session;

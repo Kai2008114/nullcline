@@ -1,4 +1,4 @@
-// What visitors say about a page. Nobody signs in for it, and nothing about the sender is stored.
+// What visitors say about a page. Nobody signs in for it, and nothing about the sender is stored: /privacy says so.
 import { HttpError, clientNetwork, json, nowSeconds, rateLimit, readJsonBody } from "./http.js";
 
 const MAX = 1000; // characters, as in worker/public/feedback.js

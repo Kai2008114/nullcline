@@ -115,7 +115,8 @@ async function refresh() {
       if (data.leaderboard.length) board.append(seat);
       else board.replaceChildren(seat);
     }
-    fill("entries", data.entries.map(ROWS.entry), "No entry has been checked yet.");
+    fill("entries", data.entries.map(ROWS.entry), data.leaderboard.some((r) => r.warmups)
+      ? "Only warm-ups have been accepted so far. They stay private, so they are not listed here." : "No entry has been checked yet.");
     loaded = true;
     $("freshness").replaceChildren("Updated ", when(now()), ". Refreshes every minute.");
   } catch {

@@ -1,13 +1,20 @@
 -- Nullcline Desk schema (Cloudflare D1 / SQLite). Timestamps are unix seconds.
--- Contributors are identified only by their public GitHub id and login: no
--- names, no e-mail addresses, no IP addresses, no GitHub tokens.
--- github_id is the identity everywhere. Logins can be renamed and re-registered
+-- Contributors are identified only by their public GitHub id and login, or by the
+-- hash of a Google account number: no names, no e-mail addresses, no IP addresses,
+-- no tokens of GitHub or Google.
+-- github_id is the identity everywhere. Google accounts have ids above 8e15 in it. Logins can be renamed and re-registered
 -- by someone else, so the handle lives only in `accounts`, for display.
 
 CREATE TABLE IF NOT EXISTS accounts (
   github_id  INTEGER PRIMARY KEY,
-  handle     TEXT NOT NULL UNIQUE,  -- lowercase login, refreshed on sign-in
+  handle     TEXT NOT NULL UNIQUE,  -- lowercase login, refreshed on sign-in; or google:n
   created_at INTEGER NOT NULL
+);
+
+-- src/google.js. Account n has github_id 8000000000000000 + n and the handle 'google:n'.
+CREATE TABLE IF NOT EXISTS google_accounts (
+  n              INTEGER PRIMARY KEY AUTOINCREMENT,  -- never used twice
+  subject_sha256 TEXT NOT NULL UNIQUE                -- sha256 of 'google|' and the account number
 );
 
 CREATE TABLE IF NOT EXISTS sessions (
