@@ -20,6 +20,7 @@ Read `README.md` first for what the API and the scoring do.
 | `tests/test_e2e.py` (575) | Everything, including a real `wrangler dev` and a fake GitHub |
 | `worker/src/hutter.js` | Hutter uploads (D1 + R2), judge queue, credit, public results |
 | `worker/seed_hutter.mjs` | Regenerates `worker/seed_hutter.sql`, hosted causes' pages, `sitemap.xml` and the front-page list from `causes/*/` |
+| `CONTRIBUTING.md` | How to propose a problem, what is accepted, who decides. The name and logos are outside MIT: "License and name" in `README.md` |
 | `causes/README.md`, `worker/public/cause.js` | Hosted causes: a folder with `cause.json` and tasks; they share the `hutter_*` tables and judge |
 | `worker/figures.mjs`, `worker/public/climate/bits.js` | The picture on a hosted cause's page. `bits.json` was measured by both encoders with a counter added; the counter is not in the repository |
 | `worker/src/records.js`, `worker/public/records.css` | `/u/<github_id>`, `/entry/<id>` and the SVG badges, which are written to the public bucket |
