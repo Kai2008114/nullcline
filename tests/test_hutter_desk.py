@@ -874,12 +874,20 @@ class Site(unittest.TestCase):
 
     def test_every_page_has_the_shared_header_and_agent_card(self):
         public = os.path.dirname(self.PUBLIC)
+        headers = {}
+        with open(os.path.join(e2e.WORKER, "src", "records.js"), encoding="utf-8") as f:
+            records = f.read()
+        headers["records.js"] = records[records.index("<header>"):records.index("</header>")]
         for name in (n for n in os.listdir(public) if n.endswith(".html")):
             with open(os.path.join(public, name), encoding="utf-8") as f:
                 html = f.read()
             header = html[html.index("<header>"):html.index("</header>")]
             self.assertIn('aria-label="Nullcline home"', header, name)
             self.assertIn('<a href="/#causes"', header, name)
+            headers[name] = re.sub(r' aria-current="\w+"', "", header)
+            path = "/" + name[:-len(".html")]
+            if '<a href="%s"' % path in header:
+                self.assertIn('<a href="%s" aria-current="page"' % path, header)
             if name == "index.html":
                 self.assertIn('id="causes"', html)
                 continue
@@ -888,6 +896,7 @@ class Site(unittest.TestCase):
             guide = re.search(r'id="agent" data-guide="https://nullcline\.taiwancapex\.com/([\w/-]+\.txt)"', html)
             self.assertIsNotNone(guide, name)
             self.assertTrue(os.path.exists(os.path.join(public, guide.group(1))), guide.group(1))
+        self.assertEqual(len(set(headers.values())), 1, headers)
 
     def test_dead_ends_name_a_github_login(self):
         for d in json.loads(self.read("site.json"))["dead_ends"]:

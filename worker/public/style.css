@@ -79,8 +79,9 @@ p { max-width: 66ch; margin: 0 0 1rem; }
 section { margin: 4rem 0 0; }
 .soft { color: var(--soft); }
 .lead { font-size: 1.25rem; }
-.lead span { display: inline-block; min-width: 4.5em; } /* room for a size that is still loading */
-.lead #to-go { min-width: 3.9em; }
+/* A size that is still loading: a grey bar as wide as the size */
+.lead .blank { display: inline-block; min-width: 4.7em; line-height: 1.2; border-radius: 4px; background: var(--sheet); outline: 1px solid var(--line); outline-offset: -1px; color: transparent; }
+.lead #to-go.blank { min-width: 4.05em; }
 
 .start { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; margin: 1.5rem 0 0; }
 .start p { flex-basis: 100%; max-width: none; margin: 0; }
@@ -125,8 +126,8 @@ tr.skeleton td { height: 4.2rem; vertical-align: middle; }
   .card:last-child:nth-child(odd) > * { grid-column: 1; }
   .card:last-child:nth-child(odd) > .badge { justify-self: start; }
   .card:last-child:nth-child(odd) > h2 + p { margin: 0; }
-  .card:last-child:nth-child(odd) > .facts { margin: 1rem 0 0; }
-  .card:last-child:nth-child(odd) > .button { grid-column: 2; grid-row: 1 / span 4; align-self: center; margin: 0; }
+  .card:last-child:nth-child(odd) > .facts { grid-column: 1 / -1; margin: 1rem 0 0; }
+  .card:last-child:nth-child(odd) > .button { grid-column: 2; grid-row: 1 / span 3; align-self: center; margin: 0; }
 }
 .badge { align-self: start; margin: 0 0 .75rem; padding: 0 .6rem; border: 1px solid var(--line); border-radius: 4px; font-size: .95rem; font-weight: 600; }
 .badge.on { border-color: var(--strip); }
@@ -319,4 +320,6 @@ pre { overflow-x: auto; margin: 0 0 1rem; padding: 1rem; background: var(--sheet
   #entry-table td { border: 0; padding: 0; }
   #entry-table td:nth-child(2) { text-align: right; }
 }
-@media (max-width: 24rem) { .brand img { width: 100px; height: auto; } }
+/* No room for the name beside four links: show the left end of the logo, which is the mark */
+@media (max-width: 30rem) { .brand img { width: 41px; object-fit: cover; object-position: left; } }
+@media (max-width: 22rem) { header nav { gap: .6rem; font-size: .95rem; } }

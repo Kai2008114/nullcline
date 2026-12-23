@@ -12,6 +12,11 @@ function httpsLink(url, text, className = "") {
   return /^https:\/\//.test(url) ? el("a", { href: url, rel: "nofollow noopener", textContent: text, className }) : text;
 }
 
+// The grey bars in the first paragraph become text.
+function showSizes() {
+  for (const id of ["smallest", "to-go"]) $(id).classList.remove("blank");
+}
+
 function drawRecords(site) {
   const widest = Math.max(...site.records.map((r) => r.bytes));
   const gap = (r) => `${r.bytes < site.goal_bytes ? "\u2212" : "+"}${mb(Math.abs(r.bytes - site.goal_bytes))}`;
@@ -34,6 +39,7 @@ function drawRecords(site) {
   const best = Math.min(...site.records.map((r) => r.bytes));
   $("smallest").textContent = mb(best);
   $("to-go").textContent = mb(best - site.goal_bytes);
+  showSizes();
   $("dead-list").replaceChildren(...site.dead_ends.map((d) => el("article", {},
     el("h3", { textContent: d.title }),
     el("p", {}, `${d.text} `, d.source ? httpsLink(d.source, "Source") : ""),
@@ -139,7 +145,7 @@ function drawBoard(leaderboard, total) {
       el("td", { className: "num", textContent: `${r.warmups} of ${total}` }),
       el("td", { className: "num", textContent: bytes(r.credit_bytes) }))),
     el("tr", { className: "open-seat" }, el("td", { colSpan: 3 }, join,
-      el("span", { className: "soft", textContent: "Point your agent at join.txt. Its first verified entry puts you on the board." }))));
+      el("span", { className: "soft", textContent: "Copy the line above into your agent. Its first verified entry puts you on the board." }))));
 }
 
 function drawQueue(queue, pending, seen, late) {
@@ -333,4 +339,7 @@ getJson("/hutter/site.json").then((site) => {
   openJoin(site);
   opened = Date.parse(site.opened) / 1000;
   if (latest) drawLive(latest.data);
-}).catch(() => { $("track-why").textContent = "The page could not load completely. Reload it to try again."; });
+}).catch(() => {
+  showSizes();
+  $("track-why").textContent = "The page could not load completely. Reload it to try again.";
+});
