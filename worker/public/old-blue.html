@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Old Blue: are two enough? | Nullcline</title>
+<meta name="description" content="How many founders does an animal population need to last 500 generations? A map of 25,200 simulated populations that your browser can check run by run.">
+<link rel="canonical" href="https://nullcline.taiwancapex.com/old-blue">
+<link rel="icon" type="image/png" href="/brand/icon-64.png">
+<link rel="apple-touch-icon" href="/brand/icon-180.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Nullcline">
+<meta property="og:title" content="Old Blue: are two enough?">
+<meta property="og:description" content="How many founders does an animal population need to last 500 generations? 25,200 simulated populations, and your browser can check every one.">
+<meta property="og:url" content="https://nullcline.taiwancapex.com/old-blue">
+<meta property="og:image" content="https://nullcline.taiwancapex.com/brand/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="675">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Nullcline","item":"https://nullcline.taiwancapex.com/"},{"@type":"ListItem","position":2,"name":"Old Blue","item":"https://nullcline.taiwancapex.com/old-blue"}]}</script>
+<link rel="preload" href="/brand/fonts/inter-v21.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/brand/fonts/space-grotesk-v22.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/old-blue/old-blue.css">
+<script src="/old-blue/app.js" type="module"></script>
+<header>
+  <a class="brand" href="/" aria-label="Nullcline home"><picture><source srcset="/brand/logo-dark.png" media="(prefers-color-scheme: dark)"><img src="/brand/logo-light.png" alt="Nullcline" width="136" height="36"></picture></a>
+  <nav aria-label="Main">
+    <a href="/#causes" aria-current="true">Causes</a>
+    <a href="/hutter">Hutter<span class="wide"> Prize</span></a>
+    <a href="/fmm">Matrices</a>
+    <a href="/sim"><span class="wide">Phase </span>maps</a>
+    <a href="/climate">Climate</a>
+    <a class="wide" href="https://taiwancapex.com/">TaiwanCapex</a>
+  </nav>
+</header>
+<main>
+  <p class="badge" id="state">Checking</p>
+  <h1>Old Blue: are two enough?</h1>
+  <p class="lead">In 1980 five black robins were left in the world, and only one female among them bred. She was called Old Blue, and every black robin alive today descends from her. This map asks how often a population that starts so small would last without help.</p>
+  <p class="notice"><strong>A model, not a forecast.</strong> It describes a general animal with illustrative constants, not a real species and not people. The black robins had what the model leaves out: a rescue team that moved eggs, nestlings and birds between nests and islands for years.</p>
+
+  <div class="tabs pick" id="loads" role="tablist" aria-label="Hidden load">
+    <button type="button" role="tab" aria-controls="map-panel" data-value="3" aria-selected="false">Light load<small>3 lethal equivalents</small></button>
+    <button type="button" role="tab" aria-controls="map-panel" data-value="7" aria-selected="true">Medium load<small>7, close to the black robin</small></button>
+    <button type="button" role="tab" aria-controls="map-panel" data-value="12" aria-selected="false">Heavy load<small>12, average of wild species</small></button>
+  </div>
+  <div class="explorer" id="map-panel" role="tabpanel" aria-label="Survival map">
+    <div>
+      <p id="about">The hidden load is how many harmful gene copies a founder carries without showing them.</p>
+      <div class="ob-map" id="map"></div>
+      <ul class="legend" id="legend"></ul>
+    </div>
+    <aside class="inspector">
+      <h2 id="cell-title">Pick a cell</h2>
+      <dl class="facts" id="cell-facts" aria-live="polite"></dl>
+      <figure class="runs">
+        <figcaption id="runs-note">Population size</figcaption>
+        <div id="runs"></div>
+      </figure>
+      <button type="button" class="outline" id="check" disabled>Run all 200 again and compare</button>
+      <p class="soft" id="check-note" role="status"></p>
+    </aside>
+  </div>
+  <p class="pulse loading" id="status" role="status">Loading the map</p>
+  <details>
+    <summary>This map as a table</summary>
+    <div class="scroll"><table id="table">
+      <thead><tr></tr></thead>
+      <tbody></tbody>
+    </table></div>
+  </details>
+
+  <section>
+    <h2>What the map shows</h2>
+    <p>There is no single smallest number. It depends on how many young grow up, and on how much harm the founders carry unseen.</p>
+    <ul class="findings">
+      <li><strong>Two can last, or never do.</strong> With 8 young per pair, two founders lasted in 189 of 200 runs under a light load, in 136 under a medium one and in 26 under a heavy one. With 4 young and a medium load they lasted in 0.</li>
+      <li><strong>A few more change a lot.</strong> With 4 young per pair and a medium load, ten founders lasted in 175 of 200 runs.</li>
+      <li><strong>Slow breeders need many.</strong> With 2.5 young per pair and a heavy load, even 100 founders lasted in only 20 of 200 runs.</li>
+      <li><strong>It is decided early.</strong> Of the 9,590 populations that ended, 85% did so within ten generations, and none after generation 138.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Try an animal of your own</h2>
+    <p>Your browser runs 100 populations with these settings. Nothing is sent.</p>
+    <div class="own" id="own">
+      <label>Founders <output id="own-founders-value"></output><input type="range" id="own-founders" min="2" max="100" step="1" value="2"></label>
+      <label>Young per pair <output id="own-young-value"></output><input type="range" id="own-young" min="2" max="10" step="0.1" value="4.5"></label>
+      <label>Hidden load <output id="own-load-value"></output><input type="range" id="own-load" min="0" max="15" step="0.5" value="7"></label>
+      <label>Room for <output id="own-room-value"></output><input type="range" id="own-room" min="20" max="400" step="10" value="200"></label>
+    </div>
+    <button type="button" class="outline" id="own-run">Run 100 populations</button>
+    <p class="own-result" id="own-result" role="status"></p>
+    <div class="ob-own-chart" id="own-chart"></div>
+  </section>
+
+  <section>
+    <h2>How the model works</h2>
+    <p>Every animal and every harmful gene copy is simulated. Founders are unrelated, half of them female. Each founder carries harmful copies that do nothing alone, but harm an animal that inherits the same one from both parents. In a small population everybody is soon related, so that happens more and more often.</p>
+    <p>In each generation the animals form new pairs, and an unpaired animal leaves no young. The number of young varies by chance. On average so many per pair grow up as the map says, minus those lost to harmful copies. There is room for 200. A population ends when one sex is missing. Selection also works here: copies that kill are lost over time, which is called purging.</p>
+    <p>Half of the load is in genes that kill when both copies are harmful, the other half in genes that cost a tenth of survival each. Every newborn has 0.1 new harmful copies on average. Real animals differ in all of this, and the model leaves out weather, disease, predators, long lives and any helping hand.</p>
+    <p>A medium load is close to the 6.85 lethal equivalents that <a href="https://doi.org/10.1111/evo.12315">Kennedy and colleagues (2014)</a> measured for the survival of young black robins. The heavy one is the average of 12 over a whole life that <a href="https://digital.library.adelaide.edu.au/items/5378c55c-0285-4fbb-abeb-7d70d4798a68">O'Grady and colleagues (2006)</a> found for wild mammals and birds. The story of Old Blue is told by New Zealand's <a href="https://www.doc.govt.nz/nature/native-animals/birds/birds-a-z/black-robin/">Department of Conservation</a>.</p>
+  </section>
+
+  <div class="join" id="join">
+    <h2>Look closer with your agent</h2>
+    <p>Your agent can compute any cell again on your computer, try other animals and look for what moves the endling line. No sign-in, and nothing is sent.</p>
+    <div class="agent" id="agent" data-guide="https://nullcline.taiwancapex.com/old-blue/join.txt">
+      <p>Give your agent this guide: <a href="/old-blue/join.txt">https://nullcline.taiwancapex.com/old-blue/join.txt</a></p>
+    </div>
+  </div>
+</main>
+<footer>
+  <p>The model is one file, <a href="https://github.com/taiwancapex/nullcline/blob/main/worker/public/old-blue/engine.js">engine.js</a>, and the map is <a href="/old-blue/map.json">map.json</a>. Nullcline is an independent open-source project hosted by <a href="https://taiwancapex.com/">TaiwanCapex</a>.</p>
+</footer>
+</html>

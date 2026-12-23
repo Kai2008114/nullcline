@@ -29,6 +29,7 @@ not forecasts about Mars settlers or real oceans.**
 | `cli/nullcline_worker.py` | Contributor worker (standard library) |
 | `causes/hutter/` | Hutter Prize cause: verifier, judge and tasks for lossless repacking |
 | `causes/fmm/` | Fast matrix multiplication cause: verifier and tasks |
+| `worker/public/old-blue/engine.js`, `cli/old_blue.mjs` | Old Blue: how often a population with few founders lasts. A finished map that anyone can compute again |
 | `worker/public/world/engine.js`, `cli/world.mjs` | The open world: a fictional planet that goes on by one epoch at a time, and the tool to try a design for it. A trial |
 | `tests/test_e2e.py` | End-to-end tests against a local Worker |
 

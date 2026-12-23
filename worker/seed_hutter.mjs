@@ -17,8 +17,8 @@ const causesDir = join(root, "causes");
 const publicDir = join(root, "worker", "public");
 
 const SITE = "https://nullcline.taiwancapex.com";
-const PAGES = ["", "hutter", "sim", "world"]; // written by hand; hosted causes are added to the sitemap below
-const RESERVED = ["hutter", "api", "auth", "brand", "cause", "desk", "entry", "index", "judge", "records", "style", "favicon", "common", "home", "sim", "u", "world"];
+const PAGES = ["", "hutter", "sim", "old-blue", "world"]; // written by hand; hosted causes are added to the sitemap below
+const RESERVED = ["hutter", "api", "auth", "brand", "cause", "desk", "entry", "index", "judge", "records", "style", "favicon", "common", "home", "sim", "u", "world", "old-blue"];
 const FIELDS = { title: 80, summary: 600, host: 39, prize: 600, license: 40 };
 
 function readCause(slug, file) {
