@@ -80,8 +80,11 @@ was written. `baseline_additions` of `null` means additions are not scored for t
 | `fmm-9x11x11-zt` | 9x11x11 | ZT | 721 | |
 | `fmm-14x15x16-zt` | 14x15x16 | ZT | 2043 | |
 
-4x4x4 has rank 48 over Q (AlphaEvolve, 2025) but 49 over ZT. The three large formats
-have published Q or Z schemes far below their ZT records. A published task file never
+4x4x4 has rank 48 over Q (AlphaEvolve, 2025) but 49 over ZT, and 9x11x11 and 14x15x16
+have lower published ranks over Q (702 and 2010) than over ZT; beating these three tasks
+beats a record only for coefficients -1, 0 and 1. For 3x3x3, 3x4x5, 4x5x6, 5x5x5 and 6x7x9
+the ZT record equals the best published rank over Z and Q (6x7x9: 264 in all three), so
+a lower rank there beats the record for every ring. A published task file never
 changes; a new record gets a new id.
 
 The starting values come from the catalogue. On 2026-12-22 this verifier confirmed each of

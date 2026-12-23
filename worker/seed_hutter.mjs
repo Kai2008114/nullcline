@@ -45,6 +45,31 @@ function readCause(slug, file) {
   return { ...cause, slug, starts: time("starts_at"), ends: time("ends_at") };
 }
 
+// Two labels per task, kept in causes/<slug>/labels.json because a published task file never
+// changes. They state checkable facts, not difficulty; the front page explains them at #labels.
+const MEANS = { record: "Full record", limited: "Record under a limit", part: "Part of a larger goal", practice: "Practice" };
+const TAKES = { method: "A new method", code: "Writing code", warmup: "Warm-up" };
+
+function readLabels(slug, tasks) {
+  const file = join(causesDir, slug, "labels.json");
+  const fail = (why) => { throw new TypeError(`${slug}/labels.json: ${why}`); };
+  if (!existsSync(file)) fail("missing; every task needs two labels");
+  const labels = JSON.parse(readFileSync(file, "utf8"));
+  const ids = tasks.map((t) => t.id);
+  if (Object.keys(labels).sort().join() !== [...ids].sort().join()) fail("must name every task, and no other");
+  for (const [id, pair] of Object.entries(labels)) {
+    if (!Array.isArray(pair) || pair.length !== 2 || !Object.hasOwn(MEANS, pair[0]) || !Object.hasOwn(TAKES, pair[1])) {
+      fail(`${id} must be [${Object.keys(MEANS).join("|")}, ${Object.keys(TAKES).join("|")}]`);
+    }
+  }
+  return Object.fromEntries(ids.map((id) => [id, [MEANS[labels[id][0]], TAKES[labels[id][1]]]]));
+}
+
+// "Full record 5 · Practice 2", in the order of the labels above.
+const tally = (names, pairs, i) => Object.values(names)
+  .map((name) => [name, pairs.filter((p) => p[i] === name).length]).filter(([, n]) => n)
+  .map(([name, n]) => `${name} ${n}`).join(" \u00b7 ");
+
 const quote = (value) => (value === null ? "NULL" : typeof value === "number" ? value : `'${value.replaceAll("'", "''")}'`);
 const escape = (text) => text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -62,13 +87,13 @@ const breadcrumbs = (c) => JSON.stringify({
 // The parts of a cause's page that depend on its kind. cause.js fills the tables.
 const PARTS = {
   bundle: {
-    tasks: ["Task", "#Start", "#Best", "#Waiting"],
+    tasks: ["Task", "#Start", "#Best", "#Waiting", "A win means", "It takes"],
     note: "Sizes are decoder plus data, in bytes.",
     board: ["Who", "#Accepted", "#Bytes saved"],
     entries: ["When", "Who", "Task", "Result", "#Total bytes"],
   },
   scheme: {
-    tasks: ["Task", "#Start", "#Best", "#Waiting"],
+    tasks: ["Task", "#Start", "#Best", "#Waiting", "A win means", "It takes"],
     note: `A score is the number of multiplications. A second number, after the slash, is the number of additions; it breaks ties in the tasks that show one. Starts are the best schemes with coefficients -1, 0 and 1 in <a href="https://github.com/dronperminov/FastMatrixMultiplication">Andrew Perminov's catalogue</a> when the task was written.`,
     board: ["Who", "#Accepted", "#Multiplications saved", "#Additions saved"],
     entries: ["When", "Who", "Task", "Result", "#Score"],
@@ -110,7 +135,7 @@ const page = (c, parts = PARTS[c.kind ?? "bundle"]) => `<!doctype html>
     <a class="wide" href="https://taiwancapex.com/">TaiwanCapex</a>
   </nav>
 </header>
-<main data-slug="${c.slug}"${c.kind ? ` data-kind="${c.kind}"` : ""}>
+<main data-slug="${c.slug}"${c.kind ? ` data-kind="${c.kind}"` : ""} data-labels="${escape(JSON.stringify(c.labels))}">
   <h1>${escape(c.title)}</h1>
   <p class="lead">${escape(c.summary)}</p>
   <p class="soft">Hosted by <a href="https://github.com/${escape(c.host)}" rel="nofollow noopener">@${escape(c.host)}</a>. Accepted work is published under ${escape(c.license)}.${c.starts_at ? ` Opens ${readable(c.starts_at)}.` : ""}${c.ends_at ? ` Closes ${readable(c.ends_at)}.` : ""}</p>
@@ -129,7 +154,7 @@ const page = (c, parts = PARTS[c.kind ?? "bundle"]) => `<!doctype html>
       ${thead(parts.tasks)}
       <tbody><tr><td class="soft" colspan="${parts.tasks.length}">Loading tasks…</td></tr></tbody>
     </table></div>
-    <p class="soft">${parts.note}</p>
+    <p class="soft">${parts.note} <a href="/#labels">What the two labels mean</a>.</p>
   </section>
   <section>
     <h2>Board</h2>
@@ -295,7 +320,9 @@ for (const slug of readdirSync(causesDir, { withFileTypes: true }).filter((d) =>
     }
     return { ...task, file };
   });
+  const labels = readLabels(slug, tasks);
   if (!cause) continue;
+  cause.labels = labels;
   causes.push(cause);
   const values = [slug, cause.title, cause.summary, cause.host, cause.prize, cause.license, cause.starts, cause.ends];
   causeRows.push(`INSERT OR REPLACE INTO causes VALUES (${values.map(quote).join(", ")});\n`,
@@ -312,17 +339,27 @@ ${[...PAGES, ...causes.map((c) => c.slug)].map((path) => `  <url><loc>${SITE}/${
 </urlset>
 `);
 
-// The front page lists the hosted causes between two markers.
+// The front page lists the hosted causes in two groups, each between two markers: public
+// records if a win at any task means more than practice, otherwise practice.
 const index = join(publicDir, "index.html");
-const list = causes.map((c) => `
-    <article class="card">
-      <p class="badge">Hosted by <a href="https://github.com/${escape(c.host)}" rel="nofollow noopener">@${escape(c.host)}</a></p>
-      <h2><a href="/${c.slug}">${escape(c.title)}</a></h2>
-      <p>${escape(c.summary)}</p>
-      <dl class="facts"><div><dt>Open to beat</dt><dd data-to-beat="${c.slug}">–</dd></div></dl>
-      <a class="button quiet" href="/${c.slug}#join" aria-label="Join cause: ${escape(c.title)}">Join cause</a>
-    </article>`).join("");
+const card = (c, pairs = Object.values(c.labels)) => `
+      <article class="card">
+        <p class="badge">Hosted by <a href="https://github.com/${escape(c.host)}" rel="nofollow noopener">@${escape(c.host)}</a></p>
+        <h2><a href="/${c.slug}">${escape(c.title)}</a></h2>
+        <p>${escape(c.summary)}</p>
+        <dl class="facts">
+          <div><dt>Open to beat</dt><dd data-to-beat="${c.slug}">–</dd></div>
+          <div><dt>A win means</dt><dd>${tally(MEANS, pairs, 0)}</dd></div>
+          <div><dt>It takes</dt><dd>${tally(TAKES, pairs, 1)}</dd></div>
+        </dl>
+        <a class="button quiet" href="/${c.slug}#join" aria-label="Join cause: ${escape(c.title)}">Join cause</a>
+      </article>`;
+const isRecord = (c) => Object.values(c.labels).some(([means]) => means !== MEANS.practice);
 const html = readFileSync(index, "utf8");
-const marked = html.replace(/(<!-- causes -->)[\s\S]*?(\r?\n\s*<!-- \/causes -->)/, (_, a, b) => a + list + b);
-if (!html.includes("<!-- causes -->")) throw new Error("index.html has lost its causes markers");
+let marked = html;
+for (const [group, keep] of [["records", isRecord], ["practice", (c) => !isRecord(c)]]) {
+  const marker = new RegExp(`(<!-- causes:${group} -->)[\\s\\S]*?(\\r?\\n\\s*<!-- /causes:${group} -->)`);
+  if (!marker.test(html)) throw new Error(`index.html has lost its causes:${group} markers`);
+  marked = marked.replace(marker, (_, a, b) => a + causes.filter(keep).map((c) => card(c)).join("") + b);
+}
 if (marked !== html) writeFileSync(index, marked);

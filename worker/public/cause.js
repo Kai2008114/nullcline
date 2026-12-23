@@ -2,7 +2,8 @@
 // as text, never as HTML.
 import { $, agentCard, bytes, el, everyMinute, getCause, madeWith, now, when } from "/common.js";
 
-const { slug, kind = "bundle" } = document.querySelector("main").dataset;
+const { slug, kind = "bundle", labels = "{}" } = document.querySelector("main").dataset;
+const LABELS = JSON.parse(labels); // what a win at each task means, and what it takes
 
 const message = (id, text) => $(id).tBodies[0].replaceChildren(
   el("tr", {}, el("td", { className: "soft", colSpan: $(id).tHead.rows[0].cells.length, textContent: text })));
@@ -55,7 +56,7 @@ let loaded = false;
 async function refresh() {
   try {
     const data = await getCause(slug);
-    fill("tasks", data.tasks.map(ROWS.task), "No tasks yet.");
+    fill("tasks", data.tasks.map((t) => [...ROWS.task(t), ...(LABELS[t.id] ?? ["", ""])]), "No tasks yet.");
     fill("board", data.leaderboard.map(ROWS.board),
       "Nothing has been accepted yet. The first accepted entry opens this board.");
     fill("entries", data.entries.map(ROWS.entry), "No entry has been checked yet.");

@@ -107,6 +107,8 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
   compared against it.
 - A new best size on the main task needs a short note under "Progress in plain words" in `hutter.html`.
 - A new record in `site.json` needs one more `row skeleton` in `hutter.html`, or the page jumps while loading.
+- Every task of `hutter` and of a hosted cause needs two labels in `causes/<slug>/labels.json`, or `seed_hutter.mjs`
+  fails. Hutter's and `/sim`'s labels are also written by hand on their front-page cards and in `hutter.html`.
 - Cloudflare rewrites `max-age` to four hours on every reply that `caches.default` serves, so pages must fetch `/api/*` with
   `cache: "no-cache"` (`getJson` does). Otherwise a page can get a reply from before the last deploy.
 - The header is written in five places: `index`, `hutter`, `sim`, `worker/seed_hutter.mjs` and `worker/src/records.js`; a test compares them. Its links just fit a 320 px phone, so one more needs a new narrow layout.

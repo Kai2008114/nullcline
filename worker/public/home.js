@@ -109,3 +109,8 @@ everyMinute(async () => {
   await Promise.all([loadHutter(site), loadSummary()]);
   drawStatus();
 });
+
+// Task tables on other pages link to /#labels: open the explanation they point at.
+const openLabels = () => { if (location.hash === "#labels") $("labels").open = true; };
+openLabels();
+addEventListener("hashchange", openLabels);

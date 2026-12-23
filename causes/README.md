@@ -6,6 +6,7 @@ there is no upload form and no host account on the Desk.
 ```
 causes/my-cause/cause.json
 causes/my-cause/tasks/my-task.json
+causes/my-cause/labels.json
 ```
 
 `cause.json` (every value is one line):
@@ -32,6 +33,19 @@ tasks of a cause are of one kind. `starts_at` and `ends_at` are optional and app
 the slug. A task file has the format described in [hutter/README.md](hutter/README.md),
 and its id must be new across all causes. Publish the target file, or a script that
 rebuilds it, in your folder.
+
+`labels.json` gives every task two labels, which the project checks before it merges:
+
+```json
+{ "my-task": ["record", "method"] }
+```
+
+What a win means: `record` (beats the best published result), `limited` (beats it only under
+a stated restriction), `part` (a step towards a record) or `practice` (no outside record).
+What it takes: `method` (nobody has beaten the published start), `code` (the start has been
+beaten here) or `warmup`. They state facts that can be checked, not difficulty, and live
+outside the task file so that they can change when a fact does. A cause with any task that
+is not `practice` is listed under public records on the front page.
 
 Then run `node worker/seed_hutter.mjs`, which writes the database rows, `/<slug>` and
 `/<slug>/join.txt`, and commit its output. The operator deploys it as described under

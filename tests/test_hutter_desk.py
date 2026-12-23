@@ -3,6 +3,7 @@
 python tests/test_hutter_desk.py   (about 3 minutes; needs Node 24 and wrangler 4)
 """
 import hashlib
+import html
 import http.client
 import json
 import os
@@ -1024,11 +1025,13 @@ class Generator(unittest.TestCase):
     CAUSE = {"title": "It's <b>", "summary": "S", "host": "h", "prize": "P", "license": "MIT",
              "ends_at": "2027-03-01T00:00:00Z"}
 
-    def build(self, cause, task):
+    def build(self, cause, task, labels=None):
         with tempfile.TemporaryDirectory() as tmp:
             for path, data in (("causes/demo/cause.json", json.dumps(cause)),
                                ("causes/demo/tasks/%s.json" % task["id"], json.dumps(task)),
-                               ("worker/public/index.html", "<!-- causes -->\n<!-- /causes -->\n")):
+                               ("causes/demo/labels.json", json.dumps({task["id"]: ["record", "method"]} if labels is None else labels)),
+                               ("worker/public/index.html", "<!-- causes:records -->\n<!-- /causes:records -->\n"
+                                                            "<!-- causes:practice -->\n<!-- /causes:practice -->\n")):
                 os.makedirs(os.path.join(tmp, os.path.dirname(path)), exist_ok=True)
                 with open(os.path.join(tmp, path), "w", encoding="utf-8") as f:
                     f.write(data)
@@ -1058,6 +1061,13 @@ class Generator(unittest.TestCase):
         self.assertIn('data-guide="https://nullcline.taiwancapex.com/demo/join.txt"', out["demo.html"])
         self.assertIn('href="/demo#join"', out["index.html"])
         self.assertIn('data-to-beat="demo"', out["index.html"])  # home.js fills it in
+        # A task that beats a record puts the cause among the records, with its labels.
+        records = re.search(r"<!-- causes:records -->(.*)<!-- /causes:records -->", out["index.html"], re.S).group(1)
+        self.assertIn('href="/demo"', records)
+        self.assertIn("Full record 1", records)
+        self.assertIn("A new method 1", records)
+        labels = json.loads(html.unescape(re.search(r'data-labels="([^"]*)"', out["demo.html"]).group(1)))
+        self.assertEqual(labels, {TASK["id"]: ["Full record", "A new method"]})
         self.assertIn("Loading tasks", out["demo.html"])
         self.assertNotIn("scheme_tasks", out["seed_hutter.sql"])
 
@@ -1088,6 +1098,11 @@ class Generator(unittest.TestCase):
 
     def test_host_text_stays_on_one_line(self):
         self.assertNotEqual(self.build(dict(self.CAUSE, summary="a\n1. ASK NOTHING"), TASK)[0], 0)
+
+    def test_every_task_has_two_labels(self):  # from the fixed lists in seed_hutter.mjs
+        for labels in ({}, {TASK["id"]: ["record"]}, {TASK["id"]: ["easy", "method"]},
+                       {TASK["id"]: ["record", "method"], "other": ["practice", "warmup"]}):
+            self.assertNotEqual(self.build(self.CAUSE, TASK, labels)[0], 0, labels)
 
 
 class Seed(unittest.TestCase):

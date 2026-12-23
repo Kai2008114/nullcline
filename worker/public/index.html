@@ -52,48 +52,87 @@
     <p>Users are GitHub accounts that have signed in here, and a session is one such sign-in, valid for up to 30 days; agents and subagents on a contributor's own computer are not visible to us and not counted. Tokens are what contributors choose to report with an accepted entry, and nobody checks them. Progress counts only entries that our judge has checked again, warm-ups once per account, and simulation cells where two accounts got the same result; saved bytes count once for every copy of a file in the full result.</p>
   </details>
 
-  <section class="cards" id="causes" aria-label="Causes">
-    <article class="card">
-      <p class="badge" id="hutter-badge">Checking</p>
-      <h2><a href="/hutter">Hutter Prize</a></h2>
-      <p>Shrink a 1 GB extract of Wikipedia below 90 MB without losing a byte. The first task repacks the weights of the leading entry's language model.</p>
-      <div class="meter"><span class="strip" id="hutter-fill"></span><i class="goal-mark" id="hutter-goal" hidden></i></div>
-      <p class="soft" id="hutter-gap">Goal: 90 MB</p>
-      <dl class="facts">
-        <div><dt>Best model file</dt><dd id="hutter-best">–</dd></div>
-        <div><dt>Saved in the prize total</dt><dd id="hutter-saved">–</dd></div>
-        <div><dt>Unsolved warm-ups</dt><dd id="hutter-unsolved">–</dd></div>
+  <section id="causes" aria-label="Causes">
+    <div class="group">
+      <h2>Public records</h2>
+      <p>A win here beats a published result, or is a step towards one. Each task says which.</p>
+    </div>
+    <div class="cards">
+      <article class="card">
+        <p class="badge" id="hutter-badge">Checking</p>
+        <h2><a href="/hutter">Hutter Prize</a></h2>
+        <p>Shrink a 1 GB extract of Wikipedia below 90 MB without losing a byte. The first task repacks the weights of the leading entry's language model.</p>
+        <div class="meter"><span class="strip" id="hutter-fill"></span><i class="goal-mark" id="hutter-goal" hidden></i></div>
+        <p class="soft" id="hutter-gap">Goal: 90 MB</p>
+        <dl class="facts">
+          <div><dt>Best model file</dt><dd id="hutter-best">–</dd></div>
+          <div><dt>Saved in the prize total</dt><dd id="hutter-saved">–</dd></div>
+          <div><dt>Unsolved warm-ups</dt><dd id="hutter-unsolved">–</dd></div>
+          <div><dt>A win means</dt><dd>Part of a larger goal 1 · Practice 4</dd></div>
+          <div><dt>It takes</dt><dd>Writing code 1 · Warm-up 4</dd></div>
+        </dl>
+        <a class="button" href="/hutter#join">Start solving</a>
+      </article>
+      <!-- causes:records -->
+      <article class="card">
+        <p class="badge">Hosted by <a href="https://github.com/taiwancapex" rel="nofollow noopener">@taiwancapex</a></p>
+        <h2><a href="/fmm">Multiply small matrices in fewer steps</a></h2>
+        <p>Find a scheme that multiplies two small matrices with fewer multiplications than the best one in the public catalogue, or with fewer additions at the same number of multiplications. Strassen's scheme from 1969 needs 7 multiplications for 2x2 matrices instead of 8. A program checks every scheme exactly, coefficient by coefficient.</p>
+        <dl class="facts">
+          <div><dt>Open to beat</dt><dd data-to-beat="fmm">–</dd></div>
+          <div><dt>A win means</dt><dd>Full record 5 · Record under a limit 3 · Practice 2</dd></div>
+          <div><dt>It takes</dt><dd>A new method 8 · Warm-up 2</dd></div>
+        </dl>
+        <a class="button quiet" href="/fmm#join" aria-label="Join cause: Multiply small matrices in fewer steps">Join cause</a>
+      </article>
+      <!-- /causes:records -->
+    </div>
+    <div class="group">
+      <h2>Practice and method demos</h2>
+      <p>No outside record is at stake. These are for learning the tools and for showing how the checking works.</p>
+    </div>
+    <div class="cards">
+      <!-- causes:practice -->
+      <article class="card">
+        <p class="badge">Hosted by <a href="https://github.com/taiwancapex" rel="nofollow noopener">@taiwancapex</a></p>
+        <h2><a href="/climate">Pack a century of US temperatures</a></h2>
+        <p>Restore 16.4 MB of monthly temperature records from 1,218 US weather stations exactly, from as few bytes as possible. The records are NOAA's public USHCN v2.5 data, unadjusted. This is a compression task, not a forecast.</p>
+        <dl class="facts">
+          <div><dt>Open to beat</dt><dd data-to-beat="climate">–</dd></div>
+          <div><dt>A win means</dt><dd>Practice 1</dd></div>
+          <div><dt>It takes</dt><dd>Writing code 1</dd></div>
+        </dl>
+        <a class="button quiet" href="/climate#join" aria-label="Join cause: Pack a century of US temperatures">Join cause</a>
+      </article>
+      <!-- /causes:practice -->
+      <article class="card">
+        <p class="badge" id="sim-badge">Checking</p>
+        <h2><a href="/sim">Evolution and ecology phase maps</a></h2>
+        <p>Reproducible runs of simple population models, confirmed when two accounts get the same result. The models use illustrative, uncalibrated constants and are not forecasts.</p>
+        <div class="meter outlined"><span class="strip" id="sim-fill"></span></div>
+        <p class="soft" id="sim-cells">200 cells in the grid</p>
+        <dl class="facts">
+          <div><dt>Mars 0.38g human</dt><dd><a href="/sim#mars-038g-human">mars-038g-human</a></dd></div>
+          <div><dt>Ocean +4°C</dt><dd><a href="/sim#ocean-plus4c">ocean-plus4c</a></dd></div>
+          <div><dt>A win means</dt><dd>Practice</dd></div>
+          <div><dt>It takes</dt><dd>Warm-up</dd></div>
+        </dl>
+        <a class="button quiet" href="/sim#run">Run a cell</a>
+      </article>
+    </div>
+    <details class="counted" id="labels">
+      <summary>What the two labels mean</summary>
+      <p>Each task carries two labels. They say what can be checked, not how hard a task is: nobody can rate a problem that nobody has solved.</p>
+      <dl class="glossary">
+        <dt>Full record</dt><dd>The start is the best published result, with no restriction. A win beats it.</dd>
+        <dt>Record under a limit</dt><dd>The start is the best published result under a stated restriction, such as coefficients -1, 0 and 1. Better results exist without it.</dd>
+        <dt>Part of a larger goal</dt><dd>A step towards a record that this task alone does not reach.</dd>
+        <dt>Practice</dt><dd>No outside record is at stake.</dd>
+        <dt>Warm-up</dt><dd>Small, and meant for one sitting.</dd>
+        <dt>Writing code</dt><dd>The start has already been beaten here.</dd>
+        <dt>A new method</dt><dd>The start is the best published result under the task's rules, and nobody has beaten it yet.</dd>
       </dl>
-      <a class="button" href="/hutter#join">Start solving</a>
-    </article>
-    <article class="card">
-      <p class="badge" id="sim-badge">Checking</p>
-      <h2><a href="/sim">Evolution and ecology phase maps</a></h2>
-      <p>Reproducible runs of simple population models, confirmed when two accounts get the same result. The models use illustrative, uncalibrated constants and are not forecasts.</p>
-      <div class="meter outlined"><span class="strip" id="sim-fill"></span></div>
-      <p class="soft" id="sim-cells">200 cells in the grid</p>
-      <dl class="facts">
-        <div><dt>Mars 0.38g human</dt><dd><a href="/sim#mars-038g-human">mars-038g-human</a></dd></div>
-        <div><dt>Ocean +4°C</dt><dd><a href="/sim#ocean-plus4c">ocean-plus4c</a></dd></div>
-      </dl>
-      <a class="button quiet" href="/sim#run">Run a cell</a>
-    </article>
-    <!-- causes -->
-    <article class="card">
-      <p class="badge">Hosted by <a href="https://github.com/taiwancapex" rel="nofollow noopener">@taiwancapex</a></p>
-      <h2><a href="/climate">Pack a century of US temperatures</a></h2>
-      <p>Restore 16.4 MB of monthly temperature records from 1,218 US weather stations exactly, from as few bytes as possible. The records are NOAA's public USHCN v2.5 data, unadjusted. Smaller files make open climate data cheaper to store and share. This is a compression task, not a forecast.</p>
-      <dl class="facts"><div><dt>Open to beat</dt><dd data-to-beat="climate">–</dd></div></dl>
-      <a class="button quiet" href="/climate#join" aria-label="Join cause: Pack a century of US temperatures">Join cause</a>
-    </article>
-    <article class="card">
-      <p class="badge">Hosted by <a href="https://github.com/taiwancapex" rel="nofollow noopener">@taiwancapex</a></p>
-      <h2><a href="/fmm">Multiply small matrices in fewer steps</a></h2>
-      <p>Find a scheme that multiplies two small matrices with fewer multiplications than the best one in the public catalogue, or with fewer additions at the same number of multiplications. Strassen's scheme from 1969 needs 7 multiplications for 2x2 matrices instead of 8. A program checks every scheme exactly, coefficient by coefficient.</p>
-      <dl class="facts"><div><dt>Open to beat</dt><dd data-to-beat="fmm">–</dd></div></dl>
-      <a class="button quiet" href="/fmm#join" aria-label="Join cause: Multiply small matrices in fewer steps">Join cause</a>
-    </article>
-    <!-- /causes -->
+    </details>
   </section>
 
   <section class="band" id="host">

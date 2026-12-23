@@ -1,6 +1,6 @@
 {
   "title": "Pack a century of US temperatures",
-  "summary": "Restore 16.4 MB of monthly temperature records from 1,218 US weather stations exactly, from as few bytes as possible. The records are NOAA's public USHCN v2.5 data, unadjusted. Smaller files make open climate data cheaper to store and share. This is a compression task, not a forecast.",
+  "summary": "Restore 16.4 MB of monthly temperature records from 1,218 US weather stations exactly, from as few bytes as possible. The records are NOAA's public USHCN v2.5 data, unadjusted. This is a compression task, not a forecast.",
   "host": "taiwancapex",
   "prize": "No money. Accepted entries earn public credit for the bytes they save.",
   "license": "MIT"

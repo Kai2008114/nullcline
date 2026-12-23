@@ -116,6 +116,13 @@ tr.skeleton td { height: 4.2rem; vertical-align: middle; }
 
 /* Cards */
 .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 2rem; }
+.group { margin-top: 3rem; }
+.group + .cards { margin-top: 1rem; }
+.group p { max-width: 75ch; margin: .25rem 0 0; color: var(--soft); }
+#labels { margin-top: 2rem; }
+.glossary { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .35rem 1.25rem; max-width: 75ch; margin: .75rem 0 0; }
+.glossary dt { color: inherit; font-weight: 600; }
+.glossary dd { margin: 0; }
 .card { position: relative; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 0 12px 12px 0; padding: 1.5rem; }
 .card:hover { border-color: var(--strip); box-shadow: var(--lift); }
 .card h2 a { text-decoration: none; }
@@ -291,7 +298,8 @@ pre { overflow-x: auto; margin: 0 0 1rem; padding: 1rem; background: var(--sheet
   .stats > div:nth-child(odd) { border-left: 0; }
   .stats > div:nth-child(n+3) { border-top: 1px solid var(--line); }
   .stats dt + dd { font-size: 1.3rem; }
-  .cards, .explorer { grid-template-columns: minmax(0, 1fr); }
+  .cards, .explorer, .glossary { grid-template-columns: minmax(0, 1fr); }
+  .glossary dd { margin-bottom: .4rem; }
   .band { flex-direction: column; align-items: start; }
   .maps { gap: 1.25rem .75rem; }
   .maps figcaption { font-size: .95rem; }
