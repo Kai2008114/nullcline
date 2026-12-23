@@ -27,9 +27,10 @@ export function causeMove(tasks) {
     return `${main.length === 1 ? "Nobody has beaten the starting score yet." : `Nobody has beaten any of the ${bytes(main.length)} starting scores yet.`}${first}`;
   }
   if (untouched) return `${bytes(untouched)} of ${bytes(main.length)} tasks have no accepted entry yet.${first}`;
-  if (main.length === 1 && main[0].best_bytes) {
+  if (main.length === 1) {
     const by = main[0].solvers === 1 ? "Only one account has an accepted entry. " : "";
-    return `${by}The next one needs at most ${bytes(main[0].best_bytes - MIN_GAIN)} bytes.`;
+    if (main[0].best_bytes) return `${by}The next one needs at most ${bytes(main[0].best_bytes - MIN_GAIN)} bytes.`;
+    if (main[0].best_cells) return `${by}The next one needs at most ${bytes(main[0].best_cells - 1)} cells.`;
   }
   return "";
 }

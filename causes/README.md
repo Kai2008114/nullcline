@@ -28,7 +28,8 @@ Hosted tasks are limited to 300 seconds, 1024 MiB and a 10,000,000-byte start, b
 one judge serves every cause.
 
 `"kind": "scheme"` is for tasks that take matrix multiplication schemes; their files have the
-format described in [fmm/README.md](fmm/README.md). Without it entries are decoder bundles. All
+format described in [fmm/README.md](fmm/README.md). `"kind": "life"` is for tasks that take spaceships
+in the Game of Life, see [life/README.md](life/README.md). Without it entries are decoder bundles. All
 tasks of a cause are of one kind. `starts_at` and `ends_at` are optional and apply to the time of upload. The folder name is
 the slug. A task file has the format described in [hutter/README.md](hutter/README.md),
 and its id must be new across all causes. Publish the target file, or a script that

@@ -1,0 +1,5 @@
+{
+  "warmup-life-straight": ["practice", "warmup"],
+  "warmup-life-diagonal": ["practice", "warmup"],
+  "life-slope-3": ["record", "method"]
+}

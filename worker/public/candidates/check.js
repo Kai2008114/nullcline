@@ -6,7 +6,6 @@
 export const AS_OF = "2026-12-23";
 export const BEST = {
   hadamard: { order: 3452, start: 23805008 }, // the smallest order without a known matrix, and the score of trimmed() in examples.js
-  life: { slope: 3, cells: 1414 },
   primes: { proven: 1814, lines: 229, n: 2000, start: 257 },
   // proven: the fewest lines are known up to here. start: greedy() for the first n primes
   // wires: [fewest comparators, proven lower bound]
@@ -43,62 +42,6 @@ export function hadamard({ rows }) {
     if (product > worst) worst = product;
   }
   return { order: n, pairs: n * (n - 1) / 2, score, worst, solved: score === 0, record: score === 0 && n === BEST.hadamard.order };
-}
-
-// Conway's Game of Life on an unlimited plane. A cell is one number, so that a Set can hold it.
-const SIDE = 2 ** 25, HALF = 2 ** 24;
-export const cell = (x, y) => (y + HALF) * SIDE + x + HALF;
-export const place = (c) => [c % SIDE - HALF, Math.floor(c / SIDE) - HALF];
-const AROUND = [-SIDE - 1, -SIDE, -SIDE + 1, -1, 1, SIDE - 1, SIDE, SIDE + 1];
-
-export function parseRle(text) {
-  const cells = new Set(), body = String(text).split("\n").filter((l) => !/^\s*(#|x\s*=)/.test(l)).join("").replace(/\s/g, "");
-  if (!/^(\d*[bo$])*!?$/.test(body)) fail("the pattern is not RLE for a two-state rule");
-  let x = 0, y = 0;
-  for (const [, count, what] of body.matchAll(/(\d*)([bo$])/g)) {
-    const n = Number(count || 1);
-    if (n > 100000) fail("the pattern is too wide");
-    if (what === "$") { y += n; x = 0; } else if (what === "b") x += n;
-    else for (let i = 0; i < n; i++) cells.add(cell(x++, y));
-    if (cells.size > 20000 || x > 100000 || y > 100000) fail("the pattern is too large: 20,000 cells and 100,000 a side at most");
-  }
-  return cells;
-}
-
-export function step(cells) {
-  const near = new Map(), next = new Set();
-  for (const c of cells) for (const d of AROUND) near.set(c + d, (near.get(c + d) || 0) + 1);
-  for (const [c, n] of near) if (n === 3 || (n === 2 && cells.has(c))) next.add(c);
-  return next;
-}
-
-function corner(cells) {
-  let left = Infinity, top = Infinity;
-  for (const c of cells) { const [x, y] = place(c); if (x < left) left = x; if (y < top) top = y; }
-  return [left, top];
-}
-
-// {rle}. Runs the pattern until its first shape is back somewhere else. The size is its smallest one on the way.
-export function life({ rle }, budget = 3e7) {
-  const first = parseRle(rle);
-  if (!first.size) fail("the pattern is empty");
-  const [left, top] = corner(first);
-  let now = first, cells = first.size;
-  for (let period = 1, work = 0; ; period++) {
-    now = step(now);
-    if (!now.size) fail(`the pattern dies in generation ${period}`);
-    if ((work += now.size) > budget) fail(`the shape is not back after ${period} generations, where this check stops`);
-    if (now.size === first.size) {
-      const [x, y] = corner(now), dx = x - left, dy = y - top, shift = dy * SIDE + dx;
-      if ([...first].every((c) => now.has(c + shift))) {
-        if (!dx && !dy) fail(`the pattern repeats every ${period} generations but stays where it is`);
-        const far = Math.max(Math.abs(dx), Math.abs(dy)), short = Math.min(Math.abs(dx), Math.abs(dy));
-        const slope = short ? far / short : null; // null: straight along a row or column
-        return { period, dx, dy, slope, cells, record: far === BEST.life.slope * short && cells < BEST.life.cells };
-      }
-    }
-    cells = Math.min(cells, now.size);
-  }
 }
 
 export function primes(count) {
@@ -177,4 +120,4 @@ export function circles({ points }) {
   return { n, distance: Number(m), radius: Number(radius), record: best !== undefined && radius > BigInt(best + 1) * 1000n };
 }
 
-export const CHECKS = { hadamard, life, primes: lines, sorting, circles };
+export const CHECKS = { hadamard, primes: lines, sorting, circles };

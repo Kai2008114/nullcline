@@ -61,6 +61,14 @@ const ROWS = {
       e.status === "verified" ? el("a", { href: `/entry/${e.entry_id}` }, score(e.rank, e.additions)) : ""],
     gain: (main) => [`${bytes(main.filter(improved).length)} of ${bytes(main.length)}`, "beyond the starting score"],
   },
+  life: {
+    task: (t) => [t.id, t.baseline_cells,
+      t.best_entry_id ? el("a", { href: `/entry/${t.best_entry_id}` }, bytes(t.best_cells)) : t.best_cells, t.pending],
+    board: (r) => [`@${r.handle}`, r.verified_entries + r.warmups, r.saved_cells],
+    entry: (e) => [when(e.judged_at), who(e), e.task_id, result(e, "A spaceship, but no smaller than the best"),
+      e.status === "verified" ? el("a", { href: `/entry/${e.entry_id}` }, bytes(e.cells)) : ""],
+    gain: (main) => [bytes(main.reduce((n, t) => n + t.baseline_cells - t.best_cells, 0)), "against the smallest known ship"],
+  },
 }[kind];
 
 function drawTotals({ tasks, leaderboard }) {
@@ -122,6 +130,7 @@ async function refresh() {
 }
 
 agentCard($("agent"));
-// Only the climate page has this figure.
+// Two causes have a figure with a script of its own.
 if (document.getElementById("bits")) import("/climate/bits.js");
+if (document.getElementById("ship")) import("/life/app.js");
 everyMinute(refresh);

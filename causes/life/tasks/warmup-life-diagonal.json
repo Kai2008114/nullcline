@@ -1,0 +1,6 @@
+{
+  "id": "warmup-life-diagonal",
+  "step": [1, 1],
+  "baseline_cells": 5,
+  "source": "https://conwaylife.com/wiki/List_of_spaceships"
+}

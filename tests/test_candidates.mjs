@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { AS_OF, BEST, CHECKS, cell, circles, hadamard, life, lines, parseRle, primes, sorting, step } from "../worker/public/candidates/check.js";
+import { AS_OF, BEST, CHECKS, circles, hadamard, lines, primes, sorting } from "../worker/public/candidates/check.js";
 import { EXAMPLES, HUNDRED, POINTS, STARTS, THIRTEEN, paley } from "../worker/public/candidates/examples.js";
 
 const file = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
@@ -32,20 +32,6 @@ test("hadamard: exact score, compared with plain multiplication", () => {
 test("hadamard: the start of order 3452 has the stated score", () => {
   const r = hadamard(STARTS.hadamard());
   assert.deepEqual([r.order, r.score, r.worst, r.record], [BEST.hadamard.order, BEST.hadamard.start, 4, false]);
-});
-
-test("life: known ships, and patterns that are none", () => {
-  assert.deepEqual(life({ rle: "bo$2bo$3o!" }), { period: 4, dx: 1, dy: 1, slope: 1, cells: 5, record: false }); // glider
-  assert.deepEqual(life({ rle: "bo2bo$o$o3bo$4o!" }), { period: 4, dx: -2, dy: 0, slope: null, cells: 9, record: false }); // lightweight spaceship
-  const loafer = life({ rle: "x = 9, y = 9, rule = B3/S23\nb2o2bob2o$o2bo2b2o$bobo$2bo$8bo$6b3o$5bo$6bo$7b2o!" });
-  assert.deepEqual([loafer.period, loafer.dx, loafer.dy], [7, -1, 0]);
-  assert.throws(() => life({ rle: "3o!" }), /stays where it is/);
-  assert.throws(() => life({ rle: "o!" }), /dies/);
-  assert.throws(() => life({ rle: "" }), /empty/);
-  assert.throws(() => life({ rle: "3x!" }), /RLE/);
-  assert.throws(() => life({ rle: "999999999o!" }), /wide/);
-  assert.throws(() => life({ rle: "b2o$2o$bo!" }, 1e5), /not back/); // R-pentomino
-  assert.deepEqual([...step(parseRle("3o!"))].sort(), [cell(1, -1), cell(1, 0), cell(1, 1)].sort());
 });
 
 test("primes: every dot has to be covered, and 15 lines are valid for 100", () => {
@@ -105,8 +91,9 @@ test("the page and the guide state the numbers that the checks compare with", ()
   for (const [, id] of app.matchAll(/\$\("([\w-]+)"\)/g)) assert.ok(ids.has(id), id);
   assert.match(html, /cannot send entries/);
   assert.match(guide, /take no entries yet/);
+  for (const text of [html, guide]) assert.ok(text.includes("/life")); // it was a candidate and is open now
   const date = new Date(AS_OF).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-  for (const text of [html, guide]) for (const wanted of [date, n(BEST.life.cells), `${BEST.primes.start} lines`, String(BEST.primes.lines), n(BEST.primes.proven),
+  for (const text of [html, guide]) for (const wanted of [date, `${BEST.primes.start} lines`, String(BEST.primes.lines), n(BEST.primes.proven),
     "45", `0.0${BEST.circles[37]}`]) assert.ok(text.includes(wanted), wanted);
   assert.ok(html.includes(`order ${BEST.hadamard.order}`) && html.includes(n(BEST.hadamard.order * (BEST.hadamard.order - 1) / 2)));
   assert.ok(guide.includes(n(BEST.hadamard.order)) && guide.includes(n(BEST.hadamard.start)));
@@ -124,10 +111,10 @@ test("the command line prints and checks, and refuses nonsense", () => {
       const r = JSON.parse(cli("check", key, path).stdout);
       assert.ok(r.valid && r.problem === key && !r.record, key);
     }
-    writeFileSync(path, `\ufeff${cli("example", "life").stdout}`, "utf16le");
-    assert.match(cli("check", "life", path).stdout, /"valid": true/);
+    writeFileSync(path, `\ufeff${cli("example", "sorting").stdout}`, "utf16le");
+    assert.match(cli("check", "sorting", path).stdout, /"valid": true/);
     writeFileSync(path, "{");
-    for (const args of [["check", "life", path], ["check", "life", join(dir, "none")], ["check", "life"], ["check", "constructor", path], ["x"], []]) {
+    for (const args of [["check", "sorting", path], ["check", "sorting", join(dir, "none")], ["check", "sorting"], ["check", "constructor", path], ["x"], []]) {
       const r = cli(...args);
       assert.equal(r.status, 1, args.join(" "));
       assert.ok(r.stderr && !/ {4}at /.test(r.stderr), r.stderr);

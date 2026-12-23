@@ -34,6 +34,16 @@ const results = [0, 2, 1, 3].map((z, i) => `C${NAMES[i]} = ${
     .map(([c, name], k) => `${c < 0 ? " \u2212 " : k ? " + " : ""}${name}`).join("")}`);
 
 export const FIGURES = {
+  life: `  <section id="picture">
+    <h2>A ship in flight</h2>
+    <p>Every cell of the grid is alive or dead. A living cell stays alive with two or three living neighbours, and a dead one comes alive with three. Nobody steers: these two rules alone move the ship.</p>
+    <div class="ship">
+      <div id="ship" role="img" aria-label="A spaceship flying through the Game of Life"></div>
+    </div>
+    <p class="soft" id="ship-note">Loading the ship</p>
+    <p>Most known ships fly straight ahead or along a diagonal. Slope 3 means three cells sideways for every cell up or down. The first ship known to do that had more than 200,000 cells. The smallest one now, the solifuge, was built by Nora Brown in 2025.</p>
+  </section>
+`,
   fmm: `  <section id="picture">
     <h2>What fewer steps look like</h2>
     <p>Each picture below is one multiplication for two 2\u00d72 matrices, A on the left and B on the right. A plus or a minus marks the numbers that are added or subtracted first.</p>

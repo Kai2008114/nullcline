@@ -51,9 +51,6 @@ export function greedy(n) {
   return best;
 }
 
-// The copperhead, found in 2016: 28 cells that move one cell every ten generations.
-export const COPPERHEAD = "b2o2b2o$3b2o$3b2o$obo2bobo$o6bo2$o6bo$b2o2b2o$2b4o2$3b2o$3b2o!";
-
 // The first 100 primes on 15 lines, the fewest possible.
 export const HUNDRED = [[4, 23], [6, 21], [8, 15], [3, 25], [2, 28], [26, 61], [28, 35], [29, 48], [30, 98], [42, 99], [45, 97], [46, 90], [60, 91], [1, 92], [24, 100]];
 
@@ -80,7 +77,6 @@ export const POINTS = [
 
 export const EXAMPLES = {
   hadamard: () => ({ rows: paley(83) }),
-  life: () => ({ rle: COPPERHEAD }),
   primes: () => ({ n: 100, lines: HUNDRED }),
   sorting: () => ({ n: 13, comparators: THIRTEEN.flat() }),
   circles: () => ({ points: POINTS }),

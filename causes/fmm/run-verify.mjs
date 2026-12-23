@@ -1,11 +1,13 @@
-// Runs verify.mjs in a process of its own, for the judge. The verifier runs no submitted
+// Runs the verifier of a scheme or a spaceship in a process of its own, for the judge. The verifier runs no submitted
 // code, but a file made to be slow or to fill the memory must cost its sender a rejection
 // and not the judge its job. A thread is not enough: V8 ends the whole process when a
 // large JSON text does not fit.
 import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { Rejected, verify } from "./verify.mjs";
+import { Rejected } from "../hutter/verify.mjs";
+
+const VERIFIERS = { scheme: "./verify.mjs", life: "../life/verify.mjs" };
 
 // Real schemes take seconds. A file made to be slow could take minutes within the verifier's own
 // limits, so it has to end as a timeout: an account may have two of those a day.
@@ -16,11 +18,11 @@ const OUR_FAULT = 70; // exit code after an error that says nothing about the fi
 const FROM_OUTSIDE = ["SIGKILL", "SIGTERM", "SIGINT", "SIGHUP"]; // V8 itself ends with SIGABRT or SIGTRAP
 
 // Resolves like verify(), or throws Rejected. Any other error is our own fault.
-export function verifyApart(task, bytes, { seconds = MAX_SECONDS, mib = MAX_MIB } = {}) {
+export function verifyApart(task, bytes, { kind = "scheme", seconds = MAX_SECONDS, mib = MAX_MIB } = {}) {
   return new Promise((resolve, reject) => {
     // No inherited environment: it holds the judge's token. Windows needs SystemRoot.
     const env = process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {};
-    const child = spawn(process.execPath, [`--max-old-space-size=${mib}`, SELF, JSON.stringify(task)],
+    const child = spawn(process.execPath, [`--max-old-space-size=${mib}`, SELF, JSON.stringify(task), kind],
       { cwd: tmpdir(), env, stdio: ["pipe", "pipe", "ignore"], windowsHide: true });
     let output = "";
     let timedOut = false;
@@ -54,6 +56,7 @@ async function main() {
   for await (const chunk of process.stdin) chunks.push(chunk);
   let out;
   try {
+    const { verify } = await import(VERIFIERS[process.argv[3]]);
     out = verify(JSON.parse(process.argv[2]), Buffer.concat(chunks));
   } catch (err) {
     if (!(err instanceof Rejected)) return OUR_FAULT;

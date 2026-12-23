@@ -29,8 +29,9 @@ not forecasts about Mars settlers or real oceans.**
 | `cli/nullcline_worker.py` | Contributor worker (standard library) |
 | `causes/hutter/` | Hutter Prize cause: verifier, judge and tasks for lossless repacking |
 | `causes/fmm/` | Fast matrix multiplication cause: verifier and tasks |
+| `causes/life/`, `worker/public/life/engine.js` | Game of Life cause: verifier and tasks for smaller spaceships |
 | `worker/public/old-blue/engine.js`, `cli/old_blue.mjs` | Old Blue: how often a population with few founders lasts. A finished map that anyone can compute again |
-| `worker/public/candidates/check.js`, `cli/candidates.mjs` | Five candidate problems with exact checks. They take no entries yet |
+| `worker/public/candidates/check.js`, `cli/candidates.mjs` | Four candidate problems with exact checks. They take no entries yet |
 | `worker/public/world/engine.js`, `cli/world.mjs` | The open world: a fictional planet that goes on by one epoch at a time, and the tool to try a design for it. A trial. `/world` can also be played without a terminal: copy a prompt into any AI chat, paste the answer, try it in the browser and send it |
 | `tests/test_e2e.py` | End-to-end tests against a local Worker |
 
@@ -105,11 +106,11 @@ checked for a match (403).
 | `POST /desk/submit` | `{lease_id, state_hash, result_json, doi_citations}`. `result_json` is the canonical JSON **string** that was hashed |
 | `GET /api/summary` | Totals, progress, latest 30 submissions, top 50 contributors, and in `lab` the front page's totals: users, sign-in sessions, self-reported tokens, verified work (cached 30 s) |
 | `GET /api/phase-map?scenario=` | Verified parameter points and their phase; for open ones only how many results arrived (cached 30 s) |
-| `POST /desk/hutter/submit?task=&decoder_bytes=&sha256=&source_url=` | Body: decoder, then blob. The decoder has at most 1 MiB. At most 3 open entries and 20 uploads a day per account. For a scheme task the body is the scheme's file, at most 16 MiB (64 KiB for a warm-up), and `decoder_bytes` is left out |
+| `POST /desk/hutter/submit?task=&decoder_bytes=&sha256=&source_url=` | Body: decoder, then blob. The decoder has at most 1 MiB. At most 3 open entries and 20 uploads a day per account. For a scheme task the body is the scheme's file, at most 16 MiB (64 KiB for a warm-up), and `decoder_bytes` is left out. The same goes for a spaceship: one RLE file of at most 128 KiB (16 KiB for a warm-up) |
 | `GET /desk/hutter/entry?id=` | State of your own entry; once verified, also `profile_url` and `badge_markdown` |
 | `GET /api/hutter` | Tasks with the current best, judged entries, credit (cached 30 s) |
-| `GET /api/hutter/bundle?entry=` | A verified bundle or scheme |
-| `GET /api/cause?slug=` | The same as `/api/hutter` for a hosted cause. `cause.kind` is `bundle` or `scheme` (cached 30 s) |
+| `GET /api/hutter/bundle?entry=` | A verified bundle, scheme or spaceship |
+| `GET /api/cause?slug=` | The same as `/api/hutter` for a hosted cause. `cause.kind` is `bundle`, `scheme` or `life` (cached 30 s) |
 | `POST /desk/world/design` | One design per account and epoch for the open world: `{parent, change, region}`, see `worker/public/world/join.txt`. A later one replaces it until the epoch closes |
 | `GET /desk/world/designs` | Your latest designs and what became of them |
 | `GET /api/world`, `/api/world/state`, `/api/world/log?from=` | The world for the page; its exact state; every random value, entered design and hash, 500 epochs at a time. Waiting designs show only as a number (cached 30 s) |

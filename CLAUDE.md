@@ -31,9 +31,12 @@ Read `README.md` first for what the API and the scoring do.
 | `causes/fmm/` | Cause of the kind `scheme`: `verify.mjs` checks matrix multiplication schemes exactly (rank, additions), `run-verify.mjs` runs it for the judge under a time and memory limit; tasks and spec in its README |
 | `worker/src/schemes.js` | Scoring and public results of schemes. Upload, queue, limits and judge routes are those of `hutter.js` |
 | `tests/test_fmm_verify.mjs`, `tests/fmm_fixture.mjs` | That verifier; the fixture's catalogue schemes are MIT data with Perminov's notice |
+| `causes/life/`, `worker/public/life/engine.js` | Cause of the kind `life`: spaceships in the Game of Life, scored by living cells. The engine is shared by verifier, page and tests; `causes/fmm/run-verify.mjs` runs the verifier for the judge |
+| `worker/src/life.js` | Scoring and public results of spaceships, as `schemes.js` does for schemes |
+| `tests/test_life_verify.mjs` | That engine and verifier |
 | `worker/public/old-blue.html`, `worker/public/old-blue/`, `cli/old_blue.mjs` | Old Blue, a finished survival map: `engine.js` is the model, `map.json` the end of every run. Static, no Desk, no sign-in |
 | `tests/test_old_blue.mjs` | That model: published runs, inbreeding theory, page and guide |
-| `worker/public/candidates.html`, `worker/public/candidates/`, `cli/candidates.mjs` | Candidate problems, no entries yet: `check.js` has five exact checks and the published numbers (`BEST`), `examples.js` the pictured answers and starts |
+| `worker/public/candidates.html`, `worker/public/candidates/`, `cli/candidates.mjs` | Candidate problems, no entries yet: `check.js` has four exact checks and the published numbers (`BEST`), `examples.js` the pictured answers and starts |
 | `tests/test_candidates.mjs` | Those checks against wrong answers, and the numbers on the page |
 | `worker/public/world/engine.js`, `innovations.js`, `chronicle.js`, `clock.js` | The open world: rules, the tree of 106 parts, the text of its history, and closing times. The Desk, the page, the CLI and the tests all import these files |
 | `worker/public/world/scout.js` | Reads the world for a designer: the lists of `cli/world.mjs`, the prompt for AI chats, the design in a chat's answer, and possible futures |
@@ -57,6 +60,7 @@ python tests/test_e2e.py                 # all of it, about 35 s; needs Node + w
 python tests/test_e2e.py Test3Desk       # the server tests alone
 node --test tests/test_hutter_verify.mjs # Hutter verifier, about 4 s
 node --test tests/test_fmm_verify.mjs    # FMM verifier, about 15 s
+node --test tests/test_life_verify.mjs   # spaceships, about 15 s
 node --test tests/test_fair_division.mjs # fair division, about 14 s
 node --test tests/test_dialectic_verify.mjs # formal arguments, about 9 s
 node --test tests/test_old_blue.mjs      # Old Blue, some seconds
@@ -64,6 +68,7 @@ node --test tests/test_candidates.mjs    # candidate problems, some seconds
 node --test tests/test_hutter_tracks.mjs # track rules and guides, under 1 s
 python tests/test_hutter_desk.py         # Hutter and schemes on the Desk, about 3 minutes; suites can run in parallel
 python tests/test_hutter_desk.py SchemeDesk  # schemes alone
+python tests/test_hutter_desk.py LifeDesk    # spaceships alone
 python sim/engine.py --scenario ocean-plus4c --params - --seed 42 < params.json
 python worker/seed_tasks.py              # rewrite worker/seed.sql and public/sim/grid.json
 ```
@@ -98,11 +103,13 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
 - Hutter entries are GPL-3.0. Never copy their code into this MIT repository.
 - Changing what `causes/hutter/verify.mjs` accepts or reports needs a new `VERIFIER_VERSION`,
   in `worker/src/hutter.js` too.
-- The same holds for `causes/fmm/verify.mjs`, whose version is also in `worker/src/schemes.js`.
+- The same holds for `causes/fmm/verify.mjs`, whose version is also in `worker/src/schemes.js`, and for
+  `causes/life/verify.mjs` with `worker/public/life/engine.js`, whose version is also in `worker/src/life.js`.
 - `canonicalJson` in `causes/hutter/verify.mjs` writes an array as an object. Hashes of `fair-division` and `dialectic` depend on
   that, so leave it; `causes/fmm/verify.mjs` has its own for tasks with an array.
 - Rank and additions of schemes live in `scheme_results`. They never enter `credit_bytes`, which stays 0 for a scheme, and
-  every query over `hutter_entries` that counts records has to tell the two apart. `cause.json` needs `"kind": "scheme"`.
+  every query over `hutter_entries` that counts records has to tell them apart. `cause.json` needs `"kind": "scheme"`.
+  Cells of spaceships live in `life_results` in the same way, with `"kind": "life"`.
 - A pending Hutter entry may show its handle, task and time, never its size, hash or source: a
   copy could be credited first. Warm-up solutions (`warmup-*` ids) are never published.
 - Record pages and badges address accounts by `github_id`, never by handle, and never add simulation runs to

@@ -7,7 +7,7 @@ import { parseArgs } from "node:util";
 import { verifyApart } from "../fmm/run-verify.mjs";
 import { Rejected, sha256, verify } from "./verify.mjs";
 
-export async function judgeAll(desk, token, log = console.log, schemeLimits = {}) {
+export async function judgeAll(desk, token, log = console.log, limits = {}) {
   const call = async (path, body) => {
     const res = await fetch(new URL(path, desk), {
       method: body ? "POST" : "GET",
@@ -29,8 +29,8 @@ export async function judgeAll(desk, token, log = console.log, schemeLimits = {}
     }
     let verdict;
     try {
-      const { result_json, state_hash } = entry.kind === "scheme"
-        ? await verifyApart(entry.task, bundle, schemeLimits)
+      const { result_json, state_hash } = entry.kind === "scheme" || entry.kind === "life"
+        ? await verifyApart(entry.task, bundle, { ...limits, kind: entry.kind })
         : await verify(entry.task, bundle.subarray(0, entry.decoder_bytes), bundle.subarray(entry.decoder_bytes));
       verdict = { verdict: "exact", result_json, state_hash };
     } catch (err) {

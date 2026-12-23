@@ -1,0 +1,141 @@
+// Spaceships in the Game of Life: the shared engine and the verifier.
+// node --test tests/test_life_verify.mjs
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { verifyApart } from "../causes/fmm/run-verify.mjs";
+import { MAX_BYTES, Rejected, VERIFIER_VERSION, checkTask, verify } from "../causes/life/verify.mjs";
+import { COPPERHEAD, cell, direction, fly, parseRle, place, speed, step } from "../worker/public/life/engine.js";
+
+const file = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
+const GLIDER = "bo$2bo$3o!", LIGHT = "bo2bo$o$o3bo$4o!";
+const LOAFER = "x = 9, y = 9, rule = B3/S23\nb2o2bob2o$o2bo2b2o$bobo$2bo$8bo$6b3o$5bo$6bo$7b2o!";
+const task = (steps, cells, id = "t") => ({ id, step: steps, baseline_cells: cells, source: "https://example.com/" });
+const code = (rle, t = task([1, 0], 40)) => {
+  try { verify(t, Buffer.from(rle)); } catch (err) { assert.ok(err instanceof Rejected, err.stack); return err.code; }
+  return null;
+};
+
+test("known ships have their published size, period and direction", () => {
+  assert.deepEqual(fly(parseRle(GLIDER)), { cells: 5, period: 4, dx: 1, dy: 1 });
+  assert.deepEqual(fly(parseRle(LIGHT)), { cells: 9, period: 4, dx: -2, dy: 0 });
+  assert.deepEqual(fly(parseRle(LOAFER)), { cells: 20, period: 7, dx: -1, dy: 0 });
+  const { rle, ...copperhead } = COPPERHEAD;
+  assert.deepEqual(fly(parseRle(rle)), copperhead);
+  assert.equal(speed(copperhead), "c/10");
+  assert.equal(speed({ dx: -2, dy: 0, period: 4 }), "2c/4");
+  assert.equal(speed({ dx: 4, dy: -12, period: 62 }), "(12,4)c/62");
+});
+
+test("the smallest generation counts, whichever generation is sent", () => {
+  let cells = parseRle(LIGHT);
+  const sizes = new Set();
+  for (let i = 0; i < 4; i++, cells = step(cells)) {
+    sizes.add(cells.size);
+    assert.equal(fly(cells).cells, 9);
+  }
+  assert.deepEqual([...sizes].sort((a, b) => a - b), [9, 12]);
+});
+
+test("one step agrees with counting neighbours on a plain grid", () => {
+  const N = 40;
+  let seed = 7;
+  const random = () => (seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31;
+  let grid = Array.from({ length: N }, (_, y) => Array.from({ length: N }, (_, x) => Number(x > 9 && x < 30 && y > 9 && y < 30 && random() < 0.4)));
+  let cells = new Set(grid.flatMap((row, y) => row.flatMap((v, x) => (v ? [cell(x, y)] : []))));
+  for (let i = 0; i < 9; i++) {
+    grid = grid.map((row, y) => row.map((v, x) => {
+      let n = -v;
+      for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) n += grid[y + a]?.[x + b] ?? 0;
+      return Number(n === 3 || (n === 2 && v));
+    }));
+    cells = step(cells);
+    assert.deepEqual([...cells].map(place).map(([x, y]) => y * N + x).sort((a, b) => a - b), grid.flat().flatMap((v, k) => (v ? [k] : [])));
+  }
+});
+
+test("a direction is the same for every reflection and rotation", () => {
+  for (const [dx, dy] of [[12, 4], [-12, 4], [4, -12], [-4, -12], [3, 1], [-1, 3]]) assert.deepEqual(direction({ dx, dy }), [3, 1]);
+  for (const [dx, dy, want] of [[-2, 0, [1, 0]], [0, 5, [1, 0]], [2, -2, [1, 1]], [2, 1, [2, 1]], [6, 4, [3, 2]], [10, 3, [10, 3]]]) assert.deepEqual(direction({ dx, dy }), want);
+  assert.equal(code(GLIDER), "wrong_direction");
+  assert.equal(code(LIGHT, task([3, 1], 1414)), "wrong_direction");
+  assert.equal(code(LIGHT, task([2, 1], 300)), "wrong_direction");
+});
+
+test("patterns that are no ship are turned away for the right reason", () => {
+  for (const [rle, want] of [
+    ["", "empty"], ["!", "empty"], ["5b3$!", "empty"], ["o!", "dies"], ["2o$2o!", "stays"], ["3o!", "stays"],
+    ["3x!", "bad_rle"], ["{}", "bad_rle"], ["2.3o!", "bad_rle"], ["3!", "bad_rle"], ["3", "bad_rle"], ["99999999o!", "bad_rle"], [`${GLIDER.slice(0, -1)}A!`, "bad_rle"],
+    ["999999o!", "too_wide"], ["100001b!", "too_wide"], ["99999b9b!", "too_wide"], ["100001$!", "too_wide"], ["20001o!", "too_many_cells"],
+    ["o$".repeat(1), "dies"], [`${LIGHT.slice(0, -1)}20$2o$2o!`, "not_back"],
+    ["b2o$2o$bo!", "not_back"], ["x".repeat(MAX_BYTES + 1), "too_large"]]) assert.equal(code(rle), want, rle.slice(0, 60));
+  // Two ships side by side are one ship of twice the size.
+  assert.equal(verify(task([1, 0], 40), Buffer.from("bo2bo11bo2bo$o14bo$o3bo10bo3bo$4o11b4o!")).result.cells, 18);
+});
+
+test("a file is read as Golly writes it", () => {
+  const want = [...parseRle(GLIDER)].sort();
+  for (const same of [`#N Glider\r\n#C a comment, 3o!\r\nx = 3, y = 3, rule = B3/S23\r\n${GLIDER}\r\n`, "bo$2b\no$3\no!", "1b1o$2bo$3o! any text", " b o $ 2b o $ 3o", "bo$2bo$3o"])
+    assert.deepEqual([...parseRle(same)].sort(), want, same);
+});
+
+test("the verdict compares with the task, and a warm-up only has to reach it", () => {
+  const of = (t) => verify(t, Buffer.from(LIGHT)).verdict;
+  assert.equal(of(task([1, 0], 10)), "improves");
+  assert.equal(of(task([1, 0], 9)), "no_gain");
+  assert.equal(of(task([1, 0], 9, "warmup-t")), "reached");
+  assert.equal(of(task([1, 0], 8, "warmup-t")), "no_gain");
+  const bytes = Buffer.from(LIGHT), a = verify(task([1, 0], 10), bytes), b = verify(task([1, 0], 10), Buffer.from(`${LIGHT}\n`));
+  assert.equal(a.result.verifier_version, VERIFIER_VERSION);
+  assert.equal(a.result.pattern_bytes, bytes.length);
+  assert.notEqual(a.state_hash, b.state_hash); // it names the file
+});
+
+test("the published tasks are valid, and a changed one is not", () => {
+  const dir = file("causes/life/tasks"), tasks = readdirSync(dir).map((n) => JSON.parse(readFileSync(join(dir, n), "utf8")));
+  assert.equal(tasks.length, 3);
+  tasks.forEach(checkTask);
+  assert.equal(verify(tasks.find((t) => t.id === "warmup-life-diagonal"), Buffer.from(GLIDER)).verdict, "reached");
+  assert.equal(verify(tasks.find((t) => t.id === "warmup-life-straight"), Buffer.from(LIGHT)).verdict, "reached");
+  for (const bad of [{ step: [1, 3] }, { step: [0, 0] }, { step: "3,1" }, { step: [3, 1, 0] }, { baseline_cells: 0 }, { baseline_cells: "9" }, { source: "http://x" }, { id: "A" }, { extra: 1 }])
+    assert.throws(() => checkTask({ ...tasks[0], ...bad }), TypeError, JSON.stringify(bad));
+  for (const bad of [null, [], "x"]) assert.throws(() => checkTask(bad), TypeError);
+});
+
+test("the Desk expects this verifier and these limits", () => {
+  const desk = readFileSync(file("worker/src/life.js"), "utf8");
+  assert.ok(desk.includes(`const VERIFIER_VERSION = "${VERIFIER_VERSION}";`));
+  assert.ok(desk.includes("const MAX_BYTES = 128 * 1024;") && MAX_BYTES === 128 * 1024);
+});
+
+test("the judge runs it in a process of its own and stops a slow one", async () => {
+  const t = task([1, 0], 40), out = await verifyApart(t, Buffer.from(LIGHT), { kind: "life" });
+  assert.deepEqual(out, verify(t, Buffer.from(LIGHT)));
+  await assert.rejects(verifyApart(t, Buffer.from(GLIDER), { kind: "life" }), (err) => err instanceof Rejected && err.code === "wrong_direction");
+  await assert.rejects(verifyApart(t, Buffer.from("b2o$2o$bo!"), { kind: "life", seconds: 0.2 }), (err) => err instanceof Rejected && err.code === "timeout");
+});
+
+test("the costliest files end long before the judge's time limit", () => {
+  const start = performance.now();
+  // 20,000 cells, and a glider gun, whose ships fly on for ever.
+  assert.equal(code("200o$".repeat(100)), "not_back");
+  assert.equal(code("24bo$22bobo$12b2o6b2o12b2o$11bo3bo4b2o12b2o$2o8bo5bo3b2o$2o8bo3bob2o4bobo$10bo5bo7bo$11bo3bo$12b2o!"), "not_back");
+  assert.ok(performance.now() - start < 60_000);
+});
+
+test("the command line says what it found", () => {
+  const dir = mkdtempSync(join(tmpdir(), "life-")), taskFile = file("causes/life/tasks/warmup-life-straight.json"), ship = join(dir, "ship.rle");
+  const cli = (...args) => spawnSync(process.execPath, [file("causes/life/verify.mjs"), ...args], { encoding: "utf8" });
+  try {
+    for (const [rle, status, want] of [[LIGHT, 0, "reached"], [LOAFER, 1, "no_gain"], ["2o$2o!", 1, "rejected"], ["x".repeat(MAX_BYTES + 1), 1, "rejected"]]) {
+      writeFileSync(ship, rle);
+      const r = cli("--task", taskFile, "--pattern", ship);
+      assert.deepEqual([r.status, JSON.parse(r.stdout).verdict], [status, want], r.stderr);
+    }
+    for (const args of [[], ["--task", taskFile], ["--task", ship, "--pattern", ship], ["--task", taskFile, "--pattern", join(dir, "none")]]) assert.equal(cli(...args).status, 2);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

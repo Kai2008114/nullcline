@@ -81,6 +81,13 @@ change to an existing one. For a database from before them, in this order:
    npx wrangler@4 d1 execute nullcline --remote --command "SELECT (SELECT COUNT(*) FROM scheme_tasks) AS tasks, (SELECT COUNT(*) FROM scheme_tasks JOIN cause_tasks USING (task_id) WHERE cause = 'fmm') AS in_cause"
    ```
 
+Spaceships need two new tables, `life_tasks` and `life_results`, and no change to an existing one. The order is
+the one for schemes: `main`, `schema.sql`, deploy, `seed_hutter.sql`. Then this has to print 3 and 3:
+
+```sh
+npx wrangler@4 d1 execute nullcline --remote --command "SELECT (SELECT COUNT(*) FROM life_tasks) AS tasks, (SELECT COUNT(*) FROM life_tasks JOIN cause_tasks USING (task_id) WHERE cause = 'life') AS in_cause"
+```
+
 The open world needs five new tables (`worlds`, `world_*`) and changes no existing one:
 
 1. The Worker needs a paid plan for this: one epoch took 16 ms of CPU (median) on our laptop, and the free plan stops a cron run at 10 ms.
@@ -102,7 +109,7 @@ pull request makes outside its own folder and the generated files.
 
 ## Check
 
-- `/`, `/hutter`, `/hutter/join.txt`, `/api/hutter`, `/fmm` and `/api/cause?slug=fmm` answer 200.
+- `/`, `/hutter`, `/hutter/join.txt`, `/api/hutter`, `/fmm`, `/life`, `/api/cause?slug=fmm` and `/api/cause?slug=life` answer 200.
 - `https://nullcline-live.taiwancapex.com/hutter.json` exists after the first hourly run
   (minute 17) or the first verdict.
 - `gh workflow run judge.yml` ends with "0 entries judged".
@@ -133,7 +140,8 @@ pull request makes outside its own folder and the generated files.
   npx wrangler@4 d1 execute nullcline --remote --command "UPDATE causes SET ends_at = unixepoch() WHERE slug = 'fmm'; UPDATE hutter_entries SET status = 'failed', reason = 'judge_error' WHERE status IN ('uploading', 'pending') AND task_id IN (SELECT task_id FROM scheme_tasks)"
   ```
 
-  Loading `seed_hutter.sql` opens the cause again. Until then record pages show accepted schemes as
+  The same holds for spaceships and a version from before them, with the slug `life` and the table `life_tasks`.
+  Loading `seed_hutter.sql` opens the cause again. Until then record pages show accepted schemes and spaceships as
   compression records.
   Then run `node set_judge_token.mjs OWNER/REPO` again: a rollback can restore an old token.
   For the same reason, store `GITHUB_ACTIONS_TOKEN` again if it was replaced.

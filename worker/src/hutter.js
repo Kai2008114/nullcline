@@ -1,5 +1,6 @@
 // Hutter cause and hosted causes: uploads, the judge's queue and the public results.
-// Schemes (schemes.js) use the same uploads, limits and queue, and are scored apart.
+// Schemes (schemes.js) and spaceships (life.js) use the same uploads, limits and queue, and are
+// scored apart.
 //
 // Workers cannot compile uploaded WebAssembly, so nothing is trusted here until
 // the judge (causes/hutter/judge.mjs) has run the bundle through verify.mjs.
@@ -7,6 +8,7 @@
 import { LOGIN_RE, saveAccount } from "./auth.js";
 import { HttpError, isObject, json, nowSeconds, readJsonBody, sha256Hex } from "./http.js";
 import { publishEntryBadges, shareLinks } from "./records.js";
+import { describesLife, lifeOf, lifeSummary, lifeVerdict, maxLifeBytes } from "./life.js";
 import { describesScheme, maxSchemeBytes, schemeOf, schemeSummary, schemeVerdict } from "./schemes.js";
 
 const VERIFIER_VERSION = "hutter-l1/1";
@@ -51,6 +53,16 @@ export const inCause = (column) =>
 export const SHARE = "COALESCE(e.credit_bytes * u.share_percent / 100, 0)";
 export const WITH_IDEA = "hutter_entries e LEFT JOIN hutter_idea_uses u ON u.entry_id = e.id";
 export const ideaUrl = (env, idea) => (idea ? `${env.GITHUB_WEB_URL}/${env.JUDGE_REPO}/issues/${idea}` : null);
+
+// What the entries of a task are. Everything but a bundle is one file with a score of its own.
+const kindOf = (column) => `CASE WHEN EXISTS (SELECT 1 FROM scheme_tasks s WHERE s.task_id = ${column}) THEN 'scheme'
+  WHEN EXISTS (SELECT 1 FROM life_tasks l WHERE l.task_id = ${column}) THEN 'life' ELSE 'bundle' END`;
+const SCORED = {
+  scheme: { noun: "scheme", maxBytes: maxSchemeBytes, describes: describesScheme, verdict: schemeVerdict, summary: schemeSummary,
+    file: (id) => `scheme-${id}.json` },
+  life: { noun: "pattern", maxBytes: maxLifeBytes, describes: describesLife, verdict: lifeVerdict, summary: lifeSummary,
+    file: (id) => `ship-${id}.rle` },
+};
 
 function count(raw, name) {
   if (!COUNT_RE.test(raw ?? "")) throw new HttpError(400, "bad_request", `${name} must be a positive integer`);
@@ -128,7 +140,7 @@ async function ideaAuthor(env, idea) {
 // ---------------------------------------------------------------------------
 // POST /desk/hutter/submit?task=&decoder_bytes=&sha256=&source_url=&idea=&agent=&model=&tokens=
 // The body is the decoder module followed by the blob. `idea`, `agent`, `model` and `tokens` are optional.
-// For a scheme task the body is the scheme's file: no decoder_bytes, and source_url is optional.
+// For a scheme or a spaceship the body is that one file: no decoder_bytes, and source_url is optional.
 
 async function receive(request, url, env, session) {
   const query = url.searchParams;
@@ -137,12 +149,13 @@ async function receive(request, url, env, session) {
     throw new HttpError(400, "bad_hash", "sha256 must be 64 lowercase hex characters");
   }
   const taskId = query.get("task") ?? "";
-  const scheme = Boolean(await env.DB.prepare("SELECT 1 FROM scheme_tasks WHERE task_id = ?1").bind(taskId).first());
-  if (scheme && query.has("decoder_bytes")) {
-    throw new HttpError(400, "bad_request", "this task takes one scheme file, without decoder_bytes");
+  const { kind } = await env.DB.prepare(`SELECT ${kindOf("?1")} AS kind`).bind(taskId).first();
+  const scored = SCORED[kind];
+  if (scored && query.has("decoder_bytes")) {
+    throw new HttpError(400, "bad_request", `this task takes one ${scored.noun} file, without decoder_bytes`);
   }
-  const decoderBytes = scheme ? 0 : count(query.get("decoder_bytes"), "decoder_bytes");
-  const sourceUrl = parseSourceUrl(query.get("source_url"), scheme || isWarmup(taskId));
+  const decoderBytes = scored ? 0 : count(query.get("decoder_bytes"), "decoder_bytes");
+  const sourceUrl = parseSourceUrl(query.get("source_url"), scored || isWarmup(taskId));
   const idea = query.get("idea") ? count(query.get("idea"), "idea") : null;
   const agent = toolName(query, "agent"), model = toolName(query, "model"), tokens = tokenCount(query);
   const total = count(request.headers.get("content-length"), "content-length");
@@ -164,10 +177,10 @@ async function receive(request, url, env, session) {
   if (idea && (task.slug || isWarmup(taskId))) {
     throw new HttpError(400, "bad_idea", "ideas count only for the main Hutter tasks");
   }
-  // This also caps the size of an upload. Only the judge can tell what a scheme gains.
-  const limit = scheme ? maxSchemeBytes(isWarmup(taskId)) : task.best - (isWarmup(taskId) ? 1 : MIN_GAIN);
-  if (scheme && total > limit) {
-    throw new HttpError(422, "scheme_too_large", `a scheme must be at most ${limit} bytes`);
+  // This also caps the size of an upload. Only the judge can tell what a scheme or a ship gains.
+  const limit = scored ? scored.maxBytes(isWarmup(taskId)) : task.best - (isWarmup(taskId) ? 1 : MIN_GAIN);
+  if (scored && total > limit) {
+    throw new HttpError(422, `${scored.noun}_too_large`, `a ${scored.noun} must be at most ${limit} bytes`);
   }
   if (total > limit) {
     throw new HttpError(422, "no_gain", `decoder and blob must total at most ${limit} bytes`);
@@ -281,7 +294,7 @@ export async function hutterEntry({ url, env, session }) {
        FROM ${WITH_IDEA} WHERE e.id = ?1 AND e.github_id = ?2`,
   ).bind(count(url.searchParams.get("id"), "id"), session.github_id).first();
   if (!row) throw new HttpError(404, "no_entry", "no such entry");
-  return json({ ...row, ...await schemeOf(env, row.entry_id),
+  return json({ ...row, ...await schemeOf(env, row.entry_id), ...await lifeOf(env, row.entry_id),
     ...(row.status === "verified" && shareLinks(session.github_id)) });
 }
 
@@ -346,9 +359,8 @@ export async function judgeNext({ env, ctx }) {
     env.DB.prepare(`UPDATE hutter_entries SET judge_attempts = judge_attempts + 1 WHERE id = ${NEXT_PENDING}`),
     env.DB.prepare(
       `SELECT e.id AS entry_id, e.decoder_bytes, e.total_bytes, e.bundle_sha256, t.task_json,
-              CASE WHEN s.task_id IS NULL THEN 'bundle' ELSE 'scheme' END AS kind
-         FROM hutter_entries e JOIN hutter_tasks t ON t.id = e.task_id
-              LEFT JOIN scheme_tasks s ON s.task_id = e.task_id WHERE e.id = ${NEXT_PENDING}`),
+              ${kindOf("e.task_id")} AS kind
+         FROM hutter_entries e JOIN hutter_tasks t ON t.id = e.task_id WHERE e.id = ${NEXT_PENDING}`),
   ]);
   for (const { id } of dropped.results) {
     console.error(JSON.stringify({ judge_error: id })); // its bundle stays for KEEP_BROKEN_SECONDS
@@ -365,14 +377,13 @@ export async function judgeNext({ env, ctx }) {
 
 async function bundle(env, id, status) {
   const row = await env.DB.prepare(
-    `SELECT status, EXISTS (SELECT 1 FROM scheme_tasks s WHERE s.task_id = e.task_id) AS scheme
-       FROM hutter_entries e WHERE id = ?1`).bind(id).first();
+    `SELECT status, ${kindOf("e.task_id")} AS kind FROM hutter_entries e WHERE id = ?1`).bind(id).first();
   const object = row?.status === status ? await env.BUNDLES.get(objectKey(id)) : null;
   if (!object) throw new HttpError(404, "no_entry", "no such bundle");
   return new Response(object.body, {
     headers: {
       "content-type": "application/octet-stream",
-      "content-disposition": `attachment; filename="${row.scheme ? `scheme-${id}.json` : `hutter-${id}.bundle`}"`,
+      "content-disposition": `attachment; filename="${SCORED[row.kind]?.file(id) ?? `hutter-${id}.bundle`}"`,
       "content-length": String(object.size),
       "cache-control": "no-store",
       "x-content-type-options": "nosniff",
@@ -398,9 +409,10 @@ export async function judgeVerdict({ request, env, ctx }) {
   } else if (body.verdict === "exact") {
     const entry = await env.DB.prepare(
       `SELECT e.task_id, e.decoder_bytes, e.total_bytes, e.bundle_sha256, t.task_sha256,
-              EXISTS (SELECT 1 FROM scheme_tasks s WHERE s.task_id = e.task_id) AS scheme
+              ${kindOf("e.task_id")} AS kind
          FROM hutter_entries e JOIN hutter_tasks t ON t.id = e.task_id WHERE e.id = ?1`).bind(id).first();
     if (!entry) throw new HttpError(404, "no_entry", "no such entry");
+    const scored = SCORED[entry.kind];
     let result;
     try {
       result = JSON.parse(body.result_json);
@@ -410,14 +422,14 @@ export async function judgeVerdict({ request, env, ctx }) {
     // Catches a judge that ran another verifier, task or bundle than this entry's.
     if (!isObject(result) || await sha256Hex(body.result_json) !== body.state_hash
         || result.task_id !== entry.task_id || result.task_sha256 !== entry.task_sha256
-        || !(entry.scheme ? describesScheme(result, entry) : result.verifier_version === VERIFIER_VERSION
+        || !(scored ? scored.describes(result, entry) : result.verifier_version === VERIFIER_VERSION
           && result.decoder_bytes === entry.decoder_bytes && result.total_bytes === entry.total_bytes)) {
       throw new HttpError(422, "bad_result", "the result does not describe this entry");
     }
     // One statement, so the comparison with the current best cannot race.
     // Credit ignores how a bundle is split: the submitter chooses the split, and
     // data can sit inside the decoder.
-    updates = entry.scheme ? schemeVerdict(env, id, result, body.state_hash, now) : [env.DB.prepare(
+    updates = scored ? scored.verdict(env, id, result, body.state_hash, now) : [env.DB.prepare(
       `UPDATE hutter_entries AS e
           SET status = CASE WHEN e.total_bytes <= s.max_total THEN 'verified' ELSE 'superseded' END,
               credit_bytes = CASE WHEN e.total_bytes <= s.max_total AND NOT s.warmup
@@ -522,10 +534,9 @@ export const hutterSummary = ({ env }) => summary(env, "hutter");
 // A hosted cause with its numbers, or null. All tasks of a cause are of one kind.
 async function hostedCause(env, slug) {
   const cause = await env.DB.prepare(
-    `SELECT c.*, CASE WHEN EXISTS (SELECT 1 FROM cause_tasks ct JOIN scheme_tasks s ON s.task_id = ct.task_id
-                                    WHERE ct.cause = c.slug) THEN 'scheme' ELSE 'bundle' END AS kind
+    `SELECT c.*, ${kindOf("(SELECT ct.task_id FROM cause_tasks ct WHERE ct.cause = c.slug LIMIT 1)")} AS kind
        FROM causes c WHERE c.slug = ?1`).bind(slug).first();
-  return cause && { cause, ...await (cause.kind === "scheme" ? schemeSummary : summary)(env, cause.slug) };
+  return cause && { cause, ...await (SCORED[cause.kind]?.summary ?? summary)(env, cause.slug) };
 }
 
 // GET /api/cause?slug=  (a hosted cause; Hutter keeps /api/hutter)

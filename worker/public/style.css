@@ -161,6 +161,11 @@ tr.skeleton td { height: 4.2rem; vertical-align: middle; }
 .chart .path.base { stroke: var(--soft); }
 .chart circle.base { fill: var(--soft); }
 #bits-table { max-width: 40rem; }
+.ship { position: relative; max-width: 32rem; margin: 1.5rem 0 .75rem; border: 1px solid var(--line); border-radius: 0 12px 0 0; padding: 1.25rem; }
+.ship > div { aspect-ratio: 1; }
+.ship svg { display: block; width: 100%; height: 100%; }
+.ship path { fill: var(--strip); }
+.ship button { position: absolute; right: .75rem; bottom: .75rem; box-shadow: inset 0 0 0 1px var(--ink); }
 
 /* Cards */
 .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 2rem; }

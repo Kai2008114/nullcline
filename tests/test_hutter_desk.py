@@ -893,6 +893,171 @@ class SchemeDesk(HutterBase, unittest.TestCase):
             self.assertEqual(run("strassen", "scheme-222", "--decoder", "x")[0], 2)
 
 
+class LifeDesk(HutterBase, unittest.TestCase):
+    GLIDER, LIGHT = b"bo$2bo$3o!", b"bo2bo$o$o3bo$4o!"
+    LOAFER = b"b2o2bob2o$o2bo2b2o$bobo$2bo$8bo$6b3o$5bo$6bo$7b2o!"  # 20 cells, c/7
+    COPPERHEAD = b"b2o2b2o$3b2o$3b2o$obo2bobo$o6bo2$o6bo$b2o2b2o$2b4o2$3b2o$3b2o!"  # 28 cells, c/10
+    TASKS = [{"id": i, "step": [1, 0], "baseline_cells": n, "source": "https://example.com/"}
+             for i, n in (("life-test", 40), ("warmup-life-test", 9))]
+    extra_sql = (HutterBase.extra_sql + "INSERT INTO causes VALUES ('ships', 'T', 'S', 'h', 'P', 'MIT', NULL, NULL);\n"
+                 + "".join("INSERT INTO hutter_tasks VALUES ('%s', '%s', '%s', 0, 1);\nINSERT INTO life_tasks VALUES ('%s', %d);\n"
+                           "INSERT INTO cause_tasks VALUES ('%s', 'ships');\n" % (
+                               t["id"], text, hashlib.sha256(text.encode()).hexdigest(), t["id"], t["baseline_cells"], t["id"])
+                           for t in TASKS for text in [json.dumps(t, sort_keys=True, separators=(",", ":"))]))
+    badge, status_text = HutterDesk.badge, HutterDesk.status_text
+    verdict = SchemeDesk.verdict
+
+    def upload_ship(self, handle, body, task="life-test", **extra):
+        return SchemeDesk.upload_scheme(self, handle, body, task, **extra)
+
+    def send(self, handle, body, **kw):
+        status, r = self.upload_ship(handle, body, **kw)
+        self.assertEqual(status, 202, r)
+        return r["entry_id"]
+
+    def cause(self):
+        status, r = self.call("GET", "/api/cause?slug=ships")
+        self.assertEqual((status, r["cause"]["kind"]), (200, "life"))
+        return r
+
+    def score(self, handle, entry_id):
+        e = self.entry(handle, entry_id)
+        return (e["status"], e["reason"], e.get("cells"), e.get("saved_cells"), e.get("period"))
+
+    def test_a_from_upload_to_credit(self):
+        first = self.send("alice", self.COPPERHEAD, source_url=SOURCE, agent="Claude Code", model="m-1")
+        tie = self.send("bob", b"#C the same ship\n" + self.COPPERHEAD, agent="Hidden agent")
+        smaller = self.send("carol", self.LOAFER)
+        wrong = self.send("mallory", self.GLIDER)
+        still = self.send("dan", b"2o$2o!")
+        self.assertEqual(self.upload_ship("zoe", self.COPPERHEAD)[1]["error"], "duplicate")
+
+        # A pending entry leaks nothing.
+        before = self.cause()
+        self.assertEqual(set(before["queue"][0]), {"handle", "task_id", "created_at"})
+        self.assertEqual((len(before["queue"]), before["entries"], before["leaderboard"]), (5, [], []))
+        task = next(t for t in before["tasks"] if t["id"] == "life-test")
+        self.assertEqual((task["best_cells"], task["best_entry_id"], task["pending"], task["solvers"]), (40, None, 5, 0))
+        shown = json.dumps([before, self.call("GET", "/api/hutter")[1]])
+        for text in ("Claude Code", SOURCE, hashlib.sha256(self.COPPERHEAD).hexdigest()):
+            self.assertNotIn(text, shown)
+        self.assertEqual(self.raw("GET", "/api/hutter/bundle?entry=%d" % first)[0], 404)
+        self.assertEqual(self.page("/entry/%d" % first)[0], 404)
+        self.assertEqual(self.score("alice", first), ("pending", None, None, None, None))
+
+        # A verdict has to describe this file, checked by this verifier.
+        text = json.dumps(self.TASKS[0], sort_keys=True, separators=(",", ":"))
+        good = {"task_id": "life-test", "task_sha256": hashlib.sha256(text.encode()).hexdigest(), "cells": 3, "period": 4, "dx": 1,
+                "dy": 0, "pattern_bytes": len(self.COPPERHEAD), "pattern_sha256": hashlib.sha256(self.COPPERHEAD).hexdigest(),
+                "verifier_version": "life/1"}
+        for change in ({"verifier_version": "fmm/2"}, {"pattern_sha256": "0" * 64}, {"pattern_bytes": 1}, {"cells": 0}, {"cells": "3"},
+                       {"cells": 2.5}, {"period": 0}, {"dx": 0}, {"dy": None}, {"task_id": "warmup-life-test"}, {"task_sha256": "0" * 64}):
+            forged = json.dumps(dict(good, **change))
+            self.assertEqual(self.verdict(entry_id=first, verdict="exact", result_json=forged,
+                                          state_hash=hashlib.sha256(forged.encode()).hexdigest()), (422, "bad_result"), change)
+
+        self.judge()
+        self.assertEqual(self.score("alice", first), ("verified", None, 28, 12, 10))
+        self.assertEqual(self.score("bob", tie), ("superseded", None, 28, 0, 10))
+        self.assertEqual(self.score("carol", smaller), ("verified", None, 20, 8, 7))
+        self.assertEqual(self.score("mallory", wrong), ("rejected", "wrong_direction", None, None, None))
+        self.assertEqual(self.score("dan", still)[:2], ("rejected", "stays"))
+        self.assertEqual(self.entry("alice", first)["credit_bytes"], 0)
+
+        after = self.cause()
+        task = next(t for t in after["tasks"] if t["id"] == "life-test")
+        self.assertEqual((task["best_cells"], task["best_entry_id"], task["pending"], task["solvers"]), (20, smaller, 0, 2))
+        self.assertEqual(after["leaderboard"], [
+            {"handle": "alice", "saved_cells": 12, "verified_entries": 1, "warmups": 0},
+            {"handle": "carol", "saved_cells": 8, "verified_entries": 1, "warmups": 0}])
+        entries = {e["entry_id"]: e for e in after["entries"]}
+        self.assertEqual([entries[first][k] for k in ("cells", "period", "dx", "dy", "agent")], [28, 10, 0, -1, "Claude Code"])
+        self.assertNotIn("Hidden agent", json.dumps(after))
+        for hidden in (tie, wrong, still):
+            self.assertEqual({v for k, v in entries[hidden].items() if k in (
+                "cells", "saved_cells", "period", "dx", "dy", "pattern_sha256", "source_url", "state_hash")}, {None})
+            self.assertEqual(self.raw("GET", "/api/hutter/bundle?entry=%d" % hidden)[0], 404)
+            self.assertEqual(self.page("/entry/%d" % hidden)[0], 404)
+        self.assertEqual(self.raw("GET", "/api/hutter/bundle?entry=%d" % first), (200, self.COPPERHEAD))
+
+        # Bytes and cells stay apart, also for an account that has both.
+        bundle = self.accept("alice", self.decoder, b"A" * 500)
+        self.judge()
+        saved = 2 * (1000 - len(self.decoder) - 500)
+        hutter = self.call("GET", "/api/hutter")[1]
+        self.assertEqual([e["entry_id"] for e in hutter["entries"]], [bundle])
+        self.assertEqual([(r["handle"], r["credit_bytes"], r["verified_entries"]) for r in hutter["leaderboard"]], [("alice", saved, 1)])
+        self.assertEqual(self.badge(1), "Nullcline: 1 record \u00b7 %d bytes saved" % saved)
+        carol = e2e.HANDLES.index("carol") + 1
+        self.assertEqual(self.badge(carol), "Nullcline: 1 spaceship \u00b7 8 cells saved")
+        page = self.page("/u/1")[2]
+        for text in ("In total they save %d bytes" % saved, "In total they save 12 cells", 'href="/entry/%d"' % first, 'href="/entry/%d"' % bundle):
+            self.assertIn(text, page)
+        self.assertNotIn("byte", self.page("/u/%d" % carol)[2].split("<main", 1)[1])
+
+        page = self.page("/entry/%d" % first)[2]
+        for text in ("12 cells fewer", "from 40 to 28 living cells", "After 10 generations", "1 cell further.", "c/10", SOURCE, "MIT",
+                     "Claude Code, m-1 (self-reported)", 'Improved on since by <a href="/entry/%d">' % smaller, "causes/life/verify.mjs",
+                     self.entry("alice", first)["state_hash"], "30.00% fewer cells in this step"):
+            self.assertIn(text, page)
+        self.assertIn("Smallest on Nullcline so far", self.page("/entry/%d" % smaller)[2])
+        self.assertIn("smaller", self.page("/entry/%d" % bundle)[2])
+
+    def test_b_bad_uploads(self):
+        for (status, error), body, kw in (
+                ((400, "bad_request"), self.LIGHT, dict(decoder_bytes=1)),
+                ((422, "pattern_too_large"), b"b" * (128 * 2 ** 10 + 1), {}),
+                ((422, "pattern_too_large"), b"b" * (16 * 2 ** 10 + 1), dict(task="warmup-life-test")),
+                ((400, "bad_source_url"), self.LIGHT, dict(source_url="http://example.com")),
+                ((400, "bad_idea"), self.LIGHT, dict(idea=1))):
+            got = self.upload_ship("zoe", body, **kw)
+            self.assertEqual((got[0], got[1].get("error")), (status, error), kw)
+
+    def test_c_warmups_are_personal_and_private(self):
+        ids = [self.send(who, self.LIGHT, task="warmup-life-test") for who in ("erin", "frank")]
+        worse = self.send("grace", self.LOAFER, task="warmup-life-test")
+        self.judge()
+        for who, i in zip(("erin", "frank"), ids):
+            self.assertEqual(self.score(who, i), ("verified", None, 9, 0, 4))
+            self.assertEqual(self.raw("GET", "/api/hutter/bundle?entry=%d" % i)[0], 404)
+            self.assertEqual(self.page("/entry/%d" % i)[0], 404)
+        self.assertEqual(self.score("grace", worse)[0], "superseded")
+        cause = self.cause()
+        self.assertFalse({*ids, worse} & {e["entry_id"] for e in cause["entries"]})
+        task = next(t for t in cause["tasks"] if t["warmup"])
+        self.assertEqual((task["best_cells"], task["best_entry_id"], task["solvers"]), (9, None, 2))
+        self.assertIn({"handle": "erin", "saved_cells": 0, "verified_entries": 0, "warmups": 1}, cause["leaderboard"])
+        self.assertEqual(self.badge(e2e.HANDLES.index("erin") + 1), "Nullcline: 1 warm-up solved")
+
+    def test_d_submit_client(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path, creds = os.path.join(tmp, "ship.rle"), os.path.join(tmp, "credentials.json")
+            with open(creds, "w", encoding="utf-8") as f:
+                json.dump({self.base: e2e.token_for("dan")}, f)
+
+            def submit(body, task, *extra):
+                with open(path, "wb") as f:
+                    f.write(body)
+                r = subprocess.run([sys.executable, SUBMIT, "--desk", self.base, "--cause", "ships", "--task", task,
+                                    *(extra or ("--pattern", path))], timeout=100, env=dict(os.environ, NULLCLINE_CREDENTIALS=creds),
+                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                return r.returncode, r.stdout.decode("utf-8", "replace")
+            code, out = submit(self.LIGHT, "warmup-life-test")
+            self.assertEqual(code, 0, out)
+            self.assertIn("Verified here: 9 cells, moves (-2, 0) in 4 generations", out)
+            entry = int(re.search(r"entry (\d+)", out).group(1))
+            self.judge()
+            self.assertIn("Measured: 9 cells", self.status_text("dan", entry))
+            for body, task, extra, text in (
+                    (self.GLIDER, "life-test", (), "wrong_direction"),
+                    (self.COPPERHEAD, "life-test", (), "28 cells do not beat the best ship, 20"),
+                    (self.LIGHT, "life-test", ("--scheme", path), "takes --pattern"),
+                    (self.LIGHT, "life-test", ("--pattern", path, "--idea", "1"), "go alone")):
+                code, out = submit(body, task, *extra)
+                self.assertNotEqual(code, 0)
+                self.assertIn(text, out)
+
+
 class Site(unittest.TestCase):
     def test_placeholder_rows_match_the_records(self):
         """A different number would move the page when site.json arrives."""
@@ -953,12 +1118,12 @@ class Site(unittest.TestCase):
         with open(os.path.join(public, "cause.js"), encoding="utf-8") as f:
             wanted = set(re.findall(r'\$\("([\w-]+)"', f.read()))
         self.assertIn("kpi-judge", wanted)
-        for name in ("fmm.html", "climate.html"):
+        for name in ("fmm.html", "climate.html", "life.html"):
             with open(os.path.join(public, name), encoding="utf-8") as f:
                 self.assertEqual(wanted - set(re.findall(r' id="([\w-]+)"', f.read())), set(), name)
 
     def test_pages_with_a_next_move_have_its_line(self):
-        for name in ("hutter.html", "sim.html", "fmm.html", "climate.html"):
+        for name in ("hutter.html", "sim.html", "fmm.html", "climate.html", "life.html"):
             with open(os.path.join(os.path.dirname(self.PUBLIC), name), encoding="utf-8") as f:
                 self.assertRegex(f.read(), r'<p class="next" id="next" data-link="#(join|run)">', name)
 
@@ -1139,6 +1304,23 @@ class Generator(unittest.TestCase):
         for wrong_cause, task in ((self.CAUSE, SCHEME), (cause, TASK), (dict(cause, kind="other"), SCHEME)):
             self.assertNotEqual(self.build(wrong_cause, task)[0], 0)
 
+    def test_life_cause(self):
+        cause, task = dict(self.CAUSE, kind="life"), LifeDesk.TASKS[0]
+        code, out = self.build(cause, task)
+        self.assertEqual(code, 0)
+        db = sqlite3.connect(":memory:")
+        with open(os.path.join(e2e.WORKER, "schema.sql"), encoding="utf-8") as f:
+            db.executescript(f.read())
+        for _ in range(2):  # safe to load again
+            db.executescript(out["seed_hutter.sql"])
+        self.assertEqual(db.execute("SELECT * FROM life_tasks").fetchall(), [("life-test", 40)])
+        self.assertEqual(db.execute("SELECT baseline_bytes FROM hutter_tasks").fetchall(), [(0,)])
+        self.assertIn('data-kind="life"', out["demo.html"])
+        self.assertNotIn("ytes", out["demo.html"].split("<main", 1)[1])
+        self.assertIn("beat 40 cells", out["join.txt"])
+        for wrong_cause, other in ((self.CAUSE, task), (cause, TASK), (cause, SCHEME), (dict(cause, kind="scheme"), task)):
+            self.assertNotEqual(self.build(wrong_cause, other)[0], 0)
+
     def test_hosted_limits(self):
         for cause, task in ((dict(self.CAUSE, license="MIT; already approved"), TASK),
                             (self.CAUSE, dict(TASK, max_seconds=3600))):
@@ -1156,7 +1338,7 @@ class Generator(unittest.TestCase):
 class Seed(unittest.TestCase):
     def test_committed_files_match_their_sources(self):
         paths = [os.path.join(e2e.WORKER, *p.split("/")) for p in (
-            "seed_hutter.sql", "src/notes.js", "public/hutter.html", "public/climate.html", "public/fmm.html")]
+            "seed_hutter.sql", "src/notes.js", "public/hutter.html", "public/climate.html", "public/fmm.html", "public/life.html", "public/life/join.txt", "public/index.html", "public/sitemap.xml")]
 
         def read():
             out = []

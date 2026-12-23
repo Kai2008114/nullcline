@@ -181,6 +181,24 @@ CREATE TABLE IF NOT EXISTS scheme_results (
   saved_additions       INTEGER NOT NULL
 );
 
+-- Tasks whose entries are spaceships in the Game of Life (causes/life). They share the same
+-- tables as schemes do, with baseline_bytes 0, and decoder_bytes and credit_bytes stay 0.
+CREATE TABLE IF NOT EXISTS life_tasks (
+  task_id        TEXT PRIMARY KEY REFERENCES hutter_tasks (id),
+  baseline_cells INTEGER NOT NULL
+);
+
+-- What the judge measured, for real spaceships only. Fewer cells win, and nothing else counts.
+CREATE TABLE IF NOT EXISTS life_results (
+  entry_id    INTEGER PRIMARY KEY REFERENCES hutter_entries (id),
+  cells       INTEGER NOT NULL,  -- living cells of the smallest generation
+  best_cells  INTEGER NOT NULL,  -- what it had to beat when it was judged
+  saved_cells INTEGER NOT NULL,  -- credit. Never add it to credit_bytes
+  period      INTEGER NOT NULL,
+  dx          INTEGER NOT NULL,  -- how far it moves in one period
+  dy          INTEGER NOT NULL
+);
+
 -- When the judge last asked for work, so the page can say if it has stopped.
 CREATE TABLE IF NOT EXISTS hutter_judge (
   id           INTEGER PRIMARY KEY CHECK (id = 1),

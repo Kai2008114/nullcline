@@ -1,7 +1,7 @@
 // Draws an answer to each candidate problem and checks it with the code that would judge a real one.
-import { $, agentCard, bytes, el, svg } from "/common.js";
-import { CHECKS, parseRle, place, primes, step } from "./check.js";
-import { COPPERHEAD, EXAMPLES, HUNDRED, POINTS, THIRTEEN } from "./examples.js";
+import { $, agentCard, bytes, svg } from "/common.js";
+import { CHECKS, primes } from "./check.js";
+import { EXAMPLES, HUNDRED, POINTS, THIRTEEN } from "./examples.js";
 
 const SIZE = 400; // of every picture, in its own units
 const TILT = 5.2, LOW = -58, HIGH = 26; // of the primes' picture
@@ -51,30 +51,10 @@ const draw = {
       plate.append(svg("circle", { class: "ring", cx: at(a), cy: at(b), r: side * r }));
     }
   },
-  life(plate) {
-    const WIDE = 36, a = SIZE / WIDE, path = svg("path", { class: "fill" });
-    let cells = parseRle(COPPERHEAD), timer;
-    const show = () => path.setAttribute("d", [...cells].map((c) => {
-      const [x, y] = place(c), at = (v) => (((v + 14) % WIDE) + WIDE) % WIDE; // leaves at one edge, comes back at the other
-      return `M${at(x) * a + 0.5} ${at(y) * a + 0.5}h${a - 1}v${a - 1}h${1 - a}z`;
-    }).join(""));
-    plate.append(path);
-    show();
-    const button = el("button", { type: "button" });
-    const run = (on) => {
-      clearInterval(timer);
-      timer = on && setInterval(() => { if (!document.hidden) { cells = step(cells); show(); } }, 120);
-      button.textContent = on ? "Pause" : "Play";
-    };
-    button.addEventListener("click", () => run(!timer));
-    run(!matchMedia("(prefers-reduced-motion: reduce)").matches);
-    $("life-plate").after(button); // not inside, because the picture is one image to a screen reader
-  },
 };
 
 const say = {
   hadamard: (r) => `${r.order} by ${r.order}: all ${bytes(r.pairs)} pairs of rows agree in half of their places.`,
-  life: (r) => `${r.cells} cells: the same shape one cell further after ${r.period} generations.`,
   primes: (r) => `All ${r.n} dots lie on ${r.lines} lines.`,
   sorting: (r) => `${r.size} bars sort all ${bytes(r.inputs)} rows of 0 and 1.`,
   circles: (r) => `${r.n} circles of radius ${(Math.floor(r.radius / 1000) / 1e12).toFixed(12)}, none overlapping.`,

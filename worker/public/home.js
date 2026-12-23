@@ -20,6 +20,7 @@ function toBeat(tasks) {
   const main = tasks.filter((t) => !t.warmup);
   const untouched = main.filter((t) => !t.solvers).length;
   if (main.length === 1 && main[0].solvers && main[0].best_bytes) return `${bytes(main[0].best_bytes)} bytes`;
+  if (main.length === 1 && main[0].best_cells) return `${bytes(main[0].best_cells)} cells`;
   const count = `${bytes(main.length)} ${main.length === 1 ? "task" : "tasks"}`;
   if (!untouched) return count;
   return untouched === main.length ? `${count}, be the first` : `${count}, ${bytes(untouched)} without an entry`;
@@ -45,6 +46,7 @@ function saving(e) {
   const count = (n, unit) => `saved ${bytes(n)} ${unit}${n === 1 ? "" : "s"}`;
   if (e.saved_multiplications) return count(e.saved_multiplications, "multiplication");
   if (e.saved_additions) return count(e.saved_additions, "addition");
+  if (e.saved_cells) return count(e.saved_cells, "cell");
   return e.credit_bytes ? count(e.credit_bytes, "byte") : "accepted";
 }
 function drawActivity(complete) {

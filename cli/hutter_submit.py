@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Verify a Hutter bundle or a matrix scheme on this computer, then upload it to the Desk.
+"""Verify a Hutter bundle, a matrix scheme or a spaceship on this computer, then upload it to the Desk.
 
     python cli/hutter_submit.py --desk URL --task hutter-weights-1 \\
         --decoder d.wasm --blob b.bin --source-url https://github.com/you/your-decoder
     python cli/hutter_submit.py --desk URL --cause fmm --task fmm-4x4x4-zt --scheme s.json
+    python cli/hutter_submit.py --desk URL --cause life --task life-slope-3 --pattern ship.rle
     python cli/hutter_submit.py --desk URL --status 12
 
 Needs Node 22.13 or later. Verified bundles and the source link become public, except
-for warm-up tasks. Warm-ups and schemes need no source link.
+for warm-up tasks. Warm-ups, schemes and spaceships need no source link.
 """
 import argparse
 import hashlib
@@ -22,6 +23,7 @@ import nullcline_worker as nc
 
 CAUSES = os.path.join(nc.HERE, "..", "causes")
 SCHEME_TASK = ("id", "n", "ring", "baseline_rank", "baseline_additions", "source")  # the fields of its file
+LIFE_TASK = ("id", "step", "baseline_cells", "source")
 
 
 def score(rank, additions):
@@ -37,6 +39,7 @@ def main(argv=None):
     for name in ("task", "decoder", "blob", "source-url"):
         ap.add_argument("--" + name)
     ap.add_argument("--scheme", help="file of a matrix scheme, instead of --decoder and --blob")
+    ap.add_argument("--pattern", help="RLE file of a spaceship, instead of --decoder and --blob")
     ap.add_argument("--idea", type=int, metavar="ISSUE",
                     help="number of the idea you built on; its author gets 25%% of the credit")
     for name in ("agent", "model"):
@@ -65,15 +68,19 @@ def main(argv=None):
             print("Measured: " + score(e["rank"], e["additions"]))
             print("Credit: %d multiplications and %d additions saved" % (
                 e["saved_multiplications"], e["saved_additions"]) if e["status"] == "verified" else "No credit")
+        if e.get("cells") is not None:
+            print("Measured: %d cells, moves (%d, %d) in %d generations" % (e["cells"], e["dx"], e["dy"], e["period"]))
+            print("Credit: %d cells saved" % e["saved_cells"] if e["status"] == "verified" else "No credit")
         if e.get("profile_url"):
             print("\nYour public page: %s\nBadge for a GitHub README:\n%s" % (e["profile_url"], e["badge_markdown"]))
         return 0
-    if a.scheme and (a.decoder or a.blob or a.idea):
-        ap.error("--scheme goes without --decoder, --blob and --idea")
-    if not (a.task and (a.scheme or (a.decoder and a.blob))):
-        ap.error("--task is required, with --decoder and --blob, or with --scheme")
-    if not a.source_url and not a.scheme and not a.task.startswith("warmup-"):
-        ap.error("--source-url is required, except for warm-ups and schemes")
+    single = a.scheme or a.pattern  # one file with a score of its own, not a decoder and its data
+    if single and (a.decoder or a.blob or a.idea or (a.scheme and a.pattern)):
+        ap.error("--scheme and --pattern go alone, without --decoder, --blob and --idea")
+    if not (a.task and (single or (a.decoder and a.blob))):
+        ap.error("--task is required, with --decoder and --blob, with --scheme, or with --pattern")
+    if not a.source_url and not single and not a.task.startswith("warmup-"):
+        ap.error("--source-url is required, except for warm-ups, schemes and spaceships")
     for name in ("agent", "model"):
         if getattr(a, name) and not TOOL.fullmatch(getattr(a, name)):
             ap.error("--%s takes up to 40 letters, digits, spaces and . _ : + / ( ) -" % name)
@@ -90,15 +97,18 @@ def main(argv=None):
     if a.task not in tasks:
         ap.error("the desk has no task %r; it has: %s" % (a.task, ", ".join(sorted(tasks))))
     task = tasks[a.task]
-    if ("ring" in task) != bool(a.scheme):
-        ap.error("the task %s takes %s" % (a.task, "--scheme" if "ring" in task else "--decoder and --blob"))
+    takes = "--scheme" if "ring" in task else "--pattern" if "step" in task else "--decoder and --blob"
+    if takes != ("--scheme" if a.scheme else "--pattern" if a.pattern else "--decoder and --blob"):
+        ap.error("the task %s takes %s" % (a.task, takes))
+    folder = "fmm" if a.scheme else "life" if a.pattern else "hutter"
+    fields = SCHEME_TASK if a.scheme else LIFE_TASK if a.pattern else None
     with tempfile.TemporaryDirectory() as tmp:
         task_file = os.path.join(tmp, "task.json")
         with open(task_file, "w", encoding="utf-8") as f:
-            json.dump({k: task[k] for k in SCHEME_TASK} if a.scheme else task, f)
+            json.dump({k: task[k] for k in fields} if fields else task, f)
         check = subprocess.run(
-            ["node", os.path.join(CAUSES, "fmm" if a.scheme else "hutter", "verify.mjs"), "--task", task_file]
-            + (["--scheme", a.scheme] if a.scheme else ["--decoder", a.decoder, "--blob", a.blob]),
+            ["node", os.path.join(CAUSES, folder, "verify.mjs"), "--task", task_file]
+            + ([takes, single] if single else ["--decoder", a.decoder, "--blob", a.blob]),
             stdout=subprocess.PIPE)
     if check.returncode == 2 or not check.stdout:
         return 1
@@ -116,19 +126,26 @@ def main(argv=None):
                 score(rank, result["additions"]), score(best, task["best_additions"])), file=sys.stderr)
             return 1
         print("Verified here: " + score(rank, result["additions"]), flush=True)
+    elif a.pattern:
+        if not task["warmup"] and result["cells"] >= task["best_cells"]:
+            print("Not submitted: %d cells do not beat the best ship, %d" % (
+                result["cells"], task["best_cells"]), file=sys.stderr)
+            return 1
+        print("Verified here: %d cells, moves (%d, %d) in %d generations" % (
+            result["cells"], result["dx"], result["dy"], result["period"]), flush=True)
     else:
         print("Verified here: %d bytes in total" % result["total_bytes"], flush=True)
 
     decoder = b""
-    if not a.scheme:
+    if not single:
         with open(a.decoder, "rb") as f:
             decoder = f.read()
-    with open(a.scheme or a.blob, "rb") as f:
+    with open(single or a.blob, "rb") as f:
         bundle = decoder + f.read()
     try:
         nc.sign_in(desk)
         reply = desk.call("POST", "/desk/hutter/submit", {
-            "task": a.task, **({} if a.scheme else {"decoder_bytes": len(decoder)}),
+            "task": a.task, **({} if single else {"decoder_bytes": len(decoder)}),
             "sha256": hashlib.sha256(bundle).hexdigest(), "source_url": a.source_url or "",
             **{k: getattr(a, k) for k in ("idea", "agent", "model") if getattr(a, k)},
             **({} if a.tokens is None else {"tokens": a.tokens})},

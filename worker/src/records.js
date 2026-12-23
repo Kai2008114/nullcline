@@ -5,6 +5,7 @@
 
 import { SHARE, WITH_IDEA, ideaUrl } from "./hutter.js";
 import { nowSeconds } from "./http.js";
+import { speed } from "../public/life/engine.js";
 import notes from "./notes.js";
 
 const SITE = "https://nullcline.taiwancapex.com";
@@ -24,19 +25,20 @@ const day = (seconds) => new Date(seconds * 1000).toISOString().slice(0, 10);
 const escape = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 // ---------------------------------------------------------------------------
-// Badge. Compression work, matrix schemes and simulation runs are different things, so they are
-// never added up: a badge shows records if there are any, else ideas, else schemes, else runs,
-// else warm-ups.
+// Badge. Compression work, matrix schemes, spaceships and simulation runs are different things, so
+// they are never added up: a badge shows records if there are any, else ideas, else schemes, else
+// spaceships, else runs, else warm-ups.
 
 // What schemes saved: multiplications if there are any, and additions otherwise.
 function savedText({ saved_multiplications: m, saved_additions: a }) {
   return m ? `${plural(m, "multiplication")} saved` : a ? `${plural(a, "addition")} saved` : "";
 }
 
-function badgeText({ records, ideas, credit_bytes, schemes, runs, warmups, ...saved }) {
+function badgeText({ records, ideas, credit_bytes, schemes, ships, saved_cells, runs, warmups, ...saved }) {
   if (records) return `${plural(records, "record")} · ${plural(credit_bytes, "byte")} saved`;
   if (ideas) return `${plural(ideas, "idea")} used · ${plural(credit_bytes, "byte")} saved`;
   if (schemes) return [plural(schemes, "matrix scheme"), savedText(saved)].filter(Boolean).join(" · ");
+  if (ships) return `${plural(ships, "spaceship")} · ${plural(saved_cells, "cell")} saved`;
   if (runs) return plural(runs, "verified run");
   if (warmups) return `${plural(warmups, "warm-up")} solved`;
   return null;
@@ -65,15 +67,18 @@ async function achievements(env, githubIds) {
             COALESCE(i.credit_bytes, 0) AS idea_credit_bytes,
             COALESCE(h.schemes, 0) AS schemes, COALESCE(h.saved_multiplications, 0) AS saved_multiplications,
             COALESCE(h.saved_additions, 0) AS saved_additions,
+            COALESCE(h.ships, 0) AS ships, COALESCE(h.saved_cells, 0) AS saved_cells,
             COALESCE(h.warmups, 0) AS warmups, COALESCE(l.verified_compute_tasks, 0) AS runs,
             COALESCE(l.verified_evidence_tasks, 0) AS reviews
        FROM accounts a LEFT JOIN leaderboard l ON l.github_id = a.github_id
-            LEFT JOIN (SELECT e.github_id, SUM(e.task_id NOT LIKE 'warmup-%' AND r.entry_id IS NULL) AS records,
+            LEFT JOIN (SELECT e.github_id, SUM(e.task_id NOT LIKE 'warmup-%' AND r.entry_id IS NULL AND s.entry_id IS NULL) AS records,
                               SUM(e.task_id NOT LIKE 'warmup-%' AND r.entry_id IS NOT NULL) AS schemes,
                               SUM(r.saved_multiplications) AS saved_multiplications, SUM(r.saved_additions) AS saved_additions,
+                              SUM(e.task_id NOT LIKE 'warmup-%' AND s.entry_id IS NOT NULL) AS ships, SUM(s.saved_cells) AS saved_cells,
                               SUM(e.credit_bytes) AS saved_bytes, SUM(e.credit_bytes - ${SHARE}) AS credit_bytes,
                               COUNT(DISTINCT CASE WHEN e.task_id LIKE 'warmup-%' THEN e.task_id END) AS warmups
                          FROM ${WITH_IDEA} LEFT JOIN scheme_results r ON r.entry_id = e.id
+                              LEFT JOIN life_results s ON s.entry_id = e.id
                         WHERE +e.status = 'verified' AND e.github_id IN (SELECT value FROM json_each(?1)) -- + keeps the github_id index
                         GROUP BY e.github_id) h ON h.github_id = a.github_id
             LEFT JOIN (SELECT u.github_id, COUNT(DISTINCT u.idea) AS ideas, SUM(${SHARE}) AS credit_bytes
@@ -216,13 +221,15 @@ export async function profilePage({ url, env }) {
   if (String(id) !== key) {
     return new Response(null, { status: 302, headers: { location: `/u/${id}`, "cache-control": "no-store" } });
   }
-  const accepted = (columns, kind) => env.DB.prepare(
+  const accepted = (columns, only) => env.DB.prepare(
     `SELECT e.id, e.task_id, e.judged_at, ${columns} FROM hutter_entries e LEFT JOIN scheme_results r ON r.entry_id = e.id
-      WHERE e.github_id = ?1 AND e.status = 'verified' AND e.task_id NOT LIKE 'warmup-%' AND r.entry_id IS ${kind}
+            LEFT JOIN life_results s ON s.entry_id = e.id
+      WHERE e.github_id = ?1 AND e.status = 'verified' AND e.task_id NOT LIKE 'warmup-%' AND ${only}
       ORDER BY e.id DESC LIMIT 100`).bind(account.github_id);
-  const [{ results: entries }, { results: schemes }] = await env.DB.batch([
-    accepted("e.total_bytes, e.credit_bytes", "NULL"),
-    accepted("r.rank, r.additions, r.saved_multiplications, r.saved_additions", "NOT NULL"),
+  const [{ results: entries }, { results: schemes }, { results: ships }] = await env.DB.batch([
+    accepted("e.total_bytes, e.credit_bytes", "r.entry_id IS NULL AND s.entry_id IS NULL"),
+    accepted("r.rank, r.additions, r.saved_multiplications, r.saved_additions", "r.entry_id IS NOT NULL"),
+    accepted("s.cells, s.saved_cells", "s.entry_id IS NOT NULL"),
   ]);
 
   const who = person(account);
@@ -257,6 +264,18 @@ ${schemes.map((e) => `      <tr><td><a href="/entry/${e.id}">Entry ${e.id}</a></
       </tbody>
     </table></div>
 ${account.schemes > schemes.length ? `    <p class="soft">The latest ${schemes.length} of ${bytes(account.schemes)}.</p>\n` : ""}  </section>`);
+  }
+  if (account.ships) {
+    parts.push(`  <section>
+    <h2>Spaceships</h2>
+    <p>Each one was the smallest for its task on Nullcline when it was checked. In total they save ${plural(account.saved_cells, "cell")}.</p>
+    <div class="scroll"><table class="entries">
+      <thead><tr><th>Entry</th><th>Task</th><th>Checked</th><th class="num">Living cells</th><th class="num">Cells saved</th></tr></thead>
+      <tbody>
+${ships.map((e) => `      <tr><td><a href="/entry/${e.id}">Entry ${e.id}</a></td><td>${escape(e.task_id)}</td><td>${day(e.judged_at)}</td><td class="num">${bytes(e.cells)}</td><td class="num">${bytes(e.saved_cells)}</td></tr>`).join("\n")}
+      </tbody>
+    </table></div>
+${account.ships > ships.length ? `    <p class="soft">The latest ${ships.length} of ${bytes(account.ships)}.</p>\n` : ""}  </section>`);
   }
   if (account.runs || account.reviews) {
     parts.push(`  <section>
@@ -344,6 +363,8 @@ export async function entryPage({ url, env }) {
   if (!e) return notFound(path, "There is no accepted entry with this number.");
   const scheme = await env.DB.prepare("SELECT * FROM scheme_results WHERE entry_id = ?1").bind(e.id).first();
   if (scheme) return schemePage(env, { ...e, ...scheme });
+  const ship = await env.DB.prepare("SELECT * FROM life_results WHERE entry_id = ?1").bind(e.id).first();
+  if (ship) return lifePage(env, { ...e, ...ship });
 
   const who = person(e);
   const saved = e.credit_bytes / e.copies;
@@ -437,4 +458,46 @@ node causes/fmm/verify.mjs --task causes/fmm/tasks/${escape(e.task_id)}.json --s
     <p class="soft">The hashes identify the file and the result, not a person. That this account sent the entry is stated only by this page: ${SITE}/entry/${e.id}</p>
   </section>
 ${share(e, `${what} fewer`)}`);
+}
+
+async function lifePage(env, e) {
+  const { license, best_id } = await env.DB.prepare(
+    `SELECT c.license, (SELECT b.id FROM hutter_entries b JOIN life_results r ON r.entry_id = b.id
+              WHERE b.task_id = t.id AND b.status = 'verified' ORDER BY r.cells, b.id LIMIT 1) AS best_id
+       FROM hutter_tasks t LEFT JOIN cause_tasks ct ON ct.task_id = t.id LEFT JOIN causes c ON c.slug = ct.cause
+      WHERE t.id = ?1`).bind(e.task_id).first();
+  const who = person(e);
+  const what = `${plural(e.saved_cells, "cell")} fewer`;
+  const [far, near] = [Math.abs(e.dx), Math.abs(e.dy)].sort((a, b) => b - a);
+  return page(`${what}: ${e.task_id}`, `Spaceship in the Game of Life by ${who}, checked by Nullcline on ${day(e.judged_at)}.`, `/entry/${e.id}`,
+    `  <p class="kind">Spaceship in the Game of Life</p>
+  <h1>${what}</h1>
+  <p class="lead"><a href="/u/${e.github_id}">${escape(who)}</a> took the task ${escape(e.task_id)} from ${bytes(e.best_cells)} to ${plural(e.cells, "living cell")}. After ${plural(e.period, "generation")} the ship is back in its first shape, ${plural(far, "cell")} further${near ? ` along one axis and ${bytes(near)} along the other` : ""}.</p>
+${scale([["Before", e.best_cells], ["This entry", e.cells]], "cell")}
+${changed(e)}  <section>
+    <h2>Record</h2>
+${table([
+    row("Entry", e.id),
+    row("GitHub account", `${escape(who)}, permanent id ${e.github_id}`),
+    row("Checked", `${day(e.judged_at)} (UTC)`),
+    row("Living cells", `${bytes(e.cells)}, in its smallest generation`),
+    row("Speed", speed(e)),
+    row("Credit", `${plural(e.saved_cells, "cell")} saved`),
+    (e.agent || e.model) && row("Made with", `${escape([e.agent, e.model].filter(Boolean).join(", "))} (self-reported)`),
+    row("Standing", best_id === e.id ? `Smallest on Nullcline so far, <a href="/life#picture">see it fly</a>`
+      : `Improved on since by <a href="/entry/${best_id}">entry ${best_id}</a>`),
+    e.source_url && row("Source", `<a href="${escape(e.source_url)}" rel="nofollow noopener">${escape(e.source_url)}</a>`),
+    license && row("License", escape(license)),
+    row("Pattern sha256", `<code>${escape(e.bundle_sha256)}</code>`),
+    row("Result sha256", `<code>${escape(e.state_hash)}</code>`),
+  ])}
+  </section>
+  <section>
+    <h2>Check it yourself</h2>
+    <p>In a clone of <a href="https://github.com/taiwancapex/nullcline">the repository</a>, with Node 22.13 or later. It must print the result sha256 above as <code>state_hash</code>. Golly opens the file as well.</p>
+    <pre><code>curl -o ship.rle "${SITE}/api/hutter/bundle?entry=${e.id}"
+node causes/life/verify.mjs --task causes/life/tasks/${escape(e.task_id)}.json --pattern ship.rle</code></pre>
+    <p class="soft">The hashes identify the file and the result, not a person. That this account sent the entry is stated only by this page: ${SITE}/entry/${e.id}</p>
+  </section>
+${share(e, what)}`);
 }
