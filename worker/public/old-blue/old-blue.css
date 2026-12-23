@@ -34,3 +34,15 @@ i.s0 { background: var(--s0); } i.s1 { background: var(--s1); } i.s2 { backgroun
 .ob-own-chart { max-width: 40rem; }
 .findings { max-width: 70ch; margin: 0; padding-left: 1.25rem; }
 .findings li { margin-bottom: .6rem; }
+/* The same map as a plain table, in /how-many-founders */
+.ob-table { width: 100%; max-width: 40rem; margin: 1.5rem 0; border-collapse: collapse; table-layout: fixed; }
+.ob-table caption { caption-side: bottom; padding-top: .6rem; color: var(--soft); text-align: left; }
+.ob-table :is(th, td) { height: 2.6rem; padding: 0; border: 2px solid var(--page); font-size: .875rem; font-weight: 600; text-align: center; vertical-align: middle; }
+.ob-table th { color: var(--soft); font-weight: 400; }
+.ob-table .s0 { background: var(--s0); color: var(--t0); }
+.ob-table .s1 { background: var(--s1); color: var(--t1); }
+.ob-table .s2 { background: var(--s2); color: var(--t2); }
+.ob-table .s3 { background: var(--s3); color: var(--t3); }
+.ob-table .s4 { background: var(--s4); color: var(--t4); }
+.ob-table .edge-left { border-left: 4px solid var(--goal); }
+.ob-table .edge-top { border-top: 4px solid var(--goal); }

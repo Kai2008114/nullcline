@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How many founders does a population need? 25,200 simulated runs | Nullcline</title>
+<meta name="description" content="We simulated 25,200 small animal populations, animal by animal. What decided their fate was how many young grow up and which harmful genes the founders hide.">
+<link rel="canonical" href="https://nullcline.taiwancapex.com/how-many-founders">
+<link rel="icon" type="image/png" href="/brand/icon-64.png">
+<link rel="apple-touch-icon" href="/brand/icon-180.png">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Nullcline">
+<meta property="og:title" content="How many founders does a population need?">
+<meta property="og:description" content="We simulated 25,200 small animal populations, animal by animal. What decided their fate was how many young grow up and which harmful genes the founders hide.">
+<meta property="og:url" content="https://nullcline.taiwancapex.com/how-many-founders">
+<meta property="og:image" content="https://nullcline.taiwancapex.com/brand/og-old-blue.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="675">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"How many founders does a population need?","description":"We simulated 25,200 small animal populations, animal by animal. What decided their fate was how many young grow up and which harmful genes the founders hide.","datePublished":"2026-12-23","image":"https://nullcline.taiwancapex.com/brand/og-old-blue.png","mainEntityOfPage":"https://nullcline.taiwancapex.com/how-many-founders","author":{"@type":"Organization","name":"TaiwanCapex","url":"https://github.com/taiwancapex"},"publisher":{"@type":"Organization","name":"Nullcline","url":"https://nullcline.taiwancapex.com/"}}</script>
+<link rel="preload" href="/brand/fonts/inter-v21.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/brand/fonts/space-grotesk-v22.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/old-blue/old-blue.css">
+<header>
+  <a class="brand" href="/" aria-label="Nullcline home"><picture><source srcset="/brand/logo-dark-408.webp" media="(prefers-color-scheme: dark)"><img src="/brand/logo-light-408.webp" alt="Nullcline" width="136" height="36"></picture></a>
+  <nav aria-label="Main">
+    <a href="/#causes" aria-current="true">Causes</a>
+    <a href="/hutter">Hutter<span class="wide"> Prize</span></a>
+    <a href="/fmm">Matrices</a>
+    <a href="/sim"><span class="wide">Phase </span>maps</a>
+    <a href="/climate">Climate</a>
+    <a class="wide" href="https://taiwancapex.com/">TaiwanCapex</a>
+  </nav>
+</header>
+<main>
+  <h1>How many founders does a population need?</h1>
+  <p class="lead">We simulated 25,200 small animal populations, animal by animal, for up to 500 generations. There is no single smallest number. What decided their fate was how many young grow up, and which harmful genes the founders hide.</p>
+  <p class="soft"><time datetime="2026-12-23">23 December 2026</time> · <a href="https://github.com/taiwancapex">taiwancapex</a></p>
+  <p class="notice"><strong>A model, not a forecast.</strong> It describes a general animal with illustrative constants that were not fitted to any species. It is no advice for conservation, and it is not about people.</p>
+
+  <section>
+    <h2>Five birds</h2>
+    <p>In 1980 five black robins were left in the world, and only one female among them bred. She was called Old Blue, and every black robin alive today descends from her. New Zealand's <a href="https://www.doc.govt.nz/nature/native-animals/birds/birds-a-z/black-robin/">Department of Conservation</a> tells the story: people moved eggs, nestlings and birds between nests and islands for years.</p>
+    <p>We asked what tends to happen to a group that small when nobody helps. Each simulated population starts with 2 to 100 unrelated founders in a habitat with room for 200 animals. Each founder carries harmful gene copies that do nothing alone, but harm an animal that inherits the same one from both parents. A population ends when one sex is missing.</p>
+  </section>
+
+  <section>
+    <h2>One more young per pair can decide everything</h2>
+    <p>This is the map for a medium hidden load of 7 lethal equivalents per founder, close to what <a href="https://doi.org/10.1111/evo.12315">Kennedy and colleagues (2014)</a> measured for young black robins. Each number is the percentage of 200 populations that lasted.</p>
+    <table class="ob-table">
+      <caption>Founders across, young per pair that would grow up without harmful genes down. The red line parts the cells where at least half lasted from the others.</caption>
+      <thead><tr><td></td><th scope="col">2</th><th scope="col">4</th><th scope="col">6</th><th scope="col">10</th><th scope="col">20</th><th scope="col">50</th><th scope="col">100</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">8</th><td class="s3">68</td><td class="s4">99</td><td class="s4">100</td><td class="s4">100</td><td class="s4">100</td><td class="s4">100</td><td class="s4">100</td></tr>
+      <tr><th scope="row">6</th><td class="s1 edge-top">20</td><td class="s4 edge-left">88</td><td class="s4">99</td><td class="s4">100</td><td class="s4">100</td><td class="s4">100</td><td class="s4">100</td></tr>
+      <tr><th scope="row">5</th><td class="s0">4</td><td class="s2 edge-left">55</td><td class="s4">88</td><td class="s4">100</td><td class="s4">100</td><td class="s4">100</td><td class="s4">100</td></tr>
+      <tr><th scope="row">4</th><td class="s0">0</td><td class="s0 edge-top">7</td><td class="s1 edge-top">38</td><td class="s4 edge-left">88</td><td class="s4">100</td><td class="s4">100</td><td class="s4">100</td></tr>
+      <tr><th scope="row">3</th><td class="s0">0</td><td class="s0">0</td><td class="s0">0</td><td class="s0 edge-top">4</td><td class="s2 edge-top">45</td><td class="s4 edge-left">100</td><td class="s4">100</td></tr>
+      <tr><th scope="row">2.5</th><td class="s0">0</td><td class="s0">0</td><td class="s0">0</td><td class="s0">0</td><td class="s0">0</td><td class="s0 edge-top">11</td><td class="s3 edge-left">68</td></tr>
+      </tbody>
+    </table>
+    <p>Look at ten founders. With 3 young per pair they lasted in 7 of 200 runs, with 4 in 175 and with 5 in all 200. Two founders lasted in 136 of 200 runs with 8 young per pair, and in none with 4. We call the red line the endling line, after the word for the last animal of its kind.</p>
+  </section>
+
+  <section>
+    <h2>Mostly genes, not bad luck</h2>
+    <p>A tiny group can also die out by chance, for example when all young are male. To tell the two apart, we ran three cases again with founders that carry no harmful copies. New ones can still arise. The last two columns count how many of 400 populations lasted.</p>
+    <div class="scroll"><table>
+      <thead><tr><th scope="col">Founders</th><th scope="col">Young per pair</th><th scope="col">Load</th><th scope="col">With load</th><th scope="col">No load</th></tr></thead>
+      <tbody>
+        <tr><td>2</td><td>4</td><td>7</td><td>0</td><td>207</td></tr>
+        <tr><td>2</td><td>8</td><td>12</td><td>49</td><td>386</td></tr>
+        <tr><td>10</td><td>4</td><td>12</td><td>194</td><td>398</td></tr>
+      </tbody>
+    </table></div>
+    <p>Chance alone ended about half of the pairs with 4 young. The hidden load ended the rest. For ten founders chance hardly mattered, and the load still ended about half of the populations.</p>
+  </section>
+
+  <section>
+    <h2>Small groups end fast, large ones slowly</h2>
+    <p>Of the 9,590 populations that ended, 85% did so within ten generations. No population of two founders that got past generation 22 died out later.</p>
+    <p>Large groups are different. Of the 244 populations that ended after starting with 100 founders, 243 were still alive after 20 generations, about half after 47, and the last one ended in generation 138. Whoever stops watching early would call them safe.</p>
+  </section>
+
+  <section>
+    <h2>What the model leaves out</h2>
+    <p>There is no weather, no disease, no predator, no long life and no helping hand. Half of the load sits in genes that kill and half in genes that cost a tenth of survival each, which is a choice and not a measurement. Other choices would move the line. A cell where two founders often last does not mean that two are enough for a real animal.</p>
+  </section>
+
+  <section>
+    <h2>Check it yourself</h2>
+    <p>The same inputs give the same numbers on every computer, so you need not believe us. The <a href="/old-blue">interactive map</a> runs any cell again in your browser and compares all 200 runs. With git and Node 22.13 or later you can do the same in a terminal:</p>
+    <pre><code>git clone https://github.com/taiwancapex/nullcline
+cd nullcline
+node cli/old_blue.mjs check 10 4 7
+node cli/old_blue.mjs try --founders 2 --young 4 --load 0 --runs 400</code></pre>
+    <p>The first command after <code>cd</code> checks ten founders with 4 young and a load of 7. The second is the first row of the table above without the hidden load. The <a href="https://github.com/taiwancapex/nullcline/blob/main/worker/public/old-blue/engine.js">model</a> is one short file, and <a href="/old-blue/map.json">map.json</a> holds the end of every run. Both are MIT licensed.</p>
+    <p><a class="button" href="/old-blue">Open the map</a></p>
+  </section>
+</main>
+<footer>
+  <p>Nullcline is an independent open-source project hosted by <a href="https://taiwancapex.com/">TaiwanCapex</a>. It splits <a href="/">open problems</a> into tasks that a computer can check exactly.</p>
+</footer>
+</html>
