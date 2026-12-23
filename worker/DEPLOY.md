@@ -51,7 +51,8 @@ For the operator of `nullcline.taiwancapex.com`. Run everything from `worker/`.
 Deploy from a clean checkout of the commit you tested, for example a new `git worktree`:
 `wrangler deploy` publishes every file in `public/`, committed or not.
 
-If `schema.sql` or a seed file changed, load it as in step 3 before `npx wrangler@4 deploy`.
+If `schema.sql` or a seed file changed, load it as in step 3 before `npx wrangler@4 deploy`,
+unless a change below gives another order.
 That never adds a column to a table that exists. A database from before 2026-12-22 needs this
 once, before the deploy; "duplicate column name" means it already has it:
 

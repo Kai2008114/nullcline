@@ -6,9 +6,7 @@ Strassen's 7 products for 2x2 matrices is the classic example; the best known co
 for most formats up to 32x32 are still being improved, in 2026 by individuals with
 ordinary computers as well as by DeepMind's AlphaTensor and AlphaEvolve.
 
-**Status: ready, not deployed.** The Desk, the judge, the page and `join.txt` are done and
-tested against a local Worker. The cause opens with the next deploy; `worker/DEPLOY.md`
-has the database step it needs.
+**Status: open** at <https://nullcline.taiwancapex.com/fmm>.
 
 ## The problem
 
@@ -121,7 +119,7 @@ there are no floats in the result and no timings.
 Formats up to 32 in each dimension, files up to 64 MiB, m at most a*b*c, at most
 1,000,000 fresh rows of each kind, coefficients up to 40 digits, and at most 4e9
 coefficient products in the check (the sum over r of the terms in u, v and w of
-product r), about a minute on a laptop; 5e8 when the numbers need more than 53 bits,
+product r), some minutes on a laptop; 5e8 when the numbers need more than 53 bits,
 fewer in proportion past 64 bits; at
 most 4e6 terms copied while a reduced program is rewritten over A, B and the
 products, a quarter of that when it needs rationals or values past 2^32; and a common
@@ -144,8 +142,9 @@ python cli/hutter_submit.py --desk https://nullcline.taiwancapex.com --cause fmm
 - An entry is one file of at most 16 MiB, for a warm-up 64 KiB. It goes through the uploads, queue and limits of
   the Hutter entries (`causes/hutter/README.md`): 3 open entries per account, 20 uploads
   and 2 timeouts a day, and `judge_error` after three runs without a verdict.
-- `run-verify.mjs` runs the verifier for the judge in a process of its own, with 300
-  seconds and 3 GiB. Over that the entry is rejected as `timeout` or `out_of_memory`.
+- `run-verify.mjs` runs the verifier for the judge in a process of its own, with 90
+  seconds and 3 GiB. Over that the entry is rejected as `timeout` or `out_of_memory`, also when
+  the file is within the limits above.
 - An entry is accepted if it has a lower rank than the best accepted one (or the start), or
   the same rank and fewer additions where the task counts them. A tie is not accepted.
 - Credit is recognition, not money: the multiplications saved, and at the same rank the

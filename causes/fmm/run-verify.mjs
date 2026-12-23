@@ -7,8 +7,9 @@ import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { Rejected, verify } from "./verify.mjs";
 
-// Well above the slowest file that the verifier's own limits let through, about a minute.
-export const MAX_SECONDS = 300;
+// Real schemes take seconds. A file made to be slow could take minutes within the verifier's own
+// limits, so it has to end as a timeout: an account may have two of those a day.
+export const MAX_SECONDS = 90;
 export const MAX_MIB = 3072;
 const SELF = fileURLToPath(import.meta.url);
 const OUR_FAULT = 70; // exit code after an error that says nothing about the file

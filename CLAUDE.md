@@ -127,8 +127,7 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
 
 ## Not done yet
 
-- FMM (`causes/fmm/`): works on a local Worker, not deployed. The live database first needs the two tables from
-  "Later deploys" in `worker/DEPLOY.md`. Accepted records are not sent to the catalogue or to fmm.univ-lille.fr.
+- FMM (`causes/fmm/`): accepted records are not sent to the catalogue or to fmm.univ-lille.fr.
 - Fair division (`causes/fair-division/`): verifier only, no `cause.json` (with one,
   `seed_hutter.mjs` would read its tasks as Hutter tasks and fail). The Desk needs an entry
   kind whose score is a fraction; build it on the kind for matrix schemes.
