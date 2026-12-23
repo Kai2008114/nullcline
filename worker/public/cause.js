@@ -102,7 +102,7 @@ let loaded = false;
 async function refresh() {
   try {
     const [data, seen] = await Promise.all([
-      getCause(slug, kind), getHutter().then((hutter) => hutter.data.judge_seen_at, () => null)]);
+      getCause(slug, kind, Object.keys(LABELS)), getHutter().then((hutter) => hutter.data.judge_seen_at, () => null)]);
     const state = causeState(data.cause);
     badge($("state"), state);
     drawTotals(data);
@@ -124,6 +124,7 @@ async function refresh() {
     $("freshness").textContent = failed;
     if (!loaded) {
       badge($("state"), "Offline");
+      showMove($("next"), "");
       for (const id of ["tasks", "board", "entries"]) message(id, failed);
       for (const id of ["kpi-untouched", "kpi-queue"]) $(id).textContent = "Offline, trying again";
     }

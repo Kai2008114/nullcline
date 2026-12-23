@@ -34,9 +34,21 @@ test("the line at the top of a page states only what is open", () => {
     "Nobody has beaten any of the 2 starting scores yet. Start with a warm-up: 1 is unsolved.");
   assert.equal(causeMove([task(0), task(1)]), "1 of 2 tasks have no accepted entry yet.");
   assert.equal(causeMove([task(1, { best_bytes: 1000 })]), "Only one account has an accepted entry. The next one needs at most 936 bytes.");
+  assert.equal(causeMove([task(1, { best_bytes: 1000 }), warmup]),
+    "Only one account has an accepted entry. The next one needs at most 936 bytes. Start with a warm-up: 1 is unsolved.");
   assert.equal(causeMove([task(2), task(1)]), "");
   assert.equal(hutterMove(["audit", "Why."], true), "Audit. Why.");
   assert.equal(hutterMove(["audit", "Why."], false), "");
+});
+
+test("a first visitor gets the same guide on the front page and on /hutter", () => {
+  const read = (path) => readFileSync(new URL(`../worker/public/${path}`, import.meta.url), "utf8");
+  const guide = 'data-guide="https://nullcline.taiwancapex.com/hutter/join.txt"';
+  for (const page of ["index.html", "hutter.html"]) assert.ok(read(page).includes(guide), page);
+  assert.match(read("hutter/app.js"), /const FIRST = "join";/);
+  assert.ok(!Object.hasOwn(TRACKS, "join")); // recommend() is about the tracks
+  const commands = (page) => read(page).match(/<code id="commands">([^<]*)<\/code>/)[1];
+  assert.equal(commands("index.html"), commands("sim.html"));
 });
 
 test("each track has a guide that asks first and quotes real files", () => {

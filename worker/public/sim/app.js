@@ -29,6 +29,7 @@ const SCENARIOS = {
   },
 };
 const MARKS = ["\u00d7", "\u2013", "\u25cf"];
+const HALF = "\u00bd"; // one of the two results that a cell needs
 
 const key = (params) => JSON.stringify(Object.keys(params).sort().map((k) => [k, params[k]]));
 const label = (value) => (Number.isInteger(value) ? String(value) : value.toFixed(2).replace(/0$/, ""));
@@ -47,13 +48,13 @@ function stateOf(cell) {
   const phase = point ? Object.keys(SCENARIOS[current].phases).indexOf(point.phase_label) : -1;
   if (point) return { point, phase, text: SCENARIOS[current].phases[point.phase_label] ?? point.phase_label };
   if (!verified[current]) return { phase, text: missing() };
-  return { phase, text: received.has(cell.task_id) ? "Open, a result has arrived" : "Open" };
+  return { phase, text: received.has(cell.task_id) ? "Open, first result is in" : "Open" };
 }
 
 function paint(node, cell) {
   const { point, phase, text } = stateOf(cell);
   node.setAttribute("class", `cell${point ? ` phase-${phase}` : received.has(cell.task_id) ? " received" : ""}`);
-  node.lastChild.textContent = point ? MARKS[phase] ?? "?" : "";
+  node.lastChild.textContent = point ? MARKS[phase] ?? "?" : received.get(cell.task_id) === 1 ? HALF : "";
   const { x, y, across, down } = SCENARIOS[current];
   node.setAttribute("aria-label", `${[y, x, across, down].map((k) => `${NAMES[k]} ${label(cell.params[k])}`).join(", ")}: ${text}`);
   node.setAttribute("aria-pressed", String(picked[current] === cell.task_id));
@@ -112,7 +113,7 @@ function inspect() {
   const count = received.get(cell.task_id);
   const consensus = point ? "Verified: two accounts agree"
     : !verified[current] ? (failed[current] ? "Unknown until the results load" : "Loading\u2026")
-      : count ? `Open: ${count} ${count === 1 ? "result" : "results"}, no agreement yet` : "Open: needs two matching results";
+      : count === 1 ? "Open: the first result is in, and one that matches is missing" : count ? `Open: ${count} results, no agreement yet` : "Open: needs two matching results";
   $("cell-title").textContent = point ? text : verified[current] ? "Not verified yet" : missing();
   $("cell-facts").replaceChildren(
     fact("Consensus", consensus),
@@ -147,7 +148,7 @@ function drawLegend() {
   $("legend").replaceChildren(
     ...Object.entries(SCENARIOS[current].phases).map(([id, name], i) => item(`phase-${i}`, MARKS[i],
       `${name}${verified[current] ? ` (${points.filter((p) => p.phase_label === id).length})` : ""}`)),
-    item("received", "", "Result arrived, waiting for a match"), item("none", "", "Not verified yet"));
+    item("received", HALF, "First result is in, waiting for a second"), item("none", "", "Not verified yet"));
 }
 
 function drawTable() {
@@ -182,9 +183,10 @@ async function load() {
     showMove($("next"), simMove(summary.value.progress));
     for (const p of summary.value.progress) {
       const count = p.kind === "compute" && $(`count-${p.scenario_id}`);
-      if (count) count.textContent = `${bytes(p.verified)} / ${bytes(p.total)} verified`;
+      if (count) count.textContent = p.waiting ? `${bytes(p.waiting)} waiting for a second run, ${bytes(p.verified)} verified` : `${bytes(p.verified)} / ${bytes(p.total)} verified`;
     }
   }
+  else if (!$("next").dataset.text) showMove($("next"), "");
   if (scenario !== current) return; // another tab was chosen meanwhile
   const ok = map.status === "fulfilled";
   if (ok || !verified[scenario]) badge($("state"), ok ? "Live" : "Offline");

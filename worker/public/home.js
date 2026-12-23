@@ -1,5 +1,5 @@
 import {
-  $, badge, bytes, causeState, compact, copies, countUp, el, everyMinute, getCause, getHutter, getJson, judgeLate, mainTask, mb, now, savedBytes, when,
+  $, agentCard, badge, bytes, causeState, compact, countUp, el, everyMinute, getCause, getHutter, getJson, judgeLate, mainTask, mb, now, savedBytes, when,
 } from "/common.js";
 import { causeMove, hutterMove, showMove, simMove } from "/next.js";
 import { recommend } from "/hutter/tracks.js";
@@ -76,6 +76,7 @@ async function loadHutter(site) {
     $("hutter-unsolved").textContent = unsolved(data.tasks.filter((t) => t.warmup));
     if (task) {
       $("hutter-best").textContent = `${bytes(task.best_bytes)} bytes`;
+      $("ready-hutter").textContent = `${bytes(task.best_bytes)} bytes is the size to beat`;
       countUp($("hutter-saved"), savedBytes(task), (n) => `${bytes(n)} bytes`);
     }
     const about = await site;
@@ -85,7 +86,11 @@ async function loadHutter(site) {
       showMove($("next-hutter"), hutterMove(recommend(task, history, Date.parse(about.opened) / 1000, now()), about.open));
     }
   } catch {
-    if (!loaded.hutter) badge($("hutter-badge"), "Offline");
+    if (!loaded.hutter) {
+      badge($("hutter-badge"), "Offline");
+      showMove($("next-hutter"), "");
+      $("ready-hutter").textContent = "Hutter Prize";
+    }
   }
 }
 
@@ -115,6 +120,8 @@ async function loadSummary() {
     const verified = sum("verified"), total = sum("total"), waiting = sum("waiting");
     loaded.summary = true;
     showMove($("next-sim"), simMove(summary.progress));
+    $("ready-sim").textContent = waiting ? `${bytes(waiting)} ${waiting === 1 ? "cell waits" : "cells wait"} for a second run`
+      : `${bytes(total - verified)} cells are open`;
     $("sim-cells").textContent = `${bytes(verified)} / ${bytes(total)} cells verified`
       + (waiting ? `, ${bytes(waiting)} waiting for a match` : "");
     $("sim-fill").style.width = `${total ? (verified / total) * 100 : 0}%`;
@@ -122,6 +129,8 @@ async function loadSummary() {
   } catch {
     if (!loaded.summary) {
       badge($("sim-badge"), "Offline");
+      showMove($("next-sim"), "");
+      $("ready-sim").textContent = "Phase maps";
       $("lab-contributors").textContent = "Offline, trying again";
     }
   }
@@ -141,8 +150,19 @@ function drawSite(site) {
 
 const site = getJson("/hutter/site.json").catch(() => null);
 site.then(drawSite);
-copies($("paste-copy"), $("paste-line"), $("paste-note"), () => "Copied. Paste it into your coding agent.");
-site.then((s) => { $("paste").hidden = s?.open === false; });
+
+// Two ways to start, each with its own card. The browser may restore a choice after "back".
+agentCard($("agent-sim"), $("commands").textContent);
+const hutterCard = agentCard($("agent-hutter"));
+site.then((s) => { if (s?.open === false) hutterCard.close("Joining opens when sign-in is ready."); });
+const drawPath = () => {
+  const path = $("paths").querySelector(":checked").value;
+  for (const box of document.querySelectorAll("[data-path]")) box.hidden = box.dataset.path !== path;
+};
+$("paths").addEventListener("change", drawPath);
+addEventListener("pageshow", drawPath);
+drawPath();
+
 // A hosted cause changes rarely and its own page has the live numbers, so it is loaded once
 // per visit, and again only if that failed.
 async function loadCause(cell) {
@@ -158,6 +178,7 @@ async function loadCause(cell) {
     drawActivity(false);
   } catch {
     badge(state, "Offline");
+    if (slug === "fmm") showMove($("next-fmm"), "");
   }
 }
 everyMinute(async () => {

@@ -1155,7 +1155,7 @@ class Site(unittest.TestCase):
     def test_pages_with_a_next_move_have_its_line(self):
         for name in ("hutter.html", "sim.html", "fmm.html", "climate.html", "life.html"):
             with open(os.path.join(os.path.dirname(self.PUBLIC), name), encoding="utf-8") as f:
-                self.assertRegex(f.read(), r'<p class="next" id="next" data-link="#(join|run)">', name)
+                self.assertRegex(f.read(), r'<p class="next" id="next" data-link="#(join|run)"[^>]*><span class="wait">', name)
 
     def test_dead_ends_name_a_github_login(self):
         for d in json.loads(self.read("site.json"))["dead_ends"]:
@@ -1286,6 +1286,11 @@ class Generator(unittest.TestCase):
         data = re.search(r'<script type="application/ld\+json">(.*?)</script>', out["demo.html"]).group(1)
         self.assertEqual(json.loads(data)["itemListElement"][1]["name"], "It's <b>")
         self.assertIn("--cause demo", out["join.txt"])
+        self.assertNotIn("arm-up", out["demo.html"].split('id="join"', 1)[1].split("<section", 1)[0])  # it has none
+        self.assertNotIn("Start with a warm-up", out["join.txt"])
+        warmup = self.build(self.CAUSE, dict(TASK, id="warmup-demo"), {"warmup-demo": ["practice", "warmup"]})[1]
+        self.assertIn("A warm-up comes first", warmup["demo.html"])
+        self.assertIn("at most %d bytes, task file" % (TASK["baseline_bytes"] - 1), warmup["join.txt"])
         self.assertIn('data-guide="https://nullcline.taiwancapex.com/demo/join.txt"', out["demo.html"])
         self.assertIn('href="/demo#join"', out["index.html"])
         self.assertIn('data-to-beat="demo"', out["index.html"])  # home.js fills it in
@@ -1368,7 +1373,7 @@ class Generator(unittest.TestCase):
 class Seed(unittest.TestCase):
     def test_committed_files_match_their_sources(self):
         paths = [os.path.join(e2e.WORKER, *p.split("/")) for p in (
-            "seed_hutter.sql", "src/notes.js", "public/hutter.html", "public/climate.html", "public/fmm.html", "public/life.html", "public/life/join.txt", "public/index.html", "public/sitemap.xml")]
+            "seed_hutter.sql", "src/notes.js", "public/hutter.html", "public/climate.html", "public/climate/join.txt", "public/fmm.html", "public/life.html", "public/life/join.txt", "public/index.html", "public/sitemap.xml")]
 
         def read():
             out = []

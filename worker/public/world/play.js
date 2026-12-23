@@ -57,7 +57,7 @@ async function loadWorld() {
 }
 const fresh = () => world && now() < world.next_at + 60;
 // Loaded before the click, because some browsers allow copying only right after one.
-new IntersectionObserver((seen) => { if (seen.some((x) => x.isIntersecting) && !fresh()) loadWorld().catch(() => {}); }, { rootMargin: "300px" }).observe($("join"));
+new IntersectionObserver((seen) => { if (seen.some((x) => x.isIntersecting) && !fresh()) loadWorld().catch(() => {}); }, { rootMargin: "50px" }).observe($("prompt-copy"));
 
 $("prompt-copy").addEventListener("click", async () => {
   if (!fresh()) {
@@ -127,7 +127,7 @@ function showSend() {
   $("google").hidden = Boolean(waiting || me);
   $("send").disabled = $("google").disabled = !design;
   $("send").textContent = me ? `Send as ${person(me.handle)}` : "Sign in with GitHub";
-  $("send-hint").textContent = design ? "The design above is ready to send. You can send one per epoch, and a later one replaces it." : "Try a design first. You can send one per epoch, and a later one replaces it.";
+  $("send-hint").textContent = design ? "This design is ready to send. You can send one per epoch, and a later one replaces it." : "Try a design first. You can send one per epoch, and a later one replaces it.";
   if (waiting) $("code").textContent = waiting.user_code;
 }
 

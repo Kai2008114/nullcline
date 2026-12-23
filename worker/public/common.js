@@ -90,12 +90,14 @@ export async function getHutter() {
 
 // A hosted cause. In production this is a file in R2, which costs no Worker requests; a
 // new cause has none until its first entry. A page that names its kind does not take a file of
-// another kind: a Worker from before that kind may have written it.
-export async function getCause(slug, kind) {
+// another kind: a Worker from before that kind may have written it. Nor one that lacks a task it
+// names in `ids`: the file is written after an entry, so it does not know a task added since.
+export async function getCause(slug, kind, ids = []) {
   const api = `/api/cause?slug=${slug}`;
   if (location.hostname !== "nullcline.taiwancapex.com") return getJson(api);
   const file = await getJson(`https://nullcline-live.taiwancapex.com/${slug}.json`).catch(() => null);
-  return file && (!kind || file.cause.kind === kind) ? file : getJson(api);
+  const complete = file && (!kind || file.cause.kind === kind) && ids.every((id) => file.tasks.some((t) => t.id === id));
+  return complete ? file : getJson(api);
 }
 
 // A cause can have an opening and a closing date, in seconds.
@@ -123,10 +125,11 @@ export function judgeLate(data) {
 }
 export const savedBytes = (task) => (task.baseline_bytes - task.best_bytes) * task.copies;
 
-// The last row of a board: a link to the card that starts an agent.
+// The last row of a board: a link to the card that starts an agent, and the badge that comes of it.
 export const openSeat = (columns) => el("tr", { className: "open-seat" }, el("td", { colSpan: columns }, el("div", {},
   el("a", { href: "#join", textContent: "Your agent here" }),
-  el("span", { className: "soft", textContent: "Copy the line above into your agent. Its first verified entry puts you on the board." }))));
+  el("span", { className: "soft", textContent: "Copy the line above into your agent. Its first verified entry puts you on the board and gives you a badge for your README, like this one:" }),
+  el("img", { src: "/brand/badge-warmup.svg", alt: "Example badge: 1 warm-up solved", width: 190, height: 22 }))));
 
 // Runs `load` now and every minute, but only while the page is visible.
 export function everyMinute(load) {
@@ -206,13 +209,14 @@ const AGENTS = [
   ["Gemini CLI", EMPTY_FOLDER, (prompt) => `gemini -i "${prompt}"`, "your terminal"],
 ];
 export function agentCard(box, commands) {
+  const panelId = `${box.id}-panel`; // the front page has two of these cards
   const all = commands ? [["Terminal", "Run these in a terminal.", () => commands, "your terminal"], ...AGENTS] : AGENTS;
   const chat = box.dataset.chat ?? "A plain chat window will not work.";
   let guide = box.dataset.guide, agent = all[0], ready = false;
   const list = el("div", { className: "tabs" }, ...all.map(([name]) => {
     const tab = el("button", { type: "button", textContent: name });
     tab.setAttribute("role", "tab");
-    tab.setAttribute("aria-controls", "agent-panel");
+    tab.setAttribute("aria-controls", panelId);
     tab.dataset.value = name;
     return tab;
   }));
@@ -220,7 +224,7 @@ export function agentCard(box, commands) {
   list.setAttribute("aria-label", "Your agent");
   const where = el("p"), code = el("code"), note = el("p", { className: "copy-note" });
   const copy = el("button", { type: "button", className: "copy", textContent: "Copy" });
-  const panel = el("div", { id: "agent-panel" }, where, el("div", { className: "command" }, code), copy);
+  const panel = el("div", { id: panelId }, where, el("div", { className: "command" }, code), copy);
   panel.setAttribute("role", "tabpanel");
   panel.setAttribute("aria-label", "What to paste");
   note.setAttribute("role", "status");

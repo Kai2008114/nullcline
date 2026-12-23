@@ -1,0 +1,9 @@
+{
+  "id": "warmup-ushcn-station",
+  "target_sha256": "ae139ea478c596c8ce6feded74c5387880a2c7360f0305149b690ef0b9571eaf",
+  "target_bytes": 17125,
+  "baseline_bytes": 5000,
+  "copies": 1,
+  "max_memory_mib": 64,
+  "max_seconds": 10
+}
