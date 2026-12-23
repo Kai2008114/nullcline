@@ -122,7 +122,8 @@ function showSend() {
   const me = signedIn(), waiting = pending.get();
   shownAs = me?.token ?? null;
   $("signin").hidden = !waiting;
-  $("signout").hidden = !me;
+  $("signout").hidden = $("me-out").hidden = !me;
+  note("me", me ? `Signed in as ${person(me.handle)}` : "");
   $("send").hidden = Boolean(waiting);
   $("google").hidden = Boolean(waiting || me);
   $("send").disabled = $("google").disabled = !design;
@@ -278,20 +279,24 @@ $("google").addEventListener("click", () => {
 });
 $("signin-stop").addEventListener("click", () => { clearTimeout(timer); pending.set(null); showSend(); note("send-note", ""); });
 $("code-copy").addEventListener("click", () => copy($("code").textContent, "send-note", "Copied. Enter it at GitHub.", $("code")));
-$("signout").addEventListener("click", async () => {
+// `id` is the line next to the button that was pressed.
+async function signOut(id) {
   const me = signedIn();
   let everywhere = Boolean(me);
   try {
     if (me) await desk("/auth/logout", { body: {}, token: me.token });
   } catch (err) {
-    if (err.status !== 401) return note("send-note", `Not signed out: ${err.message}. Try again.`);
+    if (err.status !== 401) return note(id, `Not signed out: ${err.message}. Try again.`);
     everywhere = false;
   }
   session.set(null);
   $("mine").hidden = true;
   showSend();
-  note("send-note", everywhere ? "Signed out here and everywhere else." : "Signed out here.");
-});
+  note("send-note", "");
+  note(id, everywhere ? "Signed out here and everywhere else." : "Signed out here.");
+}
+$("signout").addEventListener("click", () => signOut("send-note"));
+$("me-out").addEventListener("click", () => signOut("me"));
 
 const REFUSED = { not_drawn: "too many designs waited, and the draw left it out", parent_extinct: "its parent had died out" };
 function fate(d, epoch) {
