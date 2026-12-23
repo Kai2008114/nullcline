@@ -79,7 +79,7 @@ Where the baseline's 3,223,848 blob bytes are:
     835,541  signs of the weights that are not zero (0.98 bits each)
      76,322  everything else: scales, names, smaller tensors
 Start from the source of the best entry in step 5, not from the baseline: weights-l1c in
-../nullcline-hutter is the best one of 23 December 2026. weights-l1 is the baseline, and is
+../nullcline-hutter is what the best ones of 23 December 2026 build on. weights-l1 is the baseline, and is
 easier to read. Estimate an idea on part of the data before writing a full decoder. Better contexts and mixing several predictions for the
 magnitudes have the most bytes to work on.
 Verify every candidate with the command from step 3.

@@ -15,16 +15,15 @@ export default {
     "The file counts twice, so this takes another 99,228 bytes off the prize total."
   ],
   "285ad2226e6ff3fcc63b47b5482430a1ae5912e04f78e092eb299669a57360d6": [
-    "Among other changes, the unpacking program now corrects its estimates in small steps after every second number, instead of working them out from scratch after every sixteenth. For some tables it also starts from what it found for a related row. The data shrank by 2,142 bytes and the program grew by 590.",
-    "The file counts twice, so this takes another 3,104 bytes off the prize total."
+    "The entry before looked for similar rows only to guess the numbers inside a row. This one also uses them for the factor that each row is multiplied by: rows that look alike have similar factors. In four of the layers the position of a row already says which rows it resembles, so good guesses start with its first number.",
+    "The unpacking program grew by 590 bytes and the data shrank by 2,142. On our laptop unpacking also takes about a quarter less time, partly because rows that look hopeless are dropped from the search earlier."
   ],
   "5f8e0ab7dac376c2bf542c30dda35b36b8c5eff255e46a52d9e6f8b176355b90": [
-    "While it unpacks, the program searches earlier rows for similar ones. This entry removes a shortcut that gave up early on groups of rows that did not look promising. The search is more thorough and its code is shorter: the program lost 76 bytes and the data 67.",
-    "The file counts twice, so this takes another 286 bytes off the prize total."
+    "This entry removes a shortcut: rows that look hopeless at first now stay in the search. A few of them turn out to be useful, which saves 67 bytes of data, and the unpacking program needs 76 bytes less without the shortcut. In exchange it has more rows to search."
   ],
   "b9de45ff89487df85f81ab2c8fcd863cc47d53d278cebaff754c3845ba8bfa8a": [
-    "This entry builds on the third step, not on the fourth. It changes three settings of the program: how fast one estimate forgets old numbers, how sharply two estimates are weighed against each other, and how fast the guesses of plus and minus signs learn. The program kept its size, and the data is 212 bytes smaller than in the third step.",
-    "That is 69 bytes less than the fourth step, accepted 13 minutes earlier. The file counts twice, so this takes another 138 bytes off the prize total."
+    "The first accepted entry for this file that is not from the host's account. It changes three constants of the third step and nothing else: how fast one of the two predictions forgets, how sharply the two are weighed against each other, and how fast the guess of plus or minus learns. The data shrank by 212 bytes against the third step, and the program kept its size.",
+    "It does not contain the change of the fourth step. Whether the two add up is open."
   ]
 };
 
