@@ -17,6 +17,16 @@ function unsolved(tasks) {
   return `${bytes(open)} of ${bytes(tasks.length)}${open ? ", be the first" : ""}`;
 }
 
+// A task stays open after somebody solved it, so a hosted cause shows what there is to beat.
+function toBeat(tasks) {
+  const main = tasks.filter((t) => !t.warmup);
+  const untouched = main.filter((t) => !t.solvers).length;
+  if (main.length === 1 && main[0].solvers && main[0].best_bytes) return `${bytes(main[0].best_bytes)} bytes`;
+  const count = `${bytes(main.length)} ${main.length === 1 ? "task" : "tasks"}`;
+  if (!untouched) return count;
+  return untouched === main.length ? `${count}, be the first` : `${count}, ${bytes(untouched)} without an entry`;
+}
+
 function drawStatus() {
   if (!judge) $("tele-judge").textContent = "Offline";
   $("tele-note").textContent = judge ? `${judge.late ? "Late, " : ""}${judge.waiting}` : "Trying again every minute";
@@ -76,8 +86,8 @@ $("tele-causes").textContent = document.querySelectorAll(".cards > .card").lengt
 const site = getJson("/hutter/site.json").catch(() => null);
 site.then(drawSite);
 // Once per visit: a hosted cause changes rarely, and its own page has the live numbers.
-for (const cell of document.querySelectorAll("[data-unsolved]")) {
-  getCause(cell.dataset.unsolved).then(({ tasks }) => { cell.textContent = unsolved(tasks); }, () => {});
+for (const cell of document.querySelectorAll("[data-to-beat]")) {
+  getCause(cell.dataset.toBeat).then(({ tasks }) => { cell.textContent = toBeat(tasks); }, () => {});
 }
 everyMinute(async () => {
   await Promise.all([loadHutter(site), loadSummary()]);

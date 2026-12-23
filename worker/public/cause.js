@@ -16,14 +16,15 @@ function fill(id, rows, empty) {
 
 function sourceLink(url) {
   if (!/^https:\/\//.test(url ?? "")) return "";
-  return el("a", { href: url, rel: "nofollow noopener", textContent: " Source" });
+  return el("a", { href: url, rel: "nofollow noopener", textContent: "Source" });
 }
 
 function result(entry, noGain) {
   const td = document.createDocumentFragment();
   const text = entry.status === "verified" ? "Accepted"
     : entry.status === "superseded" ? noGain : `Rejected: ${entry.reason}`;
-  td.append(text, sourceLink(entry.source_url));
+  const source = sourceLink(entry.source_url);
+  td.append(text, ...(source ? [" \u00b7 ", source] : []));
   return td;
 }
 

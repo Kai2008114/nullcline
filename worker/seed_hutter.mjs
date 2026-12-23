@@ -319,7 +319,7 @@ const list = causes.map((c) => `
       <p class="badge">Hosted by <a href="https://github.com/${escape(c.host)}" rel="nofollow noopener">@${escape(c.host)}</a></p>
       <h2><a href="/${c.slug}">${escape(c.title)}</a></h2>
       <p>${escape(c.summary)}</p>
-      <dl class="facts"><div><dt>Unsolved tasks</dt><dd data-unsolved="${c.slug}">–</dd></div></dl>
+      <dl class="facts"><div><dt>Open to beat</dt><dd data-to-beat="${c.slug}">–</dd></div></dl>
       <a class="button quiet" href="/${c.slug}#join" aria-label="Join cause: ${escape(c.title)}">Join cause</a>
     </article>`).join("");
 const html = readFileSync(index, "utf8");
