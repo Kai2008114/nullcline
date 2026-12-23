@@ -1,16 +1,11 @@
 import {
-  $, bytes, causeState, compact, el, everyMinute, getCause, getHutter, getJson, judgeLate, mainTask, mb, savedBytes, when,
+  $, badge, bytes, causeState, compact, el, everyMinute, getCause, getHutter, getJson, judgeLate, mainTask, mb, savedBytes, when,
 } from "/common.js";
 
 const loaded = { hutter: false, summary: false };
 
 let judge = null; // { seen, late }
 let lab = null;
-
-function badge(node, text) {
-  node.textContent = text;
-  node.classList.toggle("on", text === "Live");
-}
 
 // "2 of 3, be the first": tasks that nobody has solved are the best place to start.
 function unsolved(tasks) {

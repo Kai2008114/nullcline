@@ -1,7 +1,7 @@
 // Phase maps of the simulation cause: two 5 x 5 x 2 x 2 grids, each drawn as four
 // small maps. grid.json (from worker/seed_tasks.py) lists every cell; the API
 // returns the verified ones, and how many results each open one has.
-import { $, agentCard, bytes, el, everyMinute, getJson, now, svg, tabs, when } from "/common.js";
+import { $, agentCard, badge, bytes, el, everyMinute, getJson, now, svg, tabs, when } from "/common.js";
 
 const NAMES = {
   initial_pop: "Initial population",
@@ -184,6 +184,7 @@ async function load() {
   }
   if (scenario !== current) return; // another tab was chosen meanwhile
   const ok = map.status === "fulfilled";
+  if (ok || !verified[scenario]) badge($("state"), ok ? "Live" : "Offline");
   $("status").classList.toggle("off", !ok);
   $("status").classList.remove("loading");
   $("status").replaceChildren(...(ok ? ["Loaded ", when(now()), ". Refreshes every minute."]

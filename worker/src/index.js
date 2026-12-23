@@ -528,7 +528,7 @@ export default {
       return;
     }
     await wakeJudge(env);
-    await publishSnapshot(env); // the page calls a copy older than 15 minutes late
+    await publishSnapshot(env); // the page calls a copy older than 25 minutes late
   },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);

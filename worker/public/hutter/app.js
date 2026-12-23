@@ -1,12 +1,12 @@
 // Live page of the Hutter cause.
 import {
-  $, agentCard, ago, bytes, el, everyMinute, getHutter, getJson, judgeLate, madeWith, mainTask, mb, now, openSeat, savedBytes, svg,
+  $, agentCard, ago, badge, bytes, el, everyMinute, getHutter, getJson, judgeLate, madeWith, mainTask, mb, now, openSeat, savedBytes, svg,
   utc, waiting, warmupSolvers, when,
 } from "/common.js";
 import { TRACKS, recommend } from "/hutter/tracks.js";
 
 const MIN_GAIN = 64; // as in worker/src/hutter.js
-const STALE = 15 * 60; // seconds
+const STALE = 25 * 60; // seconds; one of the runs every 10 minutes may be missed
 
 function httpsLink(url, text, className = "") {
   return /^https:\/\//.test(url) ? el("a", { href: url, rel: "nofollow noopener", textContent: text, className }) : text;
@@ -301,12 +301,17 @@ function drawLive(data) {
 
 let latest; // { data, at }
 let failed = false;
+let open; // from site.json
+function drawState() {
+  if (!latest) badge($("state"), "Offline");
+  else if (open !== undefined) badge($("state"), open ? "Live" : "Staging");
+}
 function drawAge() {
   const stale = latest && now() - latest.at > STALE;
   $("pulse").classList.remove("loading");
   $("pulse").classList.toggle("off", !latest || failed || Boolean(stale));
   $("pulse").replaceChildren(...(latest
-    ? ["Data from ", when(latest.at), failed ? ". The last refresh failed; the page tries again every minute." : ". Refreshes every minute."]
+    ? ["Data from ", when(latest.at), failed ? ". The last refresh failed; the page tries again every minute." : ". Written every 10 minutes and after each check."]
     : ["Live numbers could not be loaded. The page tries again every minute."]));
   $("stale").hidden = !stale;
   if (stale) {
@@ -327,6 +332,7 @@ everyMinute(async () => {
     }
   }
   drawAge();
+  drawState();
 });
 setInterval(() => { if (latest) drawAge(); }, 15_000);
 let width = innerWidth;
@@ -338,7 +344,11 @@ getJson("/hutter/site.json").then((site) => {
   drawRecords(site);
   openJoin(site);
   opened = Date.parse(site.opened) / 1000;
-  if (latest) drawLive(latest.data);
+  open = site.open;
+  if (latest) {
+    drawLive(latest.data);
+    drawState();
+  }
 }).catch(() => {
   showSizes();
   $("track-why").textContent = "The page could not load completely. Reload it to try again.";

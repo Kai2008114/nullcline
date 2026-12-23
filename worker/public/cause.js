@@ -1,7 +1,7 @@
 // Live numbers of a hosted cause. Text from contributors is only ever inserted
 // as text, never as HTML.
 import {
-  $, agentCard, bytes, causeState, el, everyMinute, getCause, getHutter, judgeLate, madeWith, now, openSeat, savedBytes,
+  $, agentCard, badge, bytes, causeState, el, everyMinute, getCause, getHutter, judgeLate, madeWith, now, openSeat, savedBytes,
   waiting, when,
 } from "/common.js";
 
@@ -93,11 +93,13 @@ async function refresh() {
   try {
     const [data, seen] = await Promise.all([
       getCause(slug), getHutter().then((hutter) => hutter.data.judge_seen_at, () => null)]);
+    const state = causeState(data.cause);
+    badge($("state"), state);
     drawTotals(data);
     drawJudge(data, seen);
     fill("tasks", data.tasks.map((t) => [...ROWS.task(t), ...(LABELS[t.id] ?? ["", ""])]), "No tasks yet.");
     fill("board", data.leaderboard.map(ROWS.board), "Nothing has been accepted yet.");
-    if (causeState(data.cause) === "Live") {
+    if (state === "Live") {
       const board = $("board").tBodies[0], seat = openSeat($("board").tHead.rows[0].cells.length);
       if (data.leaderboard.length) board.append(seat);
       else board.replaceChildren(seat);
@@ -109,6 +111,7 @@ async function refresh() {
     const failed = "Live numbers could not be loaded. The page tries again every minute.";
     $("freshness").textContent = failed;
     if (!loaded) {
+      badge($("state"), "Offline");
       for (const id of ["tasks", "board", "entries"]) message(id, failed);
       for (const id of ["kpi-untouched", "kpi-queue"]) $(id).textContent = "Offline, trying again";
     }

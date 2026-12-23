@@ -49,12 +49,12 @@ async function get(url) {
 }
 export const getJson = async (url) => (await get(url)).json();
 
-// The snapshot is written after every upload, verdict and judge run. Its age comes
-// from Last-Modified; the API itself has no such header and is always current.
+// The snapshot is written every 10 minutes, and after every upload, verdict and judge run.
+// It says when; a reply of the API itself does not, and is always current.
 export async function getHutter() {
   const res = await get(HUTTER);
-  const written = Date.parse(res.headers.get("last-modified") ?? "");
-  return { data: await res.json(), at: Number.isNaN(written) ? now() : written / 1000 };
+  const data = await res.json();
+  return { data, at: data.written_at ?? now() };
 }
 
 // A hosted cause. In production this is a file in R2, which costs no Worker requests; a
@@ -69,6 +69,11 @@ export async function getCause(slug) {
 export function causeState({ starts_at: starts, ends_at: ends }) {
   if (starts && now() < starts) return "Opens soon";
   return ends && now() >= ends ? "Closed" : "Live";
+}
+
+export function badge(node, text) {
+  node.textContent = text;
+  node.classList.toggle("on", text === "Live");
 }
 
 export const mainTask = (data) => data.tasks.find((t) => !t.warmup);
@@ -86,9 +91,9 @@ export function judgeLate(data) {
 export const savedBytes = (task) => (task.baseline_bytes - task.best_bytes) * task.copies;
 
 // The last row of a board: a link to the card that starts an agent.
-export const openSeat = (columns) => el("tr", { className: "open-seat" }, el("td", { colSpan: columns },
+export const openSeat = (columns) => el("tr", { className: "open-seat" }, el("td", { colSpan: columns }, el("div", {},
   el("a", { href: "#join", textContent: "Your agent here" }),
-  el("span", { className: "soft", textContent: "Copy the line above into your agent. Its first verified entry puts you on the board." })));
+  el("span", { className: "soft", textContent: "Copy the line above into your agent. Its first verified entry puts you on the board." }))));
 
 // Runs `load` now and every minute, but only while the page is visible.
 export function everyMinute(load) {
