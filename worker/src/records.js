@@ -159,6 +159,7 @@ function page(title, description, path, body, status = 200) {
   <nav aria-label="Main">
     <a href="/#causes">Causes</a>
     <a href="/hutter">Hutter<span class="wide"> Prize</span></a>
+    <a href="/fmm">Matrices</a>
     <a href="/sim"><span class="wide">Phase </span>maps</a>
     <a href="/climate">Climate</a>
     <a class="wide" href="https://taiwancapex.com/">TaiwanCapex</a>

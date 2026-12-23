@@ -1,7 +1,7 @@
 // Live page of the Hutter cause.
 import {
-  $, agentCard, ago, bytes, el, everyMinute, getHutter, getJson, judgeLate, madeWith, mainTask, mb, now, savedBytes, svg, utc,
-  waiting, warmupSolvers, when,
+  $, agentCard, ago, bytes, el, everyMinute, getHutter, getJson, judgeLate, madeWith, mainTask, mb, now, openSeat, savedBytes, svg,
+  utc, waiting, warmupSolvers, when,
 } from "/common.js";
 import { TRACKS, recommend } from "/hutter/tracks.js";
 
@@ -139,15 +139,13 @@ function drawWarmups(tasks) {
 }
 
 function drawBoard(leaderboard, total) {
-  const join = el("a", { href: "#join", textContent: "Your agent here" });
   $("board").tBodies[0].replaceChildren(
     ...leaderboard.map((r) => el("tr", {},
       el("td", {}, el("a", { href: `/u/@${r.handle}`, textContent: `@${r.handle}` }), ...(r.ideas
         ? [el("br"), el("span", { className: "soft", textContent: `${r.ideas} ${r.ideas === 1 ? "idea" : "ideas"} used` })] : [])),
       el("td", { className: "num", textContent: `${r.warmups} of ${total}` }),
       el("td", { className: "num", textContent: bytes(r.credit_bytes) }))),
-    el("tr", { className: "open-seat" }, el("td", { colSpan: 3 }, join,
-      el("span", { className: "soft", textContent: "Copy the line above into your agent. Its first verified entry puts you on the board." }))));
+    openSeat(3));
 }
 
 function drawQueue(queue, pending, seen, late) {

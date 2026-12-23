@@ -1,14 +1,15 @@
 import {
-  $, bytes, compact, everyMinute, getCause, getHutter, getJson, judgeLate, mainTask, mb, savedBytes, when,
+  $, bytes, causeState, compact, el, everyMinute, getCause, getHutter, getJson, judgeLate, mainTask, mb, savedBytes, when,
 } from "/common.js";
 
 const loaded = { hutter: false, summary: false };
 
-let judge = null; // { late }
+let judge = null; // { seen, late }
+let lab = null;
 
-function badge(id, text) {
-  $(id).textContent = text;
-  $(id).classList.toggle("on", text === "Live");
+function badge(node, text) {
+  node.textContent = text;
+  node.classList.toggle("on", text === "Live");
 }
 
 // "2 of 3, be the first": tasks that nobody has solved are the best place to start.
@@ -27,10 +28,35 @@ function toBeat(tasks) {
   return untouched === main.length ? `${count}, be the first` : `${count}, ${bytes(untouched)} without an entry`;
 }
 
+// The last of the four large numbers is the reported tokens, or the judge until somebody reports
+// some. The other one is in the line below.
 function drawStatus() {
-  if (!judge) $("tele-judge").textContent = "Offline";
-  $("tele-note").textContent = !judge ? ", trying again every minute" : judge.late ? ", late" : "";
-  $("tele-judge").classList.toggle("alert", Boolean(judge?.late));
+  const told = lab?.token_reports;
+  const state = !judge ? "Offline" : !judge.seen ? "Not yet" : judge.late ? "Late" : "Active";
+  $("lab-last-name").textContent = told ? "Tokens reported" : "Judge status";
+  $("lab-last").textContent = told ? compact(lab.reported_tokens) : state;
+  $("lab-last").classList.toggle("alert", !told && state === "Late");
+  if (told) $("lab-last-note").textContent = `self-reported, ${bytes(told)} ${told === 1 ? "entry" : "entries"}`;
+  else $("lab-last-note").replaceChildren(...(!judge ? ["trying again every minute"] : judge.seen ? ["last ran ", when(judge.seen)] : ["has not run"]));
+  $("lab-other").replaceChildren(...(!told ? [`Tokens reported: ${lab ? "none yet" : "–"}`]
+    : ["Judge last ran: ", judge?.seen ? when(judge.seen) : state, judge?.late ? ", late" : ""]));
+}
+
+// Accepted entries of every cause, newest first.
+const feeds = new Map(); // slug -> entries
+function saving(e) {
+  const count = (n, unit) => `saved ${bytes(n)} ${unit}${n === 1 ? "" : "s"}`;
+  if (e.saved_multiplications) return count(e.saved_multiplications, "multiplication");
+  if (e.saved_additions) return count(e.saved_additions, "addition");
+  return e.credit_bytes ? count(e.credit_bytes, "byte") : "accepted";
+}
+function drawActivity() {
+  const recent = [...feeds.values()].flat().filter((e) => e.status === "verified")
+    .sort((a, b) => b.judged_at - a.judged_at).slice(0, 5);
+  $("activity").replaceChildren(...(recent.length ? recent.map((e) => el("li", {}, when(e.judged_at),
+    el("a", { href: `/u/@${e.handle}`, textContent: `@${e.handle}` }),
+    el("a", { href: `/entry/${e.entry_id}`, textContent: e.task_id }), el("span", { textContent: saving(e) })))
+    : [el("li", { className: "soft", textContent: feeds.size ? "No entry has been accepted yet." : "Entries could not be loaded. The page tries again every minute." })]));
 }
 
 async function loadHutter(site) {
@@ -38,30 +64,27 @@ async function loadHutter(site) {
     const { data } = await getHutter();
     const task = mainTask(data);
     loaded.hutter = true;
-    judge = { late: judgeLate(data) };
-    $("tele-judge").replaceChildren(data.judge_seen_at ? when(data.judge_seen_at) : "Not yet");
+    judge = { seen: data.judge_seen_at, late: judgeLate(data) };
+    feeds.set("hutter", data.entries);
     $("hutter-unsolved").textContent = unsolved(data.tasks.filter((t) => t.warmup));
     if (task) {
       $("hutter-best").textContent = `${bytes(task.best_bytes)} bytes`;
       $("hutter-saved").textContent = `${bytes(savedBytes(task))} bytes`;
     }
-    badge("hutter-badge", (await site)?.open ? "Live" : "Staging");
+    badge($("hutter-badge"), (await site)?.open ? "Live" : "Staging");
   } catch {
-    if (!loaded.hutter) badge("hutter-badge", "Offline");
+    if (!loaded.hutter) badge($("hutter-badge"), "Offline");
   }
 }
 
-function drawLab({ progress: p, ...lab }) {
+function drawLab() {
+  const { progress: p } = lab;
   $("lab-users").textContent = bytes(lab.github_users);
   $("lab-contributors").textContent = `${bytes(lab.active_contributors)} with verified work`;
   $("lab-sessions").textContent = bytes(lab.total_sessions);
   $("lab-active").textContent = `${bytes(lab.active_sessions)} still signed in`;
   $("lab-verified").textContent = `${bytes(p.verified_entries + p.verified_sim_cells)} verified`;
   $("lab-saved").textContent = `${bytes(p.bytes_saved_total)} bytes saved, ${bytes(p.verified_24h)} new in 24 h`;
-  $("lab-tokens").textContent = lab.token_reports ? compact(lab.reported_tokens) : "–";
-  $("lab-reports").textContent = lab.token_reports
-    ? `self-reported, ${bytes(lab.token_reports)} ${lab.token_reports === 1 ? "entry" : "entries"}`
-    : "Not reported yet, optional on submit";
   $("lab-causes").textContent = bytes(p.active_causes);
   $("lab-entries").textContent = bytes(p.verified_entries);
   $("lab-cells").textContent = `${bytes(p.verified_sim_cells)} / ${bytes(p.total_sim_cells)}`;
@@ -71,7 +94,10 @@ function drawLab({ progress: p, ...lab }) {
 async function loadSummary() {
   try {
     const summary = await getJson("/api/summary");
-    if (summary.lab) drawLab(summary.lab); // a cached reply from before the last deploy may lack it
+    if (summary.lab) { // a cached reply from before the last deploy may lack it
+      lab = summary.lab;
+      drawLab();
+    }
     const grid = summary.progress.filter((p) => p.kind === "compute");
     const sum = (name) => grid.reduce((n, p) => n + p[name], 0);
     const verified = sum("verified"), total = sum("total"), waiting = sum("waiting");
@@ -79,10 +105,10 @@ async function loadSummary() {
     $("sim-cells").textContent = `${bytes(verified)} / ${bytes(total)} cells verified`
       + (waiting ? `, ${bytes(waiting)} waiting for a match` : "");
     $("sim-fill").style.width = `${total ? (verified / total) * 100 : 0}%`;
-    badge("sim-badge", "Live");
+    badge($("sim-badge"), "Live");
   } catch {
     if (!loaded.summary) {
-      badge("sim-badge", "Offline");
+      badge($("sim-badge"), "Offline");
       $("lab-contributors").textContent = "Offline, trying again";
     }
   }
@@ -101,13 +127,25 @@ function drawSite(site) {
 
 const site = getJson("/hutter/site.json").catch(() => null);
 site.then(drawSite);
-// Once per visit: a hosted cause changes rarely, and its own page has the live numbers.
-for (const cell of document.querySelectorAll("[data-to-beat]")) {
-  getCause(cell.dataset.toBeat).then(({ tasks }) => { cell.textContent = toBeat(tasks); }, () => {});
+// A hosted cause changes rarely and its own page has the live numbers, so it is loaded once
+// per visit, and again only if that failed.
+async function loadCause(cell) {
+  const slug = cell.dataset.toBeat;
+  if (feeds.has(slug)) return;
+  const state = document.querySelector(`[data-state="${slug}"]`);
+  try {
+    const { cause, tasks, entries } = await getCause(slug);
+    cell.textContent = toBeat(tasks);
+    badge(state, causeState(cause));
+    feeds.set(slug, entries);
+  } catch {
+    badge(state, "Offline");
+  }
 }
 everyMinute(async () => {
-  await Promise.all([loadHutter(site), loadSummary()]);
+  await Promise.all([loadHutter(site), loadSummary(), ...[...document.querySelectorAll("[data-to-beat]")].map(loadCause)]);
   drawStatus();
+  drawActivity();
 });
 
 // Task tables on other pages link to /#labels: open the explanation they point at.

@@ -90,15 +90,19 @@ const PARTS = {
     tasks: ["Task", "#Start", "#Best", "#Waiting", "A win means", "It takes"],
     note: "Sizes are decoder plus data, in bytes.",
     board: ["Who", "#Accepted", "#Bytes saved"],
+    gain: ["Bytes saved", "against the starting files"],
     entries: ["When", "Who", "Task", "Result", "#Total bytes"],
   },
   scheme: {
     tasks: ["Task", "#Start", "#Best", "#Waiting", "A win means", "It takes"],
     note: `A score is the number of multiplications. A second number, after the slash, is the number of additions; it breaks ties in the tasks that show one. Starts are the best schemes with coefficients -1, 0 and 1 in <a href="https://github.com/dronperminov/FastMatrixMultiplication">Andrew Perminov's catalogue</a> when the task was written.`,
     board: ["Who", "#Accepted", "#Multiplications saved", "#Additions saved"],
+    gain: ["Tasks improved", "beyond the starting score"],
     entries: ["When", "Who", "Task", "Result", "#Score"],
   },
 };
+// The header links to these two by name. Any other hosted cause is under "Causes".
+const IN_HEADER = ["fmm", "climate"];
 const thead = (cells) => `<thead><tr>${cells.map((c) => (
   c.startsWith("#") ? `<th class="num">${c.slice(1)}</th>` : `<th>${c}</th>`)).join("")}</tr></thead>`;
 
@@ -128,8 +132,9 @@ const page = (c, parts = PARTS[c.kind ?? "bundle"]) => `<!doctype html>
 <header>
   <a class="brand" href="/" aria-label="Nullcline home"><picture><source srcset="/brand/logo-dark.png" media="(prefers-color-scheme: dark)"><img src="/brand/logo-light.png" alt="Nullcline" width="136" height="36"></picture></a>
   <nav aria-label="Main">
-    <a href="/#causes"${c.slug === "climate" ? "" : ' aria-current="true"'}>Causes</a>
+    <a href="/#causes"${IN_HEADER.includes(c.slug) ? "" : ' aria-current="true"'}>Causes</a>
     <a href="/hutter">Hutter<span class="wide"> Prize</span></a>
+    <a href="/fmm"${c.slug === "fmm" ? ' aria-current="page"' : ""}>Matrices</a>
     <a href="/sim"><span class="wide">Phase </span>maps</a>
     <a href="/climate"${c.slug === "climate" ? ' aria-current="page"' : ""}>Climate</a>
     <a class="wide" href="https://taiwancapex.com/">TaiwanCapex</a>
@@ -139,6 +144,12 @@ const page = (c, parts = PARTS[c.kind ?? "bundle"]) => `<!doctype html>
   <h1>${escape(c.title)}</h1>
   <p class="lead">${escape(c.summary)}</p>
   <p class="soft">Hosted by <a href="https://github.com/${escape(c.host)}" rel="nofollow noopener">@${escape(c.host)}</a>. Accepted work is published under ${escape(c.license)}.${c.starts_at ? ` Opens ${readable(c.starts_at)}.` : ""}${c.ends_at ? ` Closes ${readable(c.ends_at)}.` : ""}</p>
+  <dl class="stats" aria-label="This cause now">
+    <div><dt>Tasks</dt><dd id="kpi-tasks">–</dd><dd class="soft" id="kpi-untouched">Loading live numbers</dd></div>
+    <div><dt>${parts.gain[0]}</dt><dd id="kpi-gain">–</dd><dd class="soft" id="kpi-best">${parts.gain[1]}</dd></div>
+    <div><dt>Verified entries</dt><dd id="kpi-verified">–</dd><dd class="soft" id="kpi-solvers">warm-ups included</dd></div>
+    <div><dt>Judge last ran</dt><dd id="kpi-judge">–</dd><dd class="soft" id="kpi-queue">Loading</dd></div>
+  </dl>
   <h2>Prize</h2>
   <p>${escape(c.prize)}</p>
   <p class="soft">These are the host's words. Nullcline checks entries and publishes the standings; it does not hold or pay money.</p>
@@ -344,7 +355,10 @@ ${[...PAGES, ...causes.map((c) => c.slug)].map((path) => `  <url><loc>${SITE}/${
 const index = join(publicDir, "index.html");
 const card = (c, pairs = Object.values(c.labels)) => `
       <article class="card">
-        <p class="badge">Hosted by <a href="https://github.com/${escape(c.host)}" rel="nofollow noopener">@${escape(c.host)}</a></p>
+        <div class="status">
+          <p class="badge" data-state="${c.slug}">Checking</p>
+          <p class="soft">Hosted by <a href="https://github.com/${escape(c.host)}" rel="nofollow noopener">@${escape(c.host)}</a></p>
+        </div>
         <h2><a href="/${c.slug}">${escape(c.title)}</a></h2>
         <p>${escape(c.summary)}</p>
         <dl class="facts">

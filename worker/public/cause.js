@@ -1,6 +1,9 @@
 // Live numbers of a hosted cause. Text from contributors is only ever inserted
 // as text, never as HTML.
-import { $, agentCard, bytes, el, everyMinute, getCause, madeWith, now, when } from "/common.js";
+import {
+  $, agentCard, bytes, causeState, el, everyMinute, getCause, getHutter, judgeLate, madeWith, now, openSeat, savedBytes,
+  waiting, when,
+} from "/common.js";
 
 const { slug, kind = "bundle", labels = "{}" } = document.querySelector("main").dataset;
 const LABELS = JSON.parse(labels); // what a win at each task means, and what it takes
@@ -34,6 +37,8 @@ const who = (entry) => el("span", {}, `@${entry.handle}`, ...madeWith(entry.agen
 // Multiplications, then additions where they count.
 const score = (rank, additions) => (additions === null ? bytes(rank) : `${bytes(rank)} / ${bytes(additions)}`);
 
+const improved = (t) => Boolean(t.best_entry_id);
+
 // The cells of each table. PARTS in worker/seed_hutter.mjs has their headings.
 const ROWS = {
   bundle: {
@@ -41,6 +46,9 @@ const ROWS = {
     board: (r) => [`@${r.handle}`, r.verified_entries + r.warmups, r.credit_bytes],
     entry: (e) => [when(e.judged_at), who(e), e.task_id, result(e, "Exact, but not small enough"),
       e.total_bytes ?? ""],
+    // The second number of the page's top row, and the line under it.
+    gain: (main) => [bytes(main.reduce((n, t) => n + savedBytes(t), 0)),
+      main.length === 1 ? `best: ${bytes(main[0].best_bytes)} bytes` : "against the starting files"],
   },
   scheme: {
     task: (t) => [t.id, score(t.baseline_rank, t.baseline_additions),
@@ -49,23 +57,61 @@ const ROWS = {
     board: (r) => [`@${r.handle}`, r.verified_entries + r.warmups, r.saved_multiplications, r.saved_additions],
     entry: (e) => [when(e.judged_at), who(e), e.task_id, result(e, "Exact, but no better than the best"),
       e.status === "verified" ? el("a", { href: `/entry/${e.entry_id}` }, score(e.rank, e.additions)) : ""],
+    gain: (main) => [`${bytes(main.filter(improved).length)} of ${bytes(main.length)}`, "beyond the starting score"],
   },
 }[kind];
+
+function drawTotals({ tasks, leaderboard }) {
+  const main = tasks.filter((t) => !t.warmup);
+  const untouched = main.filter((t) => !t.solvers).length;
+  const warmups = tasks.length - main.length;
+  $("kpi-tasks").textContent = bytes(tasks.length);
+  $("kpi-untouched").textContent = [
+    ...(warmups ? [`${bytes(warmups)} ${warmups === 1 ? "warm-up" : "warm-ups"}`] : []),
+    untouched ? `${bytes(untouched)} untouched` : "open to beat",
+  ].join(", ");
+  [$("kpi-gain").textContent, $("kpi-best").textContent] = ROWS.gain(main);
+  // The board holds 50 accounts, so a full one may hide more.
+  const more = leaderboard.length >= 50 ? "+" : "";
+  const accepted = leaderboard.reduce((n, r) => n + r.verified_entries + r.warmups, 0);
+  $("kpi-verified").textContent = `${bytes(accepted)}${more}`;
+  $("kpi-solvers").textContent = accepted
+    ? `by ${bytes(leaderboard.length)}${more} ${leaderboard.length === 1 ? "account" : "accounts"}` : "be the first";
+}
+
+// One judge serves every cause, but only the Hutter file is written each time it runs: the
+// time in a cause's own file is as old as that file.
+function drawJudge(data, seen) {
+  const pending = waiting(data), late = Boolean(seen) && judgeLate({ ...data, judge_seen_at: seen });
+  $("kpi-judge").replaceChildren(seen ? when(seen) : "Unknown");
+  $("kpi-judge").classList.toggle("alert", late);
+  $("kpi-queue").textContent = `${late ? "Late, " : ""}${pending ? bytes(pending) : "nothing"} waiting`;
+}
 
 let loaded = false;
 async function refresh() {
   try {
-    const data = await getCause(slug);
+    const [data, seen] = await Promise.all([
+      getCause(slug), getHutter().then((hutter) => hutter.data.judge_seen_at, () => null)]);
+    drawTotals(data);
+    drawJudge(data, seen);
     fill("tasks", data.tasks.map((t) => [...ROWS.task(t), ...(LABELS[t.id] ?? ["", ""])]), "No tasks yet.");
-    fill("board", data.leaderboard.map(ROWS.board),
-      "Nothing has been accepted yet. The first accepted entry opens this board.");
+    fill("board", data.leaderboard.map(ROWS.board), "Nothing has been accepted yet.");
+    if (causeState(data.cause) === "Live") {
+      const board = $("board").tBodies[0], seat = openSeat($("board").tHead.rows[0].cells.length);
+      if (data.leaderboard.length) board.append(seat);
+      else board.replaceChildren(seat);
+    }
     fill("entries", data.entries.map(ROWS.entry), "No entry has been checked yet.");
     loaded = true;
     $("freshness").replaceChildren("Updated ", when(now()), ". Refreshes every minute.");
   } catch {
     const failed = "Live numbers could not be loaded. The page tries again every minute.";
     $("freshness").textContent = failed;
-    if (!loaded) for (const id of ["tasks", "board", "entries"]) message(id, failed);
+    if (!loaded) {
+      for (const id of ["tasks", "board", "entries"]) message(id, failed);
+      for (const id of ["kpi-untouched", "kpi-queue"]) $(id).textContent = "Offline, trying again";
+    }
   }
 }
 

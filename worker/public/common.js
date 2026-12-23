@@ -65,6 +65,12 @@ export async function getCause(slug) {
   return getJson(`https://nullcline-live.taiwancapex.com/${slug}.json`).catch(() => getJson(api));
 }
 
+// A cause can have an opening and a closing date, in seconds.
+export function causeState({ starts_at: starts, ends_at: ends }) {
+  if (starts && now() < starts) return "Opens soon";
+  return ends && now() >= ends ? "Closed" : "Live";
+}
+
 export const mainTask = (data) => data.tasks.find((t) => !t.warmup);
 // Accounts with at least one warm-up. The board holds 50 rows, so a full one may hide more.
 export function warmupSolvers({ leaderboard }) {
@@ -78,6 +84,11 @@ export function judgeLate(data) {
   return quiet > 3600 || (waiting(data) > 0 && quiet > 15 * 60 && now() - (data.queue?.[0]?.created_at ?? 0) > 15 * 60);
 }
 export const savedBytes = (task) => (task.baseline_bytes - task.best_bytes) * task.copies;
+
+// The last row of a board: a link to the card that starts an agent.
+export const openSeat = (columns) => el("tr", { className: "open-seat" }, el("td", { colSpan: columns },
+  el("a", { href: "#join", textContent: "Your agent here" }),
+  el("span", { className: "soft", textContent: "Copy the line above into your agent. Its first verified entry puts you on the board." })));
 
 // Runs `load` now and every minute, but only while the page is visible.
 export function everyMinute(load) {

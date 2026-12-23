@@ -909,6 +909,8 @@ class Site(unittest.TestCase):
             self.assertIn('<a href="/#causes"', header, name)
             headers[name] = re.sub(r' aria-current="\w+"', "", header)
             path = "/" + name[:-len(".html")]
+            for cause in ("/hutter", "/fmm", "/climate", "/sim"):
+                self.assertIn('<a href="%s"' % cause, header, name)
             if '<a href="%s"' % path in header:
                 self.assertIn('<a href="%s" aria-current="page"' % path, header)
             if name == "index.html":
@@ -924,11 +926,24 @@ class Site(unittest.TestCase):
     def test_front_page_has_every_element_its_script_fills(self):
         public = os.path.dirname(self.PUBLIC)
         with open(os.path.join(public, "home.js"), encoding="utf-8") as f:
-            wanted = set(re.findall(r'(?:\$|badge)\("([\w-]+)"', f.read()))
+            wanted = set(re.findall(r'\$\("([\w-]+)"', f.read()))
         with open(os.path.join(public, "index.html"), encoding="utf-8") as f:
             html = f.read()
         self.assertEqual(wanted - set(re.findall(r' id="([\w-]+)"', html)), set())
         self.assertIn("<summary>What is counted?</summary>", html)
+        # Every hosted cause has a badge that home.js can find.
+        hosted = re.findall(r'data-to-beat="([\w-]+)"', html)
+        self.assertGreater(len(hosted), 0)
+        self.assertEqual(re.findall(r'data-state="([\w-]+)"', html), hosted)
+
+    def test_cause_pages_have_every_element_their_script_fills(self):
+        public = os.path.dirname(self.PUBLIC)
+        with open(os.path.join(public, "cause.js"), encoding="utf-8") as f:
+            wanted = set(re.findall(r'\$\("([\w-]+)"', f.read()))
+        self.assertIn("kpi-judge", wanted)
+        for name in ("fmm.html", "climate.html"):
+            with open(os.path.join(public, name), encoding="utf-8") as f:
+                self.assertEqual(wanted - set(re.findall(r' id="([\w-]+)"', f.read())), set(), name)
 
     def test_dead_ends_name_a_github_login(self):
         for d in json.loads(self.read("site.json"))["dead_ends"]:
