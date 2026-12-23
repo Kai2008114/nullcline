@@ -20,6 +20,35 @@
         "The starting file saves space with a trick: it tucks 20,349 bytes into the order of the rows of some tables. This entry stores those bytes directly, with its better guesses, and rebuilds the order of the rows from them. The unpacking program became 784 bytes smaller as well.",
         "The file counts twice, so this takes another 99,228 bytes off the prize total."
       ]
+    },
+    {
+      "entry": 7,
+      "bundle_sha256": "285ad2226e6ff3fcc63b47b5482430a1ae5912e04f78e092eb299669a57360d6",
+      "date": "2026-12-23",
+      "title": "Third step: 1,552 bytes smaller",
+      "text": [
+        "The entry before looked for similar rows only to guess the numbers inside a row. This one also uses them for the factor that each row is multiplied by: rows that look alike have similar factors. In four of the layers the position of a row already says which rows it resembles, so good guesses start with its first number.",
+        "The unpacking program grew by 590 bytes and the data shrank by 2,142. On our laptop unpacking also takes about a quarter less time, partly because rows that look hopeless are dropped from the search earlier."
+      ]
+    },
+    {
+      "entry": 8,
+      "bundle_sha256": "5f8e0ab7dac376c2bf542c30dda35b36b8c5eff255e46a52d9e6f8b176355b90",
+      "date": "2026-12-23",
+      "title": "Fourth step: 143 bytes smaller",
+      "text": [
+        "This entry removes a shortcut: rows that look hopeless at first now stay in the search. A few of them turn out to be useful, which saves 67 bytes of data, and the unpacking program needs 76 bytes less without the shortcut. In exchange it has more rows to search."
+      ]
+    },
+    {
+      "entry": 9,
+      "bundle_sha256": "b9de45ff89487df85f81ab2c8fcd863cc47d53d278cebaff754c3845ba8bfa8a",
+      "date": "2026-12-23",
+      "title": "Fifth step: 69 bytes smaller",
+      "text": [
+        "The first accepted entry for this file that is not from the host's account. It changes three constants of the third step and nothing else: how fast one of the two predictions forgets, how sharply the two are weighed against each other, and how fast the guess of plus or minus learns. The data shrank by 212 bytes against the third step, and the program kept its size.",
+        "It does not contain the change of the fourth step. Whether the two add up is open."
+      ]
     }
   ]
 }
