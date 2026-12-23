@@ -163,6 +163,19 @@ node --test tests/test_hutter_verify.mjs
 python tests/test_hutter_desk.py
 ```
 
+## Contributing
+
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to propose a problem, how problems are chosen and who decides.
+
+## License and name
+
+The code is under the [MIT license](LICENSE): use it, change it, and run your own Desk. Files that name another
+source or license keep it, such as the fonts in `worker/public/brand/fonts/` (SIL Open Font License).
+
+The name Nullcline and the Nullcline logos and icons in `worker/public/brand/` are not offered under the MIT license.
+You may use them to refer to this project. Please give a fork or a Desk of your own another name and logo, and do not
+present it as this one. The project's own records are those on <https://nullcline.taiwancapex.com>.
+
 ## Model sources
 
 Lande 1976 (selection and drift on quantitative traits); Kimura 1962 (fixation
