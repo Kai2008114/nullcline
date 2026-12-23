@@ -157,6 +157,8 @@ const PARTS = {
     entries: ["When", "Who", "Task", "Result", "#Cells"],
   },
 };
+// Modules that cause.js loads for the picture of one cause. Named here so that they do not wait for it.
+const EXTRA_MODULES = { climate: ["/climate/bits.js"], life: ["/life/app.js", "/life/engine.js"] };
 // The header links to these two by name. Any other hosted cause is under "Causes".
 const IN_HEADER = ["fmm", "climate"];
 const thead = (cells) => `<thead><tr>${cells.map((c) => (
@@ -184,9 +186,13 @@ const page = (c, parts = PARTS[c.kind ?? "bundle"]) => `<!doctype html>
 <link rel="preload" href="/brand/fonts/inter-v21.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/brand/fonts/space-grotesk-v22.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
-<script src="/cause.js" type="module"></script>
+<link rel="preconnect" href="https://nullcline-live.taiwancapex.com" crossorigin>
+<link rel="modulepreload" href="/common.js">
+<link rel="modulepreload" href="/next.js">
+<link rel="modulepreload" href="/hutter/tracks.js">
+${(EXTRA_MODULES[c.slug] ?? []).map((m) => `<link rel="modulepreload" href="${m}">\n`).join("")}<script src="/cause.js" type="module"></script>
 <header>
-  <a class="brand" href="/" aria-label="Nullcline home"><picture><source srcset="/brand/logo-dark.png" media="(prefers-color-scheme: dark)"><img src="/brand/logo-light.png" alt="Nullcline" width="136" height="36"></picture></a>
+  <a class="brand" href="/" aria-label="Nullcline home"><picture><source srcset="/brand/logo-dark-408.webp" media="(prefers-color-scheme: dark)"><img src="/brand/logo-light-408.webp" alt="Nullcline" width="136" height="36"></picture></a>
   <nav aria-label="Main">
     <a href="/#causes"${IN_HEADER.includes(c.slug) ? "" : ' aria-current="true"'}>Causes</a>
     <a href="/hutter">Hutter<span class="wide"> Prize</span></a>

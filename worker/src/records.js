@@ -161,7 +161,7 @@ function page(title, description, path, body, status = 200) {
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/records.css">
 <header>
-  <a class="brand" href="/" aria-label="Nullcline home"><picture><source srcset="/brand/logo-dark.png" media="(prefers-color-scheme: dark)"><img src="/brand/logo-light.png" alt="Nullcline" width="136" height="36"></picture></a>
+  <a class="brand" href="/" aria-label="Nullcline home"><picture><source srcset="/brand/logo-dark-408.webp" media="(prefers-color-scheme: dark)"><img src="/brand/logo-light-408.webp" alt="Nullcline" width="136" height="36"></picture></a>
   <nav aria-label="Main">
     <a href="/#causes">Causes</a>
     <a href="/hutter">Hutter<span class="wide"> Prize</span></a>

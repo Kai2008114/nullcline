@@ -470,7 +470,12 @@ class HutterDesk(HutterBase, unittest.TestCase):
             self.assertIn('<link rel="preload" href="%s"' % font, html)
             with urllib.request.urlopen(self.base + font, timeout=30) as r:
                 self.assertEqual((r.headers["content-type"], r.headers["cache-control"], r.read(4)),
-                                 ("font/woff2", "public, max-age=604800", b"wOF2"))
+                                 ("font/woff2", "public, max-age=31536000, immutable", b"wOF2"))
+        with urllib.request.urlopen(self.base + "/", timeout=30) as r:
+            rules = json.loads(r.headers["speculation-rules"])
+        with urllib.request.urlopen(self.base + rules, timeout=30) as r:
+            self.assertEqual(r.headers["content-type"], "application/speculationrules+json")  # browsers ignore any other type
+            self.assertIn("prerender", json.load(r))
         self.assertEqual(self.raw("GET", "/no-such-page")[0], 404)
         # The copy that spectators read says the same as the API and no more.
         copy = os.path.join(self.tmp, "hutter.json")
@@ -1121,6 +1126,27 @@ class Site(unittest.TestCase):
         for name in ("fmm.html", "climate.html", "life.html"):
             with open(os.path.join(public, name), encoding="utf-8") as f:
                 self.assertEqual(wanted - set(re.findall(r' id="([\w-]+)"', f.read())), set(), name)
+
+    def test_pages_preload_the_modules_they_import(self):
+        """A module that is missing here is found only after the one that imports it has arrived."""
+        public = os.path.dirname(self.PUBLIC)
+
+        def imports(path):
+            with open(os.path.join(public, *path.strip("/").split("/")), encoding="utf-8") as f:
+                found = re.findall(r'^(?:import|\}) .*?from "(.+?)";$', f.read(), re.M)
+            return {urllib.parse.urljoin(path, name) for name in found}
+        for name in (n for n in os.listdir(public) if n.endswith(".html")):
+            with open(os.path.join(public, name), encoding="utf-8") as f:
+                html = f.read()
+            entries = set(re.findall(r'<script src="(.+?)" type="module">', html))
+            extra = {"climate.html": {"/climate/bits.js"}, "life.html": {"/life/app.js"}}.get(name, set())
+            todo, needed = list(entries | extra), set(extra)
+            while todo:
+                new = imports(todo.pop()) - needed
+                needed |= new
+                todo += new
+            preloaded = re.findall(r'<link rel="modulepreload" href="(.+?)">', html)
+            self.assertEqual(sorted(preloaded), sorted(needed - entries), name)
 
     def test_pages_with_a_next_move_have_its_line(self):
         for name in ("hutter.html", "sim.html", "fmm.html", "climate.html", "life.html"):

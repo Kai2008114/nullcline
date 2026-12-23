@@ -1,5 +1,5 @@
 import {
-  $, badge, bytes, causeState, compact, countUp, el, everyMinute, getCause, getHutter, getJson, judgeLate, mainTask, mb, now, savedBytes, when,
+  $, badge, bytes, causeState, compact, copies, countUp, el, everyMinute, getCause, getHutter, getJson, judgeLate, mainTask, mb, now, savedBytes, when,
 } from "/common.js";
 import { causeMove, hutterMove, showMove, simMove } from "/next.js";
 import { recommend } from "/hutter/tracks.js";
@@ -141,6 +141,8 @@ function drawSite(site) {
 
 const site = getJson("/hutter/site.json").catch(() => null);
 site.then(drawSite);
+copies($("paste-copy"), $("paste-line"), $("paste-note"), () => "Copied. Paste it into your coding agent.");
+site.then((s) => { $("paste").hidden = s?.open === false; });
 // A hosted cause changes rarely and its own page has the live numbers, so it is loaded once
 // per visit, and again only if that failed.
 async function loadCause(cell) {

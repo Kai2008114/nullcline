@@ -4,5 +4,12 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Speculation-Rules: "/speculation.json"
 /brand/*
   Cache-Control: public, max-age=604800
+/brand/fonts/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+/speculation.json
+  ! Content-Type
+  Content-Type: application/speculationrules+json

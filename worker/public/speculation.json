@@ -1,0 +1,9 @@
+{
+  "prerender": [{
+    "where": { "and": [
+      { "href_matches": "/*" },
+      { "not": { "href_matches": ["/u/*", "/entry/*", "/api/*", "/*.txt", "/*.json", "/*.js"] } }
+    ] },
+    "eagerness": "moderate"
+  }]
+}

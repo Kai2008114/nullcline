@@ -12,6 +12,8 @@ Read `README.md` first for what the API and the scoring do.
 | `worker/src/index.js` (440) | Desk API: `/desk/next`, `/desk/beat`, `/desk/submit`, `/api/summary`, `/api/phase-map`, routing, consensus, scoring |
 | `worker/src/auth.js` (145) | GitHub device-flow sign-in, sessions, account identity |
 | `worker/src/http.js` (80) | Shared helpers: errors, JSON replies, body reading, rate limiting, IP → /64 |
+| `worker/src/feedback.js`, `worker/public/feedback.js` | Anonymous feedback on a page: `common.js` adds the button to every footer. How to read it: `worker/DEPLOY.md` |
+| `worker/public/speculation.json` | Named by a header in `_headers`: browsers prerender a page of ours while the pointer rests on its link |
 | `worker/schema.sql` (72) | D1 tables. `github_id` is the identity; `handle` is display only |
 | `worker/seed_tasks.py` (75) | Builds the 200-cell parameter grid; regenerates `worker/seed.sql` and `worker/public/sim/grid.json` |
 | `tests/test_e2e.py` (575) | Everything, including a real `wrangler dev` and a fake GitHub |
@@ -152,7 +154,9 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
 - `judge_seen_at` in a hosted cause's snapshot is as old as that file. Show the one from `hutter.json`, as `cause.js` does.
 - A snapshot's age is `written_at` in its text. `Last-Modified` is wrong when the text did not change: Cloudflare's 304 carries an old one.
 - Every animation sits in a `prefers-reduced-motion: no-preference` block, or asks `calm()` in `common.js`; one that never ends needs a Pause button.
-- Fonts are served from `worker/public/brand/fonts/`. A new font file gets a new name (`/brand/*` is cached for a week), and `style.css`,
+- A page names every module it imports, also indirectly, as `modulepreload` (a test compares them). A prerendered page has `document.hidden`, so live
+  numbers have to load through `everyMinute`, which waits until it is shown.
+- Fonts are served from `worker/public/brand/fonts/`. A new font file gets a new name (cached for a year; the rest of `/brand/` for a week), and `style.css`,
   every page's `<head>`, `worker/seed_hutter.mjs` and `worker/src/records.js` name it. `_headers` covers static files only: `records.js` sets its own.
 - `/judge/hutter/next` counts a judge attempt; a third run without a verdict fails the entry as `judge_error` (`failed`, so it may be sent again).
 - `schema.sql` never adds a column to an existing table: put the `ALTER TABLE` in `worker/DEPLOY.md` and run it before the deploy.

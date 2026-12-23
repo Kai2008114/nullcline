@@ -360,6 +360,34 @@ class Test3Desk(DeskHarness, unittest.TestCase):
     def board(self):
         return {r["handle"]: r for r in self.call("GET", "/api/summary")[1]["leaderboard"]}
 
+    def test_feedback_is_stored_and_limited(self):
+        def send(body, **headers):
+            req = urllib.request.Request(self.base + "/desk/feedback", data=json.dumps(body).encode(), method="POST",
+                                         headers={k.replace("_", "-"): v for k, v in headers.items()})
+            try:
+                with urllib.request.urlopen(req, timeout=30) as r:
+                    return r.status, json.load(r)
+            except urllib.error.HTTPError as e:
+                with e:
+                    return e.code, json.load(e)["error"]
+        good = {"page": "/old-blue", "message": " It's <b>unclear</b>\u001b[2J\r\nhere "}
+        self.assertEqual(send(good, sec_fetch_site="cross-site"), (403, "wrong_site"))
+        self.assertEqual(send(good, sec_fetch_site="same-origin"), (201, {"ok": True}))
+        for body, error in (({"page": "https://x.example/", "message": "a"}, "bad_page"), ({"page": "/", "message": " \n"}, "bad_message"),
+                            ({"page": "/", "message": ["a"]}, "bad_message"), ({"page": "/", "message": "a" * 1001}, "bad_message")):
+            self.assertEqual(send(body), (400, error))
+
+        def sql(text):
+            r = subprocess.run(self.wrangler + ["d1", "execute", "nullcline", "--local", "--yes", "--json", "--persist-to", self.tmp,
+                                                "--command", text], cwd=WORKER, env=self.env, stdin=subprocess.DEVNULL,
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=100)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            return json.loads(r.stdout)[0]["results"]
+        self.assertEqual(sql("SELECT page, message FROM feedback"), [{"page": "/old-blue", "message": "It's <b>unclear</b> [2J\nhere"}])
+        sql("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 199) "
+            "INSERT INTO feedback (page, message, created_at) SELECT '/', 'x', unixepoch() FROM n")
+        self.assertEqual(send(good), (429, "feedback_full"))
+
     # unittest runs methods alphabetically; these steps build on each other.
 
     def test_a_consensus_defeats_forged_results(self):

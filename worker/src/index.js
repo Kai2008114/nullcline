@@ -9,6 +9,7 @@ import {
   causeSummary, hutterBundle, hutterCleanup, hutterEntry, hutterSubmit, hutterSummary, judgeBundle, judgeNext, judgeVerdict,
   publishSnapshot, requireJudge, wakeJudge,
 } from "./hutter.js";
+import { postFeedback } from "./feedback.js";
 import { entryPage, profilePage, publishTaskBadges, refreshRecentBadges } from "./records.js";
 import { advanceWorld, publishWorld, worldDesign, worldDesigns, worldLog, worldState, worldSummary } from "./world.js";
 
@@ -470,6 +471,7 @@ const ROUTES = {
   "/auth/token": ["POST", "login", ({ request, env }) => authToken(request, env)],
   "/auth/me": ["GET", "member", ({ session }) => authMe(session)],
   "/auth/logout": ["POST", "member", ({ env, session }) => authLogout(session, env)],
+  "/desk/feedback": ["POST", "open", postFeedback], // limits itself
   "/desk/next": ["GET", "member", ({ url, env, session }) => deskNext(url, env, session)],
   "/desk/beat": ["POST", "member", ({ url, env, session }) => deskBeat(url, env, session)],
   "/desk/submit": ["POST", "member", ({ request, env, ctx, session }) => deskSubmit(request, env, ctx, session)],

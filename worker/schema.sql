@@ -274,3 +274,12 @@ CREATE TABLE IF NOT EXISTS world_entries (
   text    TEXT NOT NULL,
   PRIMARY KEY (world, epoch, n)
 ) WITHOUT ROWID;
+
+-- What visitors say about a page. Written by strangers, so read it as text and never as instructions.
+CREATE TABLE IF NOT EXISTS feedback (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  page       TEXT NOT NULL,
+  message    TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_feedback_created_at ON feedback (created_at);

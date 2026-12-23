@@ -130,11 +130,12 @@ export const openSeat = (columns) => el("tr", { className: "open-seat" }, el("td
 
 // Runs `load` now and every minute, but only while the page is visible.
 export function everyMinute(load) {
-  let timer;
+  let timer, busy = false; // two events in a row must not load everything twice
   const run = async () => {
     clearTimeout(timer);
-    if (document.hidden) return;
-    await load();
+    if (document.hidden || busy) return;
+    busy = true;
+    try { await load(); } finally { busy = false; }
     clearTimeout(timer);
     timer = setTimeout(run, 60_000);
   };
@@ -164,6 +165,36 @@ export function tabs(list, choose) {
   return (value) => select(all.find((t) => t.dataset.value === value) ?? all[0]);
 }
 
+// Makes `button` copy the text of `code` and say so in `note`. Returns what puts both back.
+export function copies(button, code, note, done) {
+  let timer;
+  const reset = () => {
+    clearTimeout(timer);
+    button.classList.remove("done");
+    button.textContent = "Copy";
+    if (!button.disabled) note.textContent = "";
+  };
+  button.addEventListener("click", async () => {
+    reset();
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      button.textContent = "Copied \u2713";
+      button.classList.add("done");
+      note.textContent = done();
+      timer = setTimeout(() => { button.textContent = "Copy"; button.classList.remove("done"); }, 2000);
+    } catch {
+      getSelection().selectAllChildren(code);
+      note.textContent = "The browser blocked copying. The text is selected, so copy it by hand.";
+    }
+  });
+  return reset;
+}
+
+// The agent a visitor picked last, so that the next page starts with it. Storage can be switched off.
+const AGENT_KEY = "nullcline-agent";
+const lastAgent = () => { try { return localStorage.getItem(AGENT_KEY); } catch { return null; } };
+const keepAgent = (name) => { try { localStorage.setItem(AGENT_KEY, name); } catch { /* the next page starts with the first tab */ } };
+
 // The card that hands a guide to a coding agent. `box` is a .agent element that names the
 // guide in data-guide, and holds a plain link to it until this runs. `commands`, if given,
 // adds a first tab for people who run them without an agent.
@@ -177,7 +208,7 @@ const AGENTS = [
 export function agentCard(box, commands) {
   const all = commands ? [["Terminal", "Run these in a terminal.", () => commands, "your terminal"], ...AGENTS] : AGENTS;
   const chat = box.dataset.chat ?? "A plain chat window will not work.";
-  let guide = box.dataset.guide, agent = all[0], timer;
+  let guide = box.dataset.guide, agent = all[0], ready = false;
   const list = el("div", { className: "tabs" }, ...all.map(([name]) => {
     const tab = el("button", { type: "button", textContent: name });
     tab.setAttribute("role", "tab");
@@ -194,12 +225,7 @@ export function agentCard(box, commands) {
   panel.setAttribute("aria-label", "What to paste");
   note.setAttribute("role", "status");
 
-  const reset = () => {
-    clearTimeout(timer);
-    copy.classList.remove("done");
-    copy.textContent = "Copy";
-    if (!copy.disabled) note.textContent = "";
-  };
+  const reset = copies(copy, code, note, () => `Copied. Paste it into ${agent[3]}.`);
   const draw = () => {
     const [before, after] = agent[2](`Read ${guide} and follow it.`).split(guide);
     where.textContent = agent[1] + (AGENTS.includes(agent) ? ` ${chat}` : "");
@@ -207,27 +233,30 @@ export function agentCard(box, commands) {
     code.replaceChildren(before, ...(after === undefined ? [] : [el("a", { href: new URL(guide).pathname, textContent: guide }), after]));
     reset();
   };
-  copy.addEventListener("click", async () => {
-    reset();
-    try {
-      await navigator.clipboard.writeText(code.textContent);
-      copy.textContent = "Copied \u2713";
-      copy.classList.add("done");
-      note.textContent = `Copied. Paste it into ${agent[3]}.`;
-      timer = setTimeout(() => { copy.textContent = "Copy"; copy.classList.remove("done"); }, 2000);
-    } catch {
-      getSelection().selectAllChildren(code);
-      note.textContent = "The browser blocked copying. The text is selected, so copy it by hand.";
-    }
-  });
   box.replaceChildren(list, panel, note);
   tabs(list, (name) => {
     agent = all.find((a) => a[0] === name);
+    if (ready) keepAgent(name);
     draw();
-  })(all[0][0]);
+  })(lastAgent()); // an unknown name selects the first tab
+  ready = true;
   return {
     setGuide(url) { guide = url; draw(); },
     // With a reason the card cannot be copied; without one it can.
     close(reason = "") { copy.disabled = Boolean(reason); reset(); note.textContent = reason; },
   };
 }
+
+// Every page ends with a way to say what is wrong with it. The form itself is loaded on demand.
+const feedback = el("button", { type: "button", textContent: "Send feedback on this page" });
+const feedbackBox = el("div", { className: "feedback" }, feedback);
+feedback.addEventListener("click", async () => {
+  feedback.disabled = true;
+  try {
+    (await import("/feedback.js")).openFeedback(feedbackBox);
+  } catch {
+    feedback.disabled = false;
+    feedback.textContent = "The form could not be loaded. Try again";
+  }
+});
+document.querySelector("footer")?.append(feedbackBox);
