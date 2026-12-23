@@ -31,8 +31,8 @@ the exact output. Never use `--force` or `--no-verify`.
    or a `worker/seed*.sql` changed in what was just pushed. Otherwise go to step 8.
    - `git fetch origin`; `git rev-parse HEAD origin/main` must print one hash twice, and
      `git status --short worker` nothing: wrangler uploads the directory as it is, untracked files too.
-   - If `schema.sql` or a seed file changed, load it first as in "Later deploys" of
-     `worker/DEPLOY.md`. `CREATE TABLE IF NOT EXISTS` never alters an existing table: if a
+   - If `schema.sql` or a seed file changed, load it first, or in the order that "Later deploys" of
+     `worker/DEPLOY.md` gives for this change. `CREATE TABLE IF NOT EXISTS` never alters an existing table: if a
      column or constraint of one changed, stop and show the operator the migration it needs.
    - From `worker/`: `npx wrangler@4 deploy --message "<short hash>"`.
 7. **Check it live.** `/`, `/hutter`, `/hutter/join.txt` and `/api/hutter` on

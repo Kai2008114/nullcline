@@ -160,6 +160,27 @@ CREATE TABLE IF NOT EXISTS cause_tasks (
   cause   TEXT NOT NULL REFERENCES causes (slug)
 );
 
+-- Tasks whose entries are schemes for multiplying matrices (causes/fmm), not bundles. They
+-- share hutter_tasks, hutter_entries and the judge's queue, so the same limits hold.
+-- Their hutter_tasks row has baseline_bytes 0, which no bundle can beat. In hutter_entries
+-- total_bytes is the size of the uploaded file, decoder_bytes and credit_bytes stay 0.
+CREATE TABLE IF NOT EXISTS scheme_tasks (
+  task_id            TEXT PRIMARY KEY REFERENCES hutter_tasks (id),
+  baseline_rank      INTEGER NOT NULL,  -- multiplications
+  baseline_additions INTEGER            -- NULL: this task does not count additions
+);
+
+-- What the judge measured, for exact schemes only. Rank decides, then additions.
+CREATE TABLE IF NOT EXISTS scheme_results (
+  entry_id              INTEGER PRIMARY KEY REFERENCES hutter_entries (id),
+  rank                  INTEGER NOT NULL,
+  additions             INTEGER NOT NULL,
+  best_rank             INTEGER NOT NULL,  -- what it had to beat when it was judged
+  best_additions        INTEGER,
+  saved_multiplications INTEGER NOT NULL,  -- credit. Never add either to credit_bytes
+  saved_additions       INTEGER NOT NULL
+);
+
 -- When the judge last asked for work, so the page can say if it has stopped.
 CREATE TABLE IF NOT EXISTS hutter_judge (
   id           INTEGER PRIMARY KEY CHECK (id = 1),

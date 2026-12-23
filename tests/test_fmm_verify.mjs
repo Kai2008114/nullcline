@@ -6,7 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { MAX_EXPAND, MAX_WORK, Rejected, checkTask, measure, verdictOf, verify } from "../causes/fmm/verify.mjs";
+import { MAX_EXPAND, MAX_WORK, Rejected, canonicalJson, checkTask, measure, verdictOf, verify } from "../causes/fmm/verify.mjs";
+import { verifyApart } from "../causes/fmm/run-verify.mjs";
 import { naive, perminovFull222, perminovReduced222, perminovReduced223, product, strassen } from "./fmm_fixture.mjs";
 
 const VERIFY = fileURLToPath(new URL("../causes/fmm/verify.mjs", import.meta.url));
@@ -234,6 +235,30 @@ test("verdicts: rank first, then additions where the task counts them", () => {
   assert.equal(verdictOf(task({ id: "warmup-x", baseline_rank: 7 }), { rank: 7, additions: 99 }), "reached");
   assert.equal(verdictOf(task({ id: "warmup-x", baseline_rank: 6 }), { rank: 7, additions: 0 }), "no_gain");
   rejects(() => verify(task({ n: [2, 2, 3], baseline_rank: 12 }), b), "wrong_format");
+});
+
+test("ignores what the catalogue writes for information, and nothing else", () => {
+  const extra = { complexity: 1, multiplications: [], elements: [], invariant_f: "", invariant_g: "", type: "" };
+  assert.equal(measure({ ...strassen(), ...extra }, "ZT").rank, 7);
+  rejects(() => measure({ ...strassen(), rank: 6 }, "ZT"), "unknown_field");
+});
+
+test("a canonical result is JSON that reads back the same", () => {
+  assert.equal(canonicalJson({ n: [2, 10, 3], a: null }), '{"a":null,"n":[2,10,3]}');
+  const { result, result_json } = verify(task(), bytes(strassen()));
+  assert.deepEqual(JSON.parse(result_json), result);
+});
+
+test("the judge's own process gives the same verdict, and stops slow and large files", async () => {
+  const b = bytes(strassen());
+  assert.deepEqual(await verifyApart(task(), b), verify(task(), b));
+  const code = (c) => (e) => e instanceof Rejected && e.code === c;
+  await assert.rejects(verifyApart(task(), bytes({ ...strassen(), m: 6 })), code("bad_shape"));
+  // Shorter than starting a process takes, so that no computer is fast enough to finish.
+  await assert.rejects(verifyApart(task(), b, { seconds: 0.001 }), code("timeout"));
+  const wide = Buffer.from(`[${"[],".repeat(3e6)}[]]`);
+  await assert.rejects(verifyApart(task(), wide, { mib: 16 }), code("out_of_memory"));
+  await assert.rejects(verifyApart({ ...task(), n: "x" }, b), /the verifier failed/); // our own fault, not the sender's
 });
 
 test("the result hash depends on the task and the bytes, not on key order", () => {

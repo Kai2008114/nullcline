@@ -4,9 +4,10 @@
 // next run takes it again; after three such runs the Desk sets it aside as judge_error.
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { verifyApart } from "../fmm/run-verify.mjs";
 import { Rejected, sha256, verify } from "./verify.mjs";
 
-export async function judgeAll(desk, token, log = console.log) {
+export async function judgeAll(desk, token, log = console.log, schemeLimits = {}) {
   const call = async (path, body) => {
     const res = await fetch(new URL(path, desk), {
       method: body ? "POST" : "GET",
@@ -28,8 +29,9 @@ export async function judgeAll(desk, token, log = console.log) {
     }
     let verdict;
     try {
-      const { result_json, state_hash } = await verify(entry.task,
-        bundle.subarray(0, entry.decoder_bytes), bundle.subarray(entry.decoder_bytes));
+      const { result_json, state_hash } = entry.kind === "scheme"
+        ? await verifyApart(entry.task, bundle, schemeLimits)
+        : await verify(entry.task, bundle.subarray(0, entry.decoder_bytes), bundle.subarray(entry.decoder_bytes));
       verdict = { verdict: "exact", result_json, state_hash };
     } catch (err) {
       if (!(err instanceof Rejected)) throw err; // our own fault, not the submitter's

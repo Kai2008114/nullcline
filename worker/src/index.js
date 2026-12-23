@@ -315,11 +315,15 @@ async function deskSubmit(request, env, ctx, session) {
 
 // Totals for the front page, as one row.
 // - Naming an idea saves its author's account too (saveAccount), so an account known only
-//   for that has not signed in and is no user.
+//   for that is no user. One who did sign in, but left no work and no live session, is missed.
+// - A warm-up counts once per account, however often the account improves its own solution.
 // - Tokens count for accepted entries only: a failed upload is sent again with the same number.
 // - Evidence verdicts are left out of the progress, because no machine checks them.
 const LAB_STATS = `
-  WITH done AS (SELECT github_id, judged_at AS at, credit_bytes FROM hutter_entries WHERE status = 'verified'),
+  WITH done AS (SELECT e.github_id, e.judged_at AS at, e.credit_bytes FROM hutter_entries e
+                 WHERE e.status = 'verified' AND NOT (substr(e.task_id, 1, 7) = 'warmup-' AND EXISTS (
+                   SELECT 1 FROM hutter_entries p WHERE p.task_id = e.task_id AND p.github_id = e.github_id
+                      AND p.status = 'verified' AND p.queue_no < e.queue_no))),
        cells AS (SELECT t.*, EXISTS (SELECT 1 FROM submissions s WHERE s.task_id = t.id) AS has_result
                    FROM tasks t WHERE t.kind = 'compute')
   SELECT

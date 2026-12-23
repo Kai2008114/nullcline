@@ -61,6 +61,8 @@ function drawAdvice() {
 }
 function selectTrack(id) {
   card.setGuide(`https://nullcline.taiwancapex.com/hutter/${id}.txt`);
+  $("track-guide").textContent = `${id}.txt`;
+  $("track-guide").href = `/hutter/${id}.txt`;
   drawAdvice();
 }
 $("tracks").append(...Object.entries(TRACKS).map(([id, [name, text]]) => {

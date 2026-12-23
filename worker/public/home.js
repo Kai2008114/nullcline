@@ -1,10 +1,10 @@
 import {
-  $, bytes, compact, everyMinute, getCause, getHutter, getJson, judgeLate, mainTask, mb, savedBytes, waiting, when,
+  $, bytes, compact, everyMinute, getCause, getHutter, getJson, judgeLate, mainTask, mb, savedBytes, when,
 } from "/common.js";
 
 const loaded = { hutter: false, summary: false };
 
-let judge = null; // { late, waiting }
+let judge = null; // { late }
 
 function badge(id, text) {
   $(id).textContent = text;
@@ -17,9 +17,19 @@ function unsolved(tasks) {
   return `${bytes(open)} of ${bytes(tasks.length)}${open ? ", be the first" : ""}`;
 }
 
+// A task stays open after somebody solved it, so a hosted cause shows what there is to beat.
+function toBeat(tasks) {
+  const main = tasks.filter((t) => !t.warmup);
+  const untouched = main.filter((t) => !t.solvers).length;
+  if (main.length === 1 && main[0].solvers && main[0].best_bytes) return `${bytes(main[0].best_bytes)} bytes`;
+  const count = `${bytes(main.length)} ${main.length === 1 ? "task" : "tasks"}`;
+  if (!untouched) return count;
+  return untouched === main.length ? `${count}, be the first` : `${count}, ${bytes(untouched)} without an entry`;
+}
+
 function drawStatus() {
   if (!judge) $("tele-judge").textContent = "Offline";
-  $("tele-note").textContent = judge ? `, ${judge.late ? "late, " : ""}${judge.waiting}` : ", trying again every minute";
+  $("tele-note").textContent = !judge ? ", trying again every minute" : judge.late ? ", late" : "";
   $("tele-judge").classList.toggle("alert", Boolean(judge?.late));
 }
 
@@ -28,8 +38,7 @@ async function loadHutter(site) {
     const { data } = await getHutter();
     const task = mainTask(data);
     loaded.hutter = true;
-    const queued = waiting(data);
-    judge = { late: judgeLate(data), waiting: queued ? `${bytes(queued)} waiting` : "nothing waiting" };
+    judge = { late: judgeLate(data) };
     $("tele-judge").replaceChildren(data.judge_seen_at ? when(data.judge_seen_at) : "Not yet");
     $("hutter-unsolved").textContent = unsolved(data.tasks.filter((t) => t.warmup));
     if (task) {
@@ -48,19 +57,21 @@ function drawLab({ progress: p, ...lab }) {
   $("lab-sessions").textContent = bytes(lab.total_sessions);
   $("lab-active").textContent = `${bytes(lab.active_sessions)} still signed in`;
   $("lab-verified").textContent = `${bytes(p.verified_entries + p.verified_sim_cells)} verified`;
-  $("lab-saved").textContent = `${bytes(p.bytes_saved_total)} bytes saved, ${bytes(p.verified_24h)} verified in 24 h, `
-    + `${bytes(p.waiting_queue)} waiting`;
+  $("lab-saved").textContent = `${bytes(p.bytes_saved_total)} bytes saved, ${bytes(p.verified_24h)} new in 24 h`;
   $("lab-tokens").textContent = lab.token_reports ? compact(lab.reported_tokens) : "–";
   $("lab-reports").textContent = lab.token_reports
     ? `self-reported, ${bytes(lab.token_reports)} ${lab.token_reports === 1 ? "entry" : "entries"}`
     : "Not reported yet, optional on submit";
-  $("lab-causes").textContent = `Active causes: ${bytes(p.active_causes)}`;
+  $("lab-causes").textContent = bytes(p.active_causes);
+  $("lab-entries").textContent = bytes(p.verified_entries);
+  $("lab-cells").textContent = `${bytes(p.verified_sim_cells)} / ${bytes(p.total_sim_cells)}`;
+  $("lab-waiting").textContent = bytes(p.waiting_queue);
 }
 
 async function loadSummary() {
   try {
     const summary = await getJson("/api/summary");
-    drawLab(summary.lab);
+    if (summary.lab) drawLab(summary.lab); // a cached reply from before the last deploy may lack it
     const grid = summary.progress.filter((p) => p.kind === "compute");
     const sum = (name) => grid.reduce((n, p) => n + p[name], 0);
     const verified = sum("verified"), total = sum("total"), waiting = sum("waiting");
@@ -91,8 +102,8 @@ function drawSite(site) {
 const site = getJson("/hutter/site.json").catch(() => null);
 site.then(drawSite);
 // Once per visit: a hosted cause changes rarely, and its own page has the live numbers.
-for (const cell of document.querySelectorAll("[data-unsolved]")) {
-  getCause(cell.dataset.unsolved).then(({ tasks }) => { cell.textContent = unsolved(tasks); }, () => {});
+for (const cell of document.querySelectorAll("[data-to-beat]")) {
+  getCause(cell.dataset.toBeat).then(({ tasks }) => { cell.textContent = toBeat(tasks); }, () => {});
 }
 everyMinute(async () => {
   await Promise.all([loadHutter(site), loadSummary()]);

@@ -10,10 +10,10 @@
 import { readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { Rejected, canonicalJson, sha256 } from "../hutter/verify.mjs";
+import { Rejected, sha256 } from "../hutter/verify.mjs";
 
 export { Rejected };
-export const VERIFIER_VERSION = "fmm/1";
+export const VERIFIER_VERSION = "fmm/2"; // also in worker/src/schemes.js
 export const RINGS = ["ZT", "Z", "Q", "Z2"];
 export const MAX_DIM = 32;
 export const MAX_SCHEME_BYTES = 64 * 2 ** 20;
@@ -23,6 +23,10 @@ export const MAX_EXPAND = 4e6; // terms copied while rewriting fresh variables
 export const MAX_WORK_BIG = 5e8; // the same with BigInts of up to 64 bits; less for longer ones
 export const MAX_COEFFICIENT = 2n ** 64n; // numerators and denominators stay below it
 const MAX_FACTOR = 2n ** 256n; // common denominator of one matrix
+
+// Sorted keys and no spaces. The one in ../hutter/verify.mjs writes an array as an object, and
+// the hashes of other causes depend on that. Tasks and results here hold no nested objects.
+export const canonicalJson = (value) => JSON.stringify(value, Object.keys(value).sort());
 
 export function checkTask(task) {
   const dim = (v) => Number.isSafeInteger(v) && v >= 1 && v <= MAX_DIM;
@@ -108,7 +112,8 @@ function sparseRows(rows, count, limitOf) {
 }
 
 const KNOWN = new Set(["n", "m", "z2", "u", "v", "w", "u_fresh", "v_fresh", "w_fresh",
-  "complexity", "multiplications", "elements"]); // the last four are informational and ignored
+  // Informational, as is z2: the catalogue writes them, and they are ignored.
+  "complexity", "multiplications", "elements", "invariant_f", "invariant_g", "type"]);
 
 function parse(scheme) {
   if (scheme === null || typeof scheme !== "object" || Array.isArray(scheme)) throw new Rejected("bad_shape");

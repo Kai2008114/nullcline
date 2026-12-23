@@ -23,12 +23,19 @@ const day = (seconds) => new Date(seconds * 1000).toISOString().slice(0, 10);
 const escape = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 // ---------------------------------------------------------------------------
-// Badge. Compression work and simulation runs are different things, so they are never
-// added up: a badge shows records if there are any, else ideas, else runs, else warm-ups.
+// Badge. Compression work, matrix schemes and simulation runs are different things, so they are
+// never added up: a badge shows records if there are any, else ideas, else schemes, else runs,
+// else warm-ups.
 
-function badgeText({ records, ideas, credit_bytes, runs, warmups }) {
+// What schemes saved: multiplications if there are any, and additions otherwise.
+function savedText({ saved_multiplications: m, saved_additions: a }) {
+  return m ? `${plural(m, "multiplication")} saved` : a ? `${plural(a, "addition")} saved` : "";
+}
+
+function badgeText({ records, ideas, credit_bytes, schemes, runs, warmups, ...saved }) {
   if (records) return `${plural(records, "record")} · ${plural(credit_bytes, "byte")} saved`;
   if (ideas) return `${plural(ideas, "idea")} used · ${plural(credit_bytes, "byte")} saved`;
+  if (schemes) return [plural(schemes, "matrix scheme"), savedText(saved)].filter(Boolean).join(" · ");
   if (runs) return plural(runs, "verified run");
   if (warmups) return `${plural(warmups, "warm-up")} solved`;
   return null;
@@ -55,13 +62,17 @@ async function achievements(env, githubIds) {
     `SELECT a.github_id, a.handle, COALESCE(h.records, 0) AS records, COALESCE(h.saved_bytes, 0) AS saved_bytes,
             COALESCE(h.credit_bytes, 0) + COALESCE(i.credit_bytes, 0) AS credit_bytes, COALESCE(i.ideas, 0) AS ideas,
             COALESCE(i.credit_bytes, 0) AS idea_credit_bytes,
+            COALESCE(h.schemes, 0) AS schemes, COALESCE(h.saved_multiplications, 0) AS saved_multiplications,
+            COALESCE(h.saved_additions, 0) AS saved_additions,
             COALESCE(h.warmups, 0) AS warmups, COALESCE(l.verified_compute_tasks, 0) AS runs,
             COALESCE(l.verified_evidence_tasks, 0) AS reviews
        FROM accounts a LEFT JOIN leaderboard l ON l.github_id = a.github_id
-            LEFT JOIN (SELECT e.github_id, SUM(e.task_id NOT LIKE 'warmup-%') AS records,
+            LEFT JOIN (SELECT e.github_id, SUM(e.task_id NOT LIKE 'warmup-%' AND r.entry_id IS NULL) AS records,
+                              SUM(e.task_id NOT LIKE 'warmup-%' AND r.entry_id IS NOT NULL) AS schemes,
+                              SUM(r.saved_multiplications) AS saved_multiplications, SUM(r.saved_additions) AS saved_additions,
                               SUM(e.credit_bytes) AS saved_bytes, SUM(e.credit_bytes - ${SHARE}) AS credit_bytes,
                               COUNT(DISTINCT CASE WHEN e.task_id LIKE 'warmup-%' THEN e.task_id END) AS warmups
-                         FROM ${WITH_IDEA}
+                         FROM ${WITH_IDEA} LEFT JOIN scheme_results r ON r.entry_id = e.id
                         WHERE +e.status = 'verified' AND e.github_id IN (SELECT value FROM json_each(?1)) -- + keeps the github_id index
                         GROUP BY e.github_id) h ON h.github_id = a.github_id
             LEFT JOIN (SELECT u.github_id, COUNT(DISTINCT u.idea) AS ideas, SUM(${SHARE}) AS credit_bytes
@@ -203,10 +214,14 @@ export async function profilePage({ url, env }) {
   if (String(id) !== key) {
     return new Response(null, { status: 302, headers: { location: `/u/${id}`, "cache-control": "no-store" } });
   }
-  const { results: entries } = await env.DB.prepare(
-    `SELECT id, task_id, total_bytes, credit_bytes, source_url, judged_at FROM hutter_entries
-      WHERE github_id = ?1 AND status = 'verified' AND task_id NOT LIKE 'warmup-%'
-      ORDER BY id DESC LIMIT 100`).bind(account.github_id).all();
+  const accepted = (columns, kind) => env.DB.prepare(
+    `SELECT e.id, e.task_id, e.judged_at, ${columns} FROM hutter_entries e LEFT JOIN scheme_results r ON r.entry_id = e.id
+      WHERE e.github_id = ?1 AND e.status = 'verified' AND e.task_id NOT LIKE 'warmup-%' AND r.entry_id IS ${kind}
+      ORDER BY e.id DESC LIMIT 100`).bind(account.github_id);
+  const [{ results: entries }, { results: schemes }] = await env.DB.batch([
+    accepted("e.total_bytes, e.credit_bytes", "NULL"),
+    accepted("r.rank, r.additions, r.saved_multiplications, r.saved_additions", "NOT NULL"),
+  ]);
 
   const who = person(account);
   const text = badgeText(account);
@@ -228,6 +243,18 @@ ${account.records > entries.length ? `    <p class="soft">The latest ${entries.l
     <h2>Ideas</h2>
     <p>${plural(account.ideas, "idea")} used by accepted entries of others. The author's share of their credit is ${plural(account.idea_credit_bytes, "byte")}.</p>
   </section>`);
+  }
+  if (account.schemes) {
+    parts.push(`  <section>
+    <h2>Matrix multiplication schemes</h2>
+    <p>Each one was the best scheme for its task on Nullcline when it was checked. In total they save ${plural(account.saved_multiplications, "multiplication")} and ${plural(account.saved_additions, "addition")}.</p>
+    <div class="scroll"><table class="entries">
+      <thead><tr><th>Entry</th><th>Task</th><th>Checked</th><th class="num">Multiplications</th><th class="num">Additions</th></tr></thead>
+      <tbody>
+${schemes.map((e) => `      <tr><td><a href="/entry/${e.id}">Entry ${e.id}</a></td><td>${escape(e.task_id)}</td><td>${day(e.judged_at)}</td><td class="num">${bytes(e.rank)}</td><td class="num">${bytes(e.additions)}</td></tr>`).join("\n")}
+      </tbody>
+    </table></div>
+${account.schemes > schemes.length ? `    <p class="soft">The latest ${schemes.length} of ${bytes(account.schemes)}.</p>\n` : ""}  </section>`);
   }
   if (account.runs || account.reviews) {
     parts.push(`  <section>
@@ -273,6 +300,8 @@ export async function entryPage({ url, env }) {
             LEFT JOIN accounts i ON i.github_id = u.github_id LEFT JOIN hutter_entry_tools m ON m.entry_id = e.id
       WHERE e.id = ?1 AND e.status = 'verified' AND e.task_id NOT LIKE 'warmup-%'`).bind(Number(id)).first();
   if (!e) return notFound(path, "There is no accepted entry with this number.");
+  const scheme = await env.DB.prepare("SELECT * FROM scheme_results WHERE entry_id = ?1").bind(e.id).first();
+  if (scheme) return schemePage(env, { ...e, ...scheme });
 
   const who = person(e);
   const saved = e.credit_bytes / e.copies;
@@ -309,6 +338,56 @@ ${table([
 head -c ${e.decoder_bytes} entry.bundle &gt; decoder.wasm
 tail -c +${e.decoder_bytes + 1} entry.bundle &gt; blob.bin
 node causes/hutter/verify.mjs --task causes/*/tasks/${escape(e.task_id)}.json --decoder decoder.wasm --blob blob.bin</code></pre>
+    <p class="soft">The hashes identify the file and the result, not a person. That this account sent the entry is stated only by this page: ${SITE}/entry/${e.id}</p>
+  </section>`);
+}
+
+const RINGS = { ZT: "-1, 0 and 1", Z: "integers", Q: "rational numbers", Z2: "integers modulo 2" };
+
+async function schemePage(env, e) {
+  const { task_json, license, best_id } = await env.DB.prepare(
+    `SELECT t.task_json, c.license, (SELECT b.id FROM hutter_entries b JOIN scheme_results r ON r.entry_id = b.id
+              WHERE b.task_id = t.id AND b.status = 'verified' ORDER BY r.rank, r.additions LIMIT 1) AS best_id
+       FROM hutter_tasks t LEFT JOIN cause_tasks ct ON ct.task_id = t.id LEFT JOIN causes c ON c.slug = ct.cause
+      WHERE t.id = ?1`).bind(e.task_id).first();
+  const { n, ring } = JSON.parse(task_json);
+  const format = n.join("×");
+  const who = person(e);
+  // An accepted entry has fewer multiplications, or as many and fewer additions.
+  const what = e.rank < e.best_rank ? plural(e.best_rank - e.rank, "multiplication")
+    : plural(e.best_additions - e.additions, "addition");
+  const change = e.rank < e.best_rank ? `from ${bytes(e.best_rank)} to ${plural(e.rank, "multiplication")}`
+    : `from ${bytes(e.best_additions)} to ${plural(e.additions, "addition")}, at ${plural(e.rank, "multiplication")}`;
+  const credit = [e.saved_multiplications && plural(e.saved_multiplications, "multiplication"),
+    e.saved_additions && plural(e.saved_additions, "addition")].filter(Boolean).join(" and ");
+  return page(`${what} fewer: ${e.task_id}`, `${format} matrix multiplication scheme by ${who}, checked by Nullcline on ${day(e.judged_at)}.`, `/entry/${e.id}`,
+    `  <p class="kind">Matrix multiplication scheme</p>
+  <h1>${what} fewer</h1>
+  <p class="lead"><a href="/u/${e.github_id}">${escape(who)}</a> took the task ${escape(e.task_id)} ${change}. The scheme computes the ${format} matrix product exactly.</p>
+  <section>
+    <h2>Record</h2>
+${table([
+    row("Entry", e.id),
+    row("GitHub account", `${escape(who)}, permanent id ${e.github_id}`),
+    row("Checked", `${day(e.judged_at)} (UTC)`),
+    row("Format", format),
+    row("Coefficients", RINGS[ring]),
+    row("Multiplications", bytes(e.rank)),
+    row("Additions", bytes(e.additions)),
+    row("Credit", credit ? `${credit} saved` : "None: additions count only below the task's start and every accepted entry before"),
+    (e.agent || e.model) && row("Made with", `${escape([e.agent, e.model].filter(Boolean).join(", "))} (self-reported)`),
+    row("Standing", best_id === e.id ? "Best on Nullcline so far" : `Improved on since by <a href="/entry/${best_id}">entry ${best_id}</a>`),
+    e.source_url && row("Source", `<a href="${escape(e.source_url)}" rel="nofollow noopener">${escape(e.source_url)}</a>`),
+    license && row("License", escape(license)),
+    row("Scheme sha256", `<code>${escape(e.bundle_sha256)}</code>`),
+    row("Result sha256", `<code>${escape(e.state_hash)}</code>`),
+  ])}
+  </section>
+  <section>
+    <h2>Check it yourself</h2>
+    <p>In a clone of <a href="https://github.com/taiwancapex/nullcline">the repository</a>, with Node 22.13 or later. It must print the result sha256 above as <code>state_hash</code>.</p>
+    <pre><code>curl -o scheme.json "${SITE}/api/hutter/bundle?entry=${e.id}"
+node causes/fmm/verify.mjs --task causes/fmm/tasks/${escape(e.task_id)}.json --scheme scheme.json</code></pre>
     <p class="soft">The hashes identify the file and the result, not a person. That this account sent the entry is stated only by this page: ${SITE}/entry/${e.id}</p>
   </section>`);
 }

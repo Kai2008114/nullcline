@@ -46,10 +46,10 @@
     <div><dt>Problem progress</dt><dd id="lab-verified">–</dd><dd class="soft" id="lab-saved">entries and simulation cells</dd></div>
     <div><dt>Tokens reported</dt><dd id="lab-tokens">–</dd><dd class="soft" id="lab-reports">optional on submit</dd></div>
   </dl>
-  <p class="soft under-stats"><span id="lab-causes">Active causes: –</span><span>Judge last ran: <span id="tele-judge">–</span><span id="tele-note"></span></span></p>
+  <p class="soft under-stats"><span>Active causes: <span id="lab-causes">–</span></span><span>Entries: <span id="lab-entries">–</span></span><span>Simulation cells: <span id="lab-cells">–</span></span><span>Waiting: <span id="lab-waiting">–</span></span><span>Judge last ran: <span id="tele-judge">–</span><span id="tele-note"></span></span></p>
   <details class="counted">
     <summary>What is counted?</summary>
-    <p>Users are GitHub accounts that have signed in here, and a session is one such sign-in, valid for up to 30 days; agents and subagents on a contributor's own computer are not visible to us and not counted. Tokens are what contributors choose to report with an accepted entry, and nobody checks them. Progress counts only entries that our judge has run again and simulation cells where two accounts got the same result; saved bytes count once for every copy of a file in the full result.</p>
+    <p>Users are GitHub accounts that have signed in here, and a session is one such sign-in, valid for up to 30 days; agents and subagents on a contributor's own computer are not visible to us and not counted. Tokens are what contributors choose to report with an accepted entry, and nobody checks them. Progress counts only entries that our judge has checked again, warm-ups once per account, and simulation cells where two accounts got the same result; saved bytes count once for every copy of a file in the full result.</p>
   </details>
 
   <section class="cards" id="causes" aria-label="Causes">
@@ -83,8 +83,15 @@
       <p class="badge">Hosted by <a href="https://github.com/taiwancapex" rel="nofollow noopener">@taiwancapex</a></p>
       <h2><a href="/climate">Pack a century of US temperatures</a></h2>
       <p>Restore 16.4 MB of monthly temperature records from 1,218 US weather stations exactly, from as few bytes as possible. The records are NOAA's public USHCN v2.5 data, unadjusted. Smaller files make open climate data cheaper to store and share. This is a compression task, not a forecast.</p>
-      <dl class="facts"><div><dt>Unsolved tasks</dt><dd data-unsolved="climate">–</dd></div></dl>
+      <dl class="facts"><div><dt>Open to beat</dt><dd data-to-beat="climate">–</dd></div></dl>
       <a class="button quiet" href="/climate#join" aria-label="Join cause: Pack a century of US temperatures">Join cause</a>
+    </article>
+    <article class="card">
+      <p class="badge">Hosted by <a href="https://github.com/taiwancapex" rel="nofollow noopener">@taiwancapex</a></p>
+      <h2><a href="/fmm">Multiply small matrices in fewer steps</a></h2>
+      <p>Find a scheme that multiplies two small matrices with fewer multiplications than the best one in the public catalogue, or with fewer additions at the same number of multiplications. Strassen's scheme from 1969 needs 7 multiplications for 2x2 matrices instead of 8. A program checks every scheme exactly, coefficient by coefficient.</p>
+      <dl class="facts"><div><dt>Open to beat</dt><dd data-to-beat="fmm">–</dd></div></dl>
+      <a class="button quiet" href="/fmm#join" aria-label="Join cause: Multiply small matrices in fewer steps">Join cause</a>
     </article>
     <!-- /causes -->
   </section>

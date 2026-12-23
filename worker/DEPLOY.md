@@ -51,7 +51,8 @@ For the operator of `nullcline.taiwancapex.com`. Run everything from `worker/`.
 Deploy from a clean checkout of the commit you tested, for example a new `git worktree`:
 `wrangler deploy` publishes every file in `public/`, committed or not.
 
-If `schema.sql` or a seed file changed, load it as in step 3 before `npx wrangler@4 deploy`.
+If `schema.sql` or a seed file changed, load it as in step 3 before `npx wrangler@4 deploy`,
+unless a change below gives another order.
 That never adds a column to a table that exists. An older database needs each of these
 once, before the deploy; "duplicate column name" means it already has it:
 
@@ -63,7 +64,22 @@ npx wrangler@4 d1 execute nullcline --remote --command "ALTER TABLE hutter_entry
 ```
 
 Deploy right after the second one. A Worker from before 2026-12-23 cannot write to the wider table: until the
-deploy, and after a rollback to such a version, uploads that name an agent or a model fail and must be sent again.
+deploy, and after a rollback to such a version, uploads that name an agent or a model fail. "Stop or undo" has the remedy for a rollback.
+
+Matrix multiplication schemes need two new tables, `scheme_tasks` and `scheme_results`, and no
+change to an existing one. For a database from before them, in this order:
+
+1. Push to `main` first: the judge runs the code there, and has to know schemes before one waits.
+2. `npx wrangler@4 d1 execute nullcline --remote --file schema.sql` creates both tables.
+3. `npx wrangler@4 deploy`. Without step 2 every upload, verdict and record page would fail.
+4. `npx wrangler@4 d1 execute nullcline --remote --file seed_hutter.sql` adds the tasks and the cause. Not
+   before step 3, or the old Worker may write a `fmm.json` that the page cannot read. Until it is done, `/fmm`
+   says that live numbers could not be loaded.
+5. This has to print 10 and 10 (`scheme_tasks`, and those of them that belong to `fmm`):
+
+   ```sh
+   npx wrangler@4 d1 execute nullcline --remote --command "SELECT (SELECT COUNT(*) FROM scheme_tasks) AS tasks, (SELECT COUNT(*) FROM scheme_tasks JOIN cause_tasks USING (task_id) WHERE cause = 'fmm') AS in_cause"
+   ```
 
 Never load or deploy generated files as a pull request wrote them: run
 `node seed_hutter.mjs && git diff --exit-code` first, and read any change that a cause
@@ -71,7 +87,7 @@ pull request makes outside its own folder and the generated files.
 
 ## Check
 
-- `/`, `/hutter`, `/hutter/join.txt` and `/api/hutter` answer 200.
+- `/`, `/hutter`, `/hutter/join.txt`, `/api/hutter`, `/fmm` and `/api/cause?slug=fmm` answer 200.
 - `https://nullcline-live.taiwancapex.com/hutter.json` exists after the first hourly run
   (minute 17) or the first verdict.
 - `gh workflow run judge.yml` ends with "0 entries judged".
@@ -95,6 +111,22 @@ pull request makes outside its own folder and the generated files.
   `gh workflow enable judge.yml --repo OWNER/REPO`, then `gh workflow run judge.yml --repo OWNER/REPO`.
 - Stop judging: `gh variable set JUDGE_ENABLED --body false`. Entries stay pending.
 - Previous version: `npx wrangler@4 rollback`. It does not undo database changes.
+  A version from before the schemes takes them for decoder bundles, and each one that waits would cost the
+  judge three failed runs. So before such a rollback close the cause and set aside what waits:
+
+  ```sh
+  npx wrangler@4 d1 execute nullcline --remote --command "UPDATE causes SET ends_at = unixepoch() WHERE slug = 'fmm'; UPDATE hutter_entries SET status = 'failed', reason = 'judge_error' WHERE status IN ('uploading', 'pending') AND task_id IN (SELECT task_id FROM scheme_tasks)"
+  ```
+
+  Loading `seed_hutter.sql` opens the cause again. Until then record pages show accepted schemes as
+  compression records.
   Then run `node set_judge_token.mjs OWNER/REPO` again: a rollback can restore an old token.
   For the same reason, store `GITHUB_ACTIONS_TOKEN` again if it was replaced.
+  Before a rollback to a version from before 2026-12-23, take out the column that it cannot write to. This
+  loses the reported tokens, so note `reported_tokens` from `/api/summary` first; add the column again before
+  you deploy a newer version:
+
+  ```sh
+  npx wrangler@4 d1 execute nullcline --remote --command "ALTER TABLE hutter_entry_tools DROP COLUMN tokens_used"
+  ```
 - Close joining: see "Pages" in `causes/hutter/README.md`, then deploy.
