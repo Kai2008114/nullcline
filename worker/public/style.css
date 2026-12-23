@@ -104,6 +104,15 @@ section { margin: 4rem 0 0; }
 .flow-buttons button { box-shadow: inset 0 0 0 1px var(--ink); }
 #flow-play { min-width: 5.5rem; }
 
+/* Who holds the record of a page's main task */
+.holder { margin: 2rem 0 0; padding: 1rem 1.25rem; border: 1px solid var(--line); border-left: 4px solid var(--strip); border-radius: 0 12px 12px 0; }
+.holder h2 { margin: 0; font: inherit; color: var(--soft); }
+.holder p { max-width: none; margin: 0; min-height: 1.6em; }
+.holder .who { font-size: 1.9rem; line-height: 1.3; font-weight: 700; overflow-wrap: anywhere; }
+.holder .who a { text-decoration: none; }
+.holder .who a:hover { text-decoration: underline; }
+.holder + .stats { margin-top: 1rem; }
+
 /* Numbers in a row */
 .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 2rem 0 0; border: 1px solid var(--line); border-radius: 0 12px 12px 0; background: var(--sheet); }
 .stats > div { padding: 1rem 1.25rem; border-left: 1px solid var(--line); }
@@ -183,6 +192,7 @@ tr.skeleton td { height: 4.2rem; vertical-align: middle; }
 /* Accepted entries and dead ends on one line */
 .timeline { max-width: 72ch; margin: 1.5rem 0 0; padding: 0; list-style: none; }
 .timeline li { position: relative; padding: 0 0 1.75rem 2rem; }
+.timeline.new:not([hidden]) + .timeline { margin-top: 0; }
 .timeline li::before { content: ""; position: absolute; left: 0; top: .4rem; width: .9rem; height: .9rem; border: 2px solid var(--soft); border-radius: 50%; background: var(--page); z-index: 1; }
 .timeline .step::before { border-color: var(--strip); background: var(--strip); }
 .timeline li:not(:last-child)::after { content: ""; position: absolute; left: calc(.45rem - 1px); top: .4rem; bottom: -.4rem; border-left: 2px solid var(--line); }

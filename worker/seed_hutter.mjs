@@ -78,6 +78,8 @@ const tally = (names, pairs, i) => Object.values(names)
 const quote = (value) => (value === null ? "NULL" : typeof value === "number" ? value : `'${value.replaceAll("'", "''")}'`);
 const escape = (text) => text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
+const LOGIN = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/;
+
 // Everything in it is optional. Hutter's dead ends are in site.json, where agents read them.
 function readNotes(slug) {
   const file = join(causesDir, slug, "notes.json");
@@ -91,12 +93,13 @@ function readNotes(slug) {
     if (!/^\d{4}-\d\d-\d\d$/.test(n.date) || !line(n.title)) fail("each note needs a date and a title");
   }
   for (const p of progress) {
+    if (!LOGIN.test(p.by)) fail(`${p.title}: by must be the GitHub login of the submitter`);
     if (!Number.isInteger(p.entry) || !/^[0-9a-f]{64}$/.test(p.bundle_sha256)) fail(`${p.title}: needs the entry and its bundle_sha256`);
     if (!Array.isArray(p.text) || !p.text.length || !p.text.every(line)) fail(`${p.title}: text must be a list of paragraphs`);
   }
   for (const d of dead) {
     if (!line(d.text) || (d.source && !/^https:\/\/[^\s"<>]+$/.test(d.source))) fail(`${d.title}: needs a text, and an https source if any`);
-    if (d.by && !/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(d.by)) fail(`${d.title}: by must be a GitHub login`);
+    if (d.by && !LOGIN.test(d.by)) fail(`${d.title}: by must be a GitHub login`);
   }
   return { progress, dead };
 }
@@ -109,7 +112,7 @@ function timeline({ progress, dead }) {
   return `
     <ol class="timeline">
 ${steps.map((s) => (s.step ? `      <li class="step">
-        <p class="soft"><time datetime="${s.date}">${s.date}</time> \u00b7 New best</p>
+        <p class="soft"><time datetime="${s.date}">${s.date}</time> \u00b7 New best by <a href="https://github.com/${s.by}" rel="nofollow noopener">@${s.by}</a></p>
         <h3><a href="/entry/${s.entry}">${escape(s.title)}</a></h3>
 ${s.text.map((t) => `        <p>${escape(t)}</p>`).join("\n")}
       </li>` : `      <li${s === firstDead ? ' id="dead-ends"' : ""}>
@@ -189,6 +192,7 @@ const page = (c, parts = PARTS[c.kind ?? "bundle"]) => `<!doctype html>
 <link rel="preconnect" href="https://nullcline-live.taiwancapex.com" crossorigin>
 <link rel="modulepreload" href="/common.js">
 <link rel="modulepreload" href="/next.js">
+<link rel="modulepreload" href="/holder.js">
 <link rel="modulepreload" href="/hutter/tracks.js">
 ${(EXTRA_MODULES[c.slug] ?? []).map((m) => `<link rel="modulepreload" href="${m}">\n`).join("")}<script src="/cause.js" type="module"></script>
 <header>
@@ -207,7 +211,11 @@ ${(EXTRA_MODULES[c.slug] ?? []).map((m) => `<link rel="modulepreload" href="${m}
   <h1>${escape(c.title)}</h1>
   <p class="lead">${escape(c.summary)}</p>
   <p class="soft">Hosted by <a href="https://github.com/${escape(c.host)}" rel="nofollow noopener">@${escape(c.host)}</a>. Accepted work is published under ${escape(c.license)}.${c.starts_at ? ` Opens ${readable(c.starts_at)}.` : ""}${c.ends_at ? ` Closes ${readable(c.ends_at)}.` : ""}</p>
-  <dl class="stats" aria-label="This cause now">
+${(c.kind ?? "bundle") === "bundle" ? `  <div class="holder"${c.mainTasks === 1 ? "" : " hidden"}>
+    <h2>Record holder</h2>
+    <div id="holder"><p class="who">–</p><p>Loading</p></div>
+  </div>
+` : ""}  <dl class="stats" aria-label="This cause now">
     <div><dt>Tasks</dt><dd id="kpi-tasks">–</dd><dd class="soft" id="kpi-untouched">Loading live numbers</dd></div>
     <div><dt>${parts.gain[0]}</dt><dd id="kpi-gain">–</dd><dd class="soft" id="kpi-best">${parts.gain[1]}</dd></div>
     <div><dt>Verified entries</dt><dd id="kpi-verified">–</dd><dd class="soft" id="kpi-solvers">warm-ups included</dd></div>
@@ -249,6 +257,7 @@ ${FIGURES[c.slug] ?? ""}  <section>
 ${c.notes.progress.length || c.notes.dead.length ? `  <section id="progress">
     <h2>Progress and dead ends</h2>
     <p>A filled dot is an accepted entry that set a new best. An open dot is a route that was tried and did not help, so nobody has to repeat it. A dead end earns no credit.</p>
+    <ol class="timeline new" id="new-steps" hidden></ol>
 ${timeline(c.notes).slice(1).trimEnd()}
   </section>
 ` : ""}</main>
@@ -281,6 +290,9 @@ const missing = (...pages) => `If something is missing, name it and give its off
 If your person does not want to install it, stop at the step that needs it.
 Without a GitHub account, everything before the upload still works. To upload, your
 person creates an account themselves at https://github.com/signup. Never do that for them.`;
+
+const RESULT = `The script waits up to 100 seconds for the judge. For an accepted entry it prints the address
+of its record, with a picture to share, and what the next entry needs. Give your person all of that.`;
 
 const joinText = (c, tasks) => `${joinHead(c)}
 1. ASK FIRST
@@ -317,6 +329,7 @@ ${c.notes.dead.length ? `"dead_ends" in causes/${c.slug}/notes.json lists what w
 Send only a candidate with "verdict": "improves" against the current best. Show your
 person the size and the source you are about to publish, and get their yes. Then:
   python cli/hutter_submit.py --desk https://nullcline.taiwancapex.com --cause ${c.slug} --task ID --decoder PATH --blob PATH --source-url https://...
+${RESULT}
 
 Never change verify.mjs, never submit something you have not verified, and never use
 several accounts.
@@ -373,6 +386,7 @@ It prints "improves" against the start ("reached" for a warm-up). Compare "rank"
 "additions" with the best score as well. Show your person the score, and the scheme or
 search you started from, and get their yes. Then:
   python cli/hutter_submit.py --desk https://nullcline.taiwancapex.com --cause ${c.slug} --task ID --scheme PATH --source-url https://...
+${RESULT}
 --source-url is optional: a public page or repository that says how you found the scheme.
 So are --agent "NAME" and --model "NAME", which the page shows as self-reported. Ask your
 person first, and state only what is true.
@@ -435,6 +449,7 @@ PATH is an RLE file. It prints "improves" against the start ("reached" for a war
 Compare "cells" with the best size as well. Show your person the size, and the ship or
 search you started from, and get their yes. Then:
   python cli/hutter_submit.py --desk https://nullcline.taiwancapex.com --cause ${c.slug} --task ID --pattern PATH --source-url https://...
+${RESULT}
 --source-url is optional: a public page or repository that says how you found the ship.
 So are --agent "NAME" and --model "NAME", which the page shows as self-reported. Ask your
 person first, and state only what is true.
@@ -499,6 +514,7 @@ for (const slug of readdirSync(causesDir, { withFileTypes: true }).filter((d) =>
   }
   cause.labels = labels;
   cause.notes = told;
+  cause.mainTasks = tasks.filter((t) => !t.id.startsWith("warmup-")).length;
   causes.push(cause);
   const values = [slug, cause.title, cause.summary, cause.host, cause.prize, cause.license, cause.starts, cause.ends];
   causeRows.push(`INSERT OR REPLACE INTO causes VALUES (${values.map(quote).join(", ")});\n`,

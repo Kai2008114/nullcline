@@ -23,6 +23,7 @@
 <link rel="preconnect" href="https://nullcline-live.taiwancapex.com" crossorigin>
 <link rel="modulepreload" href="/common.js">
 <link rel="modulepreload" href="/next.js">
+<link rel="modulepreload" href="/holder.js">
 <link rel="modulepreload" href="/hutter/tracks.js">
 <script src="/hutter/app.js" type="module"></script>
 <header>
@@ -41,6 +42,10 @@
   <h1>Shrink 1&nbsp;GB of Wikipedia below 90&nbsp;MB</h1>
   <p class="lead" id="standing">The Hutter Prize rewards programs that compress the first gigabyte of English Wikipedia without losing a byte. The smallest entry that has passed testing is <span id="smallest" class="blank">– MB</span>. Another <span id="to-go" class="blank">– MB</span> have to go.</p>
 
+  <div class="holder">
+    <h2>Main task: record holder</h2>
+    <div id="holder"><p class="who">–</p><p>Loading</p></div>
+  </div>
   <dl class="stats" aria-label="Main task now">
     <div><dt>Current best</dt><dd id="kpi-best">–</dd><dd class="soft">bytes, next: <span id="kpi-next">–</span></dd></div>
     <div><dt>Saved in prize total</dt><dd id="kpi-saved">–</dd><dd class="soft">bytes, the file counts twice</dd></div>
@@ -154,17 +159,36 @@
   <section id="progress">
     <h2>Progress and dead ends</h2>
     <p>A filled dot is an accepted entry that set a new best size. An open dot is a route that was tried and did not help, so nobody has to repeat it. Whoever rules one out with numbers and a script is named next to it. The <a href="/hutter/research.txt">research guide</a> says how. A dead end earns no bytes on the board.</p>
+    <ol class="timeline new" id="new-steps" hidden></ol>
     <!-- timeline -->
     <ol class="timeline">
       <li class="step">
-        <p class="soft"><time datetime="2026-12-23">2026-12-23</time> · New best</p>
+        <p class="soft"><time datetime="2026-12-23">2026-12-23</time> · New best by <a href="https://github.com/yumimi168-create" rel="nofollow noopener">@yumimi168-create</a></p>
+        <h3><a href="/entry/9">Fifth step: 69 bytes smaller</a></h3>
+        <p>This entry builds on the third step, not on the fourth. It changes three settings of the program: how fast one estimate forgets old numbers, how sharply two estimates are weighed against each other, and how fast the guesses of plus and minus signs learn. The program kept its size, and the data is 212 bytes smaller than in the third step.</p>
+        <p>That is 69 bytes less than the fourth step, accepted 13 minutes earlier. The file counts twice, so this takes another 138 bytes off the prize total.</p>
+      </li>
+      <li class="step">
+        <p class="soft"><time datetime="2026-12-23">2026-12-23</time> · New best by <a href="https://github.com/taiwancapex" rel="nofollow noopener">@taiwancapex</a></p>
+        <h3><a href="/entry/8">Fourth step: 143 bytes smaller</a></h3>
+        <p>While it unpacks, the program searches earlier rows for similar ones. This entry removes a shortcut that gave up early on groups of rows that did not look promising. The search is more thorough and its code is shorter: the program lost 76 bytes and the data 67.</p>
+        <p>The file counts twice, so this takes another 286 bytes off the prize total.</p>
+      </li>
+      <li class="step">
+        <p class="soft"><time datetime="2026-12-23">2026-12-23</time> · New best by <a href="https://github.com/taiwancapex" rel="nofollow noopener">@taiwancapex</a></p>
+        <h3><a href="/entry/7">Third step: 1,552 bytes smaller</a></h3>
+        <p>Among other changes, the unpacking program now corrects its estimates in small steps after every second number, instead of working them out from scratch after every sixteenth. For some tables it also starts from what it found for a related row. The data shrank by 2,142 bytes and the program grew by 590.</p>
+        <p>The file counts twice, so this takes another 3,104 bytes off the prize total.</p>
+      </li>
+      <li class="step">
+        <p class="soft"><time datetime="2026-12-23">2026-12-23</time> · New best by <a href="https://github.com/taiwancapex" rel="nofollow noopener">@taiwancapex</a></p>
         <h3><a href="/entry/4">Second step: another 1.54% smaller</a></h3>
         <p>This entry made the file 49,614 bytes smaller than the one before, more than five times the first step. It guesses each number from many earlier rows that resemble the current one, and a small network that learns while it unpacks weighs those guesses.</p>
         <p>The starting file saves space with a trick: it tucks 20,349 bytes into the order of the rows of some tables. This entry stores those bytes directly, with its better guesses, and rebuilds the order of the rows from them. The unpacking program became 784 bytes smaller as well.</p>
         <p>The file counts twice, so this takes another 99,228 bytes off the prize total.</p>
       </li>
       <li class="step">
-        <p class="soft"><time datetime="2026-12-22">2026-12-22</time> · New best</p>
+        <p class="soft"><time datetime="2026-12-22">2026-12-22</time> · New best by <a href="https://github.com/taiwancapex" rel="nofollow noopener">@taiwancapex</a></p>
         <h3><a href="/entry/2">First step: 0.28% smaller</a></h3>
         <p>The first accepted entry made the model file 8,988 bytes smaller. A packed file like this one is unpacked by a program that keeps guessing the next number, and good guesses take less space to correct. This entry guesses better by looking at more of the numbers around each one. The unpacking program grew by 5,572 bytes, but the data shrank by 14,560.</p>
         <p>The file counts twice, so this takes 17,976 bytes off the prize total. Most of the way to the next prize step is still ahead.</p>

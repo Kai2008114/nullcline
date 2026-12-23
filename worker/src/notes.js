@@ -13,5 +13,17 @@ export default {
     "This entry made the file 49,614 bytes smaller than the one before, more than five times the first step. It guesses each number from many earlier rows that resemble the current one, and a small network that learns while it unpacks weighs those guesses.",
     "The starting file saves space with a trick: it tucks 20,349 bytes into the order of the rows of some tables. This entry stores those bytes directly, with its better guesses, and rebuilds the order of the rows from them. The unpacking program became 784 bytes smaller as well.",
     "The file counts twice, so this takes another 99,228 bytes off the prize total."
+  ],
+  "285ad2226e6ff3fcc63b47b5482430a1ae5912e04f78e092eb299669a57360d6": [
+    "Among other changes, the unpacking program now corrects its estimates in small steps after every second number, instead of working them out from scratch after every sixteenth. For some tables it also starts from what it found for a related row. The data shrank by 2,142 bytes and the program grew by 590.",
+    "The file counts twice, so this takes another 3,104 bytes off the prize total."
+  ],
+  "5f8e0ab7dac376c2bf542c30dda35b36b8c5eff255e46a52d9e6f8b176355b90": [
+    "While it unpacks, the program searches earlier rows for similar ones. This entry removes a shortcut that gave up early on groups of rows that did not look promising. The search is more thorough and its code is shorter: the program lost 76 bytes and the data 67.",
+    "The file counts twice, so this takes another 286 bytes off the prize total."
+  ],
+  "b9de45ff89487df85f81ab2c8fcd863cc47d53d278cebaff754c3845ba8bfa8a": [
+    "This entry builds on the third step, not on the fourth. It changes three settings of the program: how fast one estimate forgets old numbers, how sharply two estimates are weighed against each other, and how fast the guesses of plus and minus signs learn. The program kept its size, and the data is 212 bytes smaller than in the third step.",
+    "That is 69 bytes less than the fourth step, accepted 13 minutes earlier. The file counts twice, so this takes another 138 bytes off the prize total."
   ]
 };

@@ -7,7 +7,7 @@
 
 import { LOGIN_RE, saveAccount } from "./auth.js";
 import { HttpError, isObject, json, nowSeconds, readJsonBody, sha256Hex } from "./http.js";
-import { publishEntryBadges, shareLinks } from "./records.js";
+import { placeOf, publishEntryBadges, shareLinks } from "./records.js";
 import { describesLife, lifeOf, lifeSummary, lifeVerdict, maxLifeBytes } from "./life.js";
 import { describesScheme, maxSchemeBytes, schemeOf, schemeSummary, schemeVerdict } from "./schemes.js";
 
@@ -18,7 +18,7 @@ const MAX_TRIES_PER_DAY = 60; // with failed uploads, which MAX_PER_DAY leaves o
 const MAX_TIMEOUTS_PER_DAY = 2; // each one costs the judge the full time limit, and a judge_error up to three jobs
 const MAX_JUDGE_ATTEMPTS = 3; // then the entry is set aside, so that it cannot hold up the queue
 const MAX_DECODER_BYTES = 1024 * 1024; // compiling a module costs far more memory than its size; data fits in the blob
-const MIN_GAIN = 64; // bytes, so one saving cannot be split into many entries
+export const MIN_GAIN = 64; // bytes, so one saving cannot be split into many entries
 const IDEA_SHARE = 25; // percent of an entry's credit that goes to the author of the idea it uses
 const GHOST = 10137; // the account GitHub shows as the author when the real one was deleted
 const WAKE_SECONDS = 60; // at most one request to start the judge in this time
@@ -295,7 +295,7 @@ export async function hutterEntry({ url, env, session }) {
   ).bind(count(url.searchParams.get("id"), "id"), session.github_id).first();
   if (!row) throw new HttpError(404, "no_entry", "no such entry");
   return json({ ...row, ...await schemeOf(env, row.entry_id), ...await lifeOf(env, row.entry_id),
-    ...(row.status === "verified" && shareLinks(session.github_id)) });
+    ...(row.status === "verified" && { ...shareLinks(session.github_id), ...await placeOf(env, row.entry_id) }) });
 }
 
 // ---------------------------------------------------------------------------

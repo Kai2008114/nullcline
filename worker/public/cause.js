@@ -5,6 +5,7 @@ import {
   waiting, when,
 } from "/common.js";
 import { causeMove, showMove } from "/next.js";
+import { showHolder, showNewSteps } from "/holder.js";
 
 const { slug, kind = "bundle", labels = "{}" } = document.querySelector("main").dataset;
 const LABELS = JSON.parse(labels); // what a win at each task means, and what it takes
@@ -98,6 +99,17 @@ function drawJudge(data, seen) {
   $("kpi-queue").textContent = `${late ? "Late, " : ""}${pending ? bytes(pending) : "nothing"} waiting`;
 }
 
+// Only for a cause with one main task of files: the other kinds have no history of sizes.
+function drawHolder({ tasks, history }) {
+  const box = document.getElementById("holder"), list = document.getElementById("new-steps");
+  const main = tasks.filter((t) => !t.warmup);
+  if (!box || !history || main.length !== 1) return;
+  const own = history.filter((h) => h.task_id === main[0].id);
+  box.parentElement.hidden = false;
+  showHolder(box, main[0], own);
+  if (list) showNewSteps(list, main[0], own);
+}
+
 let loaded = false;
 async function refresh() {
   try {
@@ -106,6 +118,7 @@ async function refresh() {
     const state = causeState(data.cause);
     badge($("state"), state);
     drawTotals(data);
+    drawHolder(data);
     showMove($("next"), state === "Live" ? causeMove(data.tasks) : "");
     drawJudge(data, seen);
     fill("tasks", data.tasks.map((t) => [...ROWS.task(t), ...(LABELS[t.id] ?? ["", ""])]), "No tasks yet.");

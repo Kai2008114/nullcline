@@ -1,10 +1,11 @@
-// Public records of accepted work: /u/<github_id>, /entry/<id> and the SVG badges.
+// Public records of accepted work: /u/<github_id>, /entry/<id>, its picture and the SVG badges.
 //
 // Only numbers and handles that are already public appear here. Addresses use the GitHub
 // id, because a login can be renamed and then registered by someone else.
 
-import { SHARE, WITH_IDEA, ideaUrl } from "./hutter.js";
+import { MIN_GAIN, SHARE, WITH_IDEA, ideaUrl, inCause, warmup } from "./hutter.js";
 import { nowSeconds } from "./http.js";
+import { CARD, card } from "./card.js";
 import { speed } from "../public/life/engine.js";
 import notes from "./notes.js";
 
@@ -141,7 +142,26 @@ export async function refreshRecentBadges(env) {
 // Pages. They are rendered here so that link previews show the result.
 // Everything inserted goes through escape(), except HTML built in this file.
 
-function page(title, description, path, body, status = 200) {
+// Puts a button on every text that is there to be copied. The policy allows this script by its
+// hash and no other, so nothing that got into a page could run.
+const COPY = `for (const pre of document.querySelectorAll("pre[data-copy]")) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = pre.dataset.copy;
+  button.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(pre.textContent);
+      button.textContent = "Copied";
+      setTimeout(() => { button.textContent = pre.dataset.copy; }, 2000);
+    } catch { getSelection().selectAllChildren(pre); }
+  };
+  pre.before(button);
+}`;
+let copyHash;
+
+// `picture` is the text that describes the page's own preview picture, if it has one.
+async function page(title, description, path, body, { status = 200, picture } = {}) {
+  copyHash ??= btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(COPY)))));
   const html = `<!doctype html>
 <html lang="en">
 <meta charset="utf-8">
@@ -154,8 +174,11 @@ function page(title, description, path, body, status = 200) {
 <meta property="og:title" content="${escape(title)}">
 <meta property="og:description" content="${escape(description)}">
 <meta property="og:url" content="${SITE}${escape(path)}">
-<meta property="og:image" content="${SITE}/brand/og.jpg">
-<meta name="twitter:card" content="summary_large_image">
+<meta property="og:image" content="${SITE}${picture ? `${escape(path)}.png` : "/brand/og.jpg"}">
+${picture ? `<meta property="og:image:width" content="${CARD.width}">
+<meta property="og:image:height" content="${CARD.height}">
+<meta property="og:image:alt" content="${escape(picture)}">
+` : ""}<meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="/brand/fonts/inter-v21.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/brand/fonts/space-grotesk-v22.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
@@ -177,6 +200,7 @@ ${body}
 <footer>
   <p>Nullcline is an independent open-source project hosted by <a href="https://taiwancapex.com/">TaiwanCapex</a>. It is not affiliated with the Hutter Prize.</p>
 </footer>
+<script>${COPY}</script>
 </html>
 `;
   return new Response(html, {
@@ -184,7 +208,7 @@ ${body}
     headers: {
       "content-type": "text/html; charset=utf-8",
       "cache-control": status === 200 ? "public, max-age=60" : "no-store",
-      "content-security-policy": "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+      "content-security-policy": `default-src 'none'; script-src 'sha256-${copyHash}'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
       "x-content-type-options": "nosniff",
       "referrer-policy": "strict-origin-when-cross-origin",
       // As in public/_headers, which covers static files only.
@@ -194,7 +218,7 @@ ${body}
   });
 }
 
-const notFound = (path, text) => page("Nothing here", text, path, `  <h1>Nothing here</h1>\n  <p>${escape(text)}</p>`, 404);
+const notFound = (path, text) => page("Nothing here", text, path, `  <h1>Nothing here</h1>\n  <p>${escape(text)}</p>`, { status: 404 });
 
 // After a rename that somebody else took over, auth.js stores 'renamed:<id>'.
 const isLogin = (handle) => !handle.includes(":");
@@ -295,7 +319,7 @@ ${table([account.runs && row("Simulation runs", bytes(account.runs)), account.re
     <h2>Badge</h2>
     <p>${badgeSvg(text)}</p>
     <p>Paste this into a GitHub README. The badge follows new results by itself.</p>
-    <pre><code>${shareLinks(account.github_id).badge_markdown}</code></pre>
+    <pre data-copy="Copy the badge"><code>${shareLinks(account.github_id).badge_markdown}</code></pre>
   </section>`);
   }
   const github = isLogin(account.handle)
@@ -307,20 +331,25 @@ ${table([account.runs && row("Simulation runs", bytes(account.runs)), account.re
 ${parts.join("\n")}`);
 }
 
+// Two decimals, or two digits that are not zero: a small step is not "0.00%".
+const percent = (share) => `${(share * 100).toFixed(share && share < 0.001 ? Math.min(1 - Math.floor(Math.log10(share * 100)), 12) : 2)}%`;
+
 // Rows of [name, amount], drawn from zero; the last one is the entry. No inline style: the page's
 // policy forbids it, so the lengths are attributes of the SVG.
 function scale(rows, unit) {
   const widest = Math.max(...rows.map(([, n]) => n));
   const share = (n) => `${((n / widest) * 100).toFixed(3)}%`;
   const [before, after] = rows.slice(-2).map(([, n]) => n);
+  const tiny = 1 - after / before < 0.002;
   return `  <dl class="scale">
 ${rows.map(([name, n], i) => {
     const last = i === rows.length - 1;
     return `    <div><dt>${name}</dt><dd>${plural(n, unit)}</dd><dd><svg class="bar" aria-hidden="true"><rect class="${last ? "now" : "was"}" width="${share(n)}" height="100%"/>${
-      last ? `<rect class="gone" x="${share(after)}" width="${share(before - after)}" height="100%"/>` : ""}</svg></dd></div>`;
+      last && !tiny ? `<rect class="gone" x="${share(after)}" width="${share(before - after)}" height="100%"/>` : ""}</svg></dd></div>`;
   }).join("\n")}
   </dl>
-  <p class="soft">${((1 - after / before) * 100).toFixed(2)}% fewer ${unit}s in this step, outlined at the end of the last bar. Drawn to scale from zero.</p>`;
+  <p class="soft">${percent(1 - after / before)} fewer ${unit}s in this step, ${tiny ? "too little to see in the bars"
+    : "outlined at the end of the last bar"}.${rows.length > 2 ? ` ${percent(1 - after / rows[0][1])} fewer than at the start of the task.` : ""} Drawn to scale from zero.</p>`;
 }
 
 // What the entry changed, in plain words, if the host has written it down (causes/*/notes.json).
@@ -330,174 +359,237 @@ ${notes[e.bundle_sha256].map((text) => `    <p>${escape(text)}</p>`).join("\n")}
   </section>
 ` : "");
 
-// Plain links, because the page runs no script. The name is written without an @, which on X
-// would point at somebody else's account.
-function share(e, what) {
+// What an accepted entry is about, whatever its kind: [before, after] in `unit`s, and its headline.
+function gain(e) {
+  if (e.kind === "scheme") {
+    // It has fewer multiplications, or as many and fewer additions.
+    const step = e.rank < e.best_rank ? [e.best_rank, e.rank, "multiplication"] : [e.best_additions, e.additions, "addition"];
+    return { name: "Matrix multiplication scheme", step, what: `${plural(step[0] - step[1], step[2])} fewer` };
+  }
+  if (e.kind === "life") {
+    return { name: "Spaceship in the Game of Life", step: [e.best_cells, e.cells, "cell"], what: `${plural(e.saved_cells, "cell")} fewer` };
+  }
+  const saved = e.credit_bytes / e.copies;
+  return { name: "Algorithmic improvement", step: [e.total_bytes + saved, e.total_bytes, "byte"], what: `${plural(saved, "byte")} smaller` };
+}
+
+// An accepted entry with everything its page says, or null. Warm-ups stay private.
+async function acceptedEntry(env, id) {
+  const e = await env.DB.prepare(
+    `SELECT e.*, a.handle, t.copies, t.baseline_bytes, t.task_json, u.idea, u.github_id AS idea_by, i.handle AS idea_handle,
+            m.agent, m.model, ${SHARE} AS share, ct.cause, c.license,
+            p.id AS previous_id, p.github_id AS previous_by, pa.handle AS previous_handle,
+            (SELECT b.id FROM hutter_entries b WHERE b.task_id = e.task_id AND b.status = 'verified'
+              ORDER BY b.queue_no DESC LIMIT 1) AS best_id
+       FROM ${WITH_IDEA} JOIN accounts a ON a.github_id = e.github_id JOIN hutter_tasks t ON t.id = e.task_id
+            LEFT JOIN accounts i ON i.github_id = u.github_id LEFT JOIN hutter_entry_tools m ON m.entry_id = e.id
+            LEFT JOIN cause_tasks ct ON ct.task_id = e.task_id LEFT JOIN causes c ON c.slug = ct.cause
+            -- Every accepted entry beats all before it, so the last one before this held first place.
+            LEFT JOIN hutter_entries p ON p.id = (SELECT b.id FROM hutter_entries b WHERE b.task_id = e.task_id
+              AND b.status = 'verified' AND b.queue_no < e.queue_no ORDER BY b.queue_no DESC LIMIT 1)
+            LEFT JOIN accounts pa ON pa.github_id = p.github_id
+      WHERE e.id = ?1 AND e.status = 'verified' AND NOT ${warmup("e.task_id")}`).bind(id).first();
+  if (!e) return null;
+  const [schemes, ships] = await env.DB.batch(["scheme_results", "life_results"].map((table) => (
+    env.DB.prepare(`SELECT * FROM ${table} WHERE entry_id = ?1`).bind(id))));
+  const [scheme, ship] = [schemes.results[0], ships.results[0]];
+  const all = { ...e, ...scheme, ...ship, kind: scheme ? "scheme" : ship ? "life" : "bundle" };
+  return { ...all, ...gain(all) };
+}
+
+// Who held first place before. It is Nullcline's own list, so no page calls this a world record.
+function overtook(e, name = person) {
+  if (!e.previous_id) return "First accepted entry of this task";
+  if (e.previous_by === e.github_id) return "Improved on an entry of the same account";
+  return `Took first place from ${name({ handle: e.previous_handle, github_id: e.previous_by })}`;
+}
+
+// What the next accepted entry of the task has to reach.
+async function target(env, e) {
+  if (e.kind === "scheme") {
+    const best = await env.DB.prepare("SELECT rank, additions, best_additions FROM scheme_results WHERE entry_id = ?1").bind(e.best_id).first();
+    return best.best_additions === null ? `at most ${plural(best.rank - 1, "multiplication")}`
+      : `fewer than ${plural(best.rank, "multiplication")}, or as many and fewer than ${plural(best.additions, "addition")}`;
+  }
+  if (e.kind === "life") {
+    const { cells } = await env.DB.prepare("SELECT cells FROM life_results WHERE entry_id = ?1").bind(e.best_id).first();
+    return `at most ${plural(cells - 1, "living cell")}`;
+  }
+  const { total_bytes: total } = await env.DB.prepare("SELECT total_bytes FROM hutter_entries WHERE id = ?1").bind(e.best_id).first();
+  return `at most ${plural(total - MIN_GAIN, "byte")}`;
+}
+
+// For the submit script: what the entry achieved, once it is accepted. Warm-ups have none.
+export async function placeOf(env, id) {
+  const e = await acceptedEntry(env, id);
+  return e && {
+    entry_url: `${SITE}/entry/${e.id}`, gain: e.what, overtook: overtook(e), first_place: e.best_id === e.id, next: await target(env, e),
+  };
+}
+
+// What is open now. Like public/next.js it never says how hard anything is.
+async function nextSteps(env, e) {
+  const [open, cells] = await env.DB.batch([
+    env.DB.prepare(
+      `SELECT t.id FROM hutter_tasks t WHERE ${inCause("t.id")} AND NOT EXISTS (SELECT 1 FROM hutter_entries b
+         WHERE b.task_id = t.id AND b.status = 'verified') ORDER BY ${warmup("t.id")} DESC, t.id`).bind(e.cause ?? "hutter"),
+    env.DB.prepare(
+      `SELECT COUNT(*) AS n FROM tasks WHERE kind = 'compute' AND status = 'open'
+          AND EXISTS (SELECT 1 FROM submissions s WHERE s.task_id = tasks.id)`),
+  ]);
+  const home = `/${e.cause ?? "hutter"}`, first = open.results[0]?.id, more = open.results.length - 1, waiting = cells.results[0].n;
+  const next = await target(env, e);
+  const items = [
+    e.best_id === e.id ? `<a href="${home}#join">Widen the lead</a>. The next accepted entry needs ${next}.`
+      : `<a href="${home}#join">Take first place</a>. <a href="/entry/${e.best_id}">Entry ${e.best_id}</a> holds it now, and the next accepted entry needs ${next}.`,
+    first && `<a href="${home}#${home === "/hutter" ? "warmups" : "tasks"}">Be the first on another task</a>. Nobody has an accepted entry for ${escape(first)}${
+      more ? ` and ${plural(more, "other task")}` : ""} yet.`,
+    waiting && `<a href="/sim#run">Confirm a simulation</a>. ${plural(waiting, "cell has", "cells have")} one result and ${
+      waiting === 1 ? "waits" : "wait"} for a second account.`,
+  ];
+  return `  <section class="no-print">
+    <h2>Next</h2>
+    <ul>
+${items.filter(Boolean).map((text) => `      <li>${text}</li>`).join("\n")}
+    </ul>
+  </section>
+`;
+}
+
+// The name is written without an @, which on X would point at somebody else's account.
+async function share(env, e) {
   const by = isLogin(e.handle) ? `GitHub user ${e.handle}` : `GitHub user ${e.github_id}`;
-  const title = `${what}: ${e.task_id}`;
+  const title = `${e.what}: ${e.task_id}`;
   const text = `${title}, by ${by}. Checked by Nullcline, and anyone can run the check again.`;
   const link = `${SITE}/entry/${e.id}`;
   const to = (base, values) => escape(`${base}?${new URLSearchParams(values)}`);
+  const badge = badgeText((await achievements(env, [e.github_id]))[0]);
   return `  <section class="no-print">
     <h2>Share</h2>
+    <p><a href="/entry/${e.id}.png"><img class="card-picture" src="/entry/${e.id}.png" alt="${escape(pictureText(e))}" width="${CARD.width}" height="${CARD.height}" loading="lazy"></a></p>
     <p class="share"><a class="button quiet" href="${to("https://x.com/intent/post", { text, url: link })}" rel="nofollow noopener">Post on X</a><a class="button quiet" href="${
-    to("https://news.ycombinator.com/submitlink", { u: link, t: title })}" rel="nofollow noopener">Submit to Hacker News</a></p>
-    <p class="soft">Or copy this:</p>
-    <pre class="wrap"><code>${escape(text)} ${link}</code></pre>
-  </section>`;
+    to("https://news.ycombinator.com/submitlink", { u: link, t: title })}" rel="nofollow noopener">Submit to Hacker News</a><a class="button quiet" href="/entry/${e.id}.png" download="nullcline-entry-${e.id}.png">Save the picture</a></p>
+    <pre class="wrap" data-copy="Copy the text and link"><code>${escape(text)} ${link}</code></pre>
+${badge ? `    <p>The badge of ${escape(person(e))} for a GitHub README. It follows new results by itself.</p>
+    <p>${badgeSvg(badge)}</p>
+    <pre data-copy="Copy the badge"><code>${shareLinks(e.github_id).badge_markdown}</code></pre>
+` : ""}  </section>`;
 }
 
-// GET /entry/<id>  (an accepted entry; warm-ups stay private)
+const pictureText = (e) => `${e.what}: ${e.task_id}, by ${person(e)}. ${overtook(e)}.`;
+
+// GET /entry/<id>  (an accepted entry; warm-ups stay private), and /entry/<id>.png, its picture
 export async function entryPage({ url, env }) {
   const path = url.pathname;
-  const id = path.slice("/entry/".length);
-  const e = ID_RE.test(id) && await env.DB.prepare(
-    `SELECT e.*, a.handle, t.copies, t.baseline_bytes, u.idea, u.github_id AS idea_by, i.handle AS idea_handle,
-            m.agent, m.model,
-            ${SHARE} AS share,
-            (SELECT b.id FROM hutter_entries b WHERE b.task_id = e.task_id AND b.status = 'verified'
-              ORDER BY b.total_bytes LIMIT 1) AS best_id
-       FROM ${WITH_IDEA} JOIN accounts a ON a.github_id = e.github_id JOIN hutter_tasks t ON t.id = e.task_id
-            LEFT JOIN accounts i ON i.github_id = u.github_id LEFT JOIN hutter_entry_tools m ON m.entry_id = e.id
-      WHERE e.id = ?1 AND e.status = 'verified' AND e.task_id NOT LIKE 'warmup-%'`).bind(Number(id)).first();
+  const [, id, png] = /^\/entry\/(\d+)(\.png)?$/.exec(path) ?? [];
+  const e = ID_RE.test(id ?? "") && await acceptedEntry(env, Number(id));
   if (!e) return notFound(path, "There is no accepted entry with this number.");
-  const scheme = await env.DB.prepare("SELECT * FROM scheme_results WHERE entry_id = ?1").bind(e.id).first();
-  if (scheme) return schemePage(env, { ...e, ...scheme });
-  const ship = await env.DB.prepare("SELECT * FROM life_results WHERE entry_id = ?1").bind(e.id).first();
-  if (ship) return lifePage(env, { ...e, ...ship });
-
-  const who = person(e);
-  const saved = e.credit_bytes / e.copies;
-  const before = e.total_bytes + saved;
-  const title = `${plural(saved, "byte")} smaller: ${e.task_id}`;
-  const bundle = `/api/hutter/bundle?entry=${e.id}`;
-  return page(title, `Algorithmic improvement by ${who}, checked by Nullcline on ${day(e.judged_at)}.`, `/entry/${e.id}`,
-    `  <p class="kind">Algorithmic improvement</p>
-  <h1>${plural(saved, "byte")} smaller</h1>
-  <p class="lead"><a href="/u/${e.github_id}">${escape(who)}</a> reduced the task ${escape(e.task_id)} from ${bytes(before)} to ${bytes(e.total_bytes)} bytes. The output is identical, byte for byte.</p>
-${scale([...(before < e.baseline_bytes ? [["Start of the task", e.baseline_bytes]] : []), ["Before", before], ["This entry", e.total_bytes]], "byte")}
-${changed(e)}  <section>
+  if (png) {
+    const [before, after, unit] = e.step;
+    return new Response(await card({
+      address: `nullcline.taiwancapex.com/entry/${e.id}`, kind: e.name, title: e.what, change: `${bytes(before)} to ${plural(after, unit)}`, who: person(e), place: overtook(e),
+      foot: `${e.task_id} \u00b7 checked ${day(e.judged_at)}`,
+    }), { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400", "x-content-type-options": "nosniff" } });
+  }
+  const parts = { scheme: schemeParts, life: lifeParts, bundle: bundleParts }[e.kind](env, e);
+  const [before, after, unit] = e.step;
+  const start = e.kind === "bundle" && before < e.baseline_bytes ? [["Start of the task", e.baseline_bytes]] : [];
+  return page(`${e.what}: ${e.task_id}`, `${parts.about} by ${person(e)}, checked by Nullcline on ${day(e.judged_at)}. ${overtook(e)}.`, `/entry/${e.id}`,
+    `  <p class="kind">${e.name}${e.best_id === e.id ? " \u00b7 First place now" : ""}</p>
+  <h1>${e.what}</h1>
+  <p class="lead"><a href="/u/${e.github_id}">${escape(person(e))}</a> ${parts.lead}</p>
+  <p class="overtook">${overtook(e, (p) => `<a href="/entry/${e.previous_id}">${escape(person(p))}</a>`)}.</p>
+${scale([...start, ["Before", before], ["This entry", after]], unit)}
+${changed(e)}${await nextSteps(env, e)}${await share(env, e)}
+  <section>
     <h2>Record</h2>
 ${table([
     row("Entry", e.id),
-    row("GitHub account", `${escape(who)}, permanent id ${e.github_id}`),
+    row("GitHub account", `${escape(person(e))}, permanent id ${e.github_id}`),
     row("Checked", `${day(e.judged_at)} (UTC)`),
-    row("File size", `${bytes(e.total_bytes)} bytes, program and data together`),
-    row("Credit", e.copies === 1 ? plural(e.credit_bytes, "byte")
-      : `${plural(e.credit_bytes, "byte")}: ${bytes(saved)} saved, and the file counts ${e.copies} times`),
-    e.idea && row("Idea", `<a href="${escape(ideaUrl(env, e.idea))}" rel="nofollow noopener">#${e.idea}</a> by ${
-      escape(person({ handle: e.idea_handle, github_id: e.idea_by }))}${
-      e.share ? `, who gets ${plural(e.share, "byte")} of the credit` : ""}`),
+    ...parts.rows,
     (e.agent || e.model) && row("Made with", `${escape([e.agent, e.model].filter(Boolean).join(", "))} (self-reported)`),
-    row("Standing", e.best_id === e.id ? "Smallest so far" : `Improved on since by <a href="/entry/${e.best_id}">entry ${e.best_id}</a>`),
-    row("Source", `<a href="${escape(e.source_url)}" rel="nofollow noopener">${escape(e.source_url)}</a>`),
-    row("Bundle sha256", `<code>${escape(e.bundle_sha256)}</code>`),
+    row("Standing", e.best_id === e.id ? parts.best : `Improved on since by <a href="/entry/${e.best_id}">entry ${e.best_id}</a>`),
+    e.source_url && row("Source", `<a href="${escape(e.source_url)}" rel="nofollow noopener">${escape(e.source_url)}</a>`),
+    e.kind !== "bundle" && e.license && row("License", escape(e.license)),
+    row(`${parts.file} sha256`, `<code>${escape(e.bundle_sha256)}</code>`),
     row("Result sha256", `<code>${escape(e.state_hash)}</code>`),
   ])}
   </section>
   <section>
     <h2>Check it yourself</h2>
-    <p>In a clone of <a href="https://github.com/taiwancapex/nullcline">the repository</a>, with Node 22.13 or later and a Unix shell. It must print the result sha256 above as <code>state_hash</code>.</p>
-    <pre><code>curl -o entry.bundle "${SITE}${bundle}"
+    <p>In a clone of <a href="https://github.com/taiwancapex/nullcline">the repository</a>, with Node 22.13 or later${
+  e.kind === "bundle" ? " and a Unix shell" : ""}. It must print the result sha256 above as <code>state_hash</code>.${parts.also ?? ""}</p>
+    <pre><code>${parts.check}</code></pre>
+    <p class="soft">The hashes identify the file and the result, not a person. That this account sent the entry is stated only by this page: ${SITE}/entry/${e.id}</p>
+  </section>`, { picture: pictureText(e) });
+}
+
+// What differs between the kinds: `lead` follows the name of the account, `rows` go into the table.
+const download = (e) => `"${SITE}/api/hutter/bundle?entry=${e.id}"`;
+
+function bundleParts(env, e) {
+  const [before, after] = e.step;
+  return {
+    about: "Algorithmic improvement",
+    lead: `reduced the task ${escape(e.task_id)} from ${bytes(before)} to ${bytes(after)} bytes. The output is identical, byte for byte.`,
+    rows: [
+      row("File size", `${bytes(after)} bytes, program and data together`),
+      row("Credit", e.copies === 1 ? plural(e.credit_bytes, "byte")
+        : `${plural(e.credit_bytes, "byte")}: ${bytes(before - after)} saved, and the file counts ${e.copies} times`),
+      e.idea && row("Idea", `<a href="${escape(ideaUrl(env, e.idea))}" rel="nofollow noopener">#${e.idea}</a> by ${
+        escape(person({ handle: e.idea_handle, github_id: e.idea_by }))}${
+        e.share ? `, who gets ${plural(e.share, "byte")} of the credit` : ""}`),
+    ],
+    best: "Smallest so far",
+    file: "Bundle",
+    check: `curl -o entry.bundle ${download(e)}
 head -c ${e.decoder_bytes} entry.bundle &gt; decoder.wasm
 tail -c +${e.decoder_bytes + 1} entry.bundle &gt; blob.bin
-node causes/hutter/verify.mjs --task causes/*/tasks/${escape(e.task_id)}.json --decoder decoder.wasm --blob blob.bin</code></pre>
-    <p class="soft">The hashes identify the file and the result, not a person. That this account sent the entry is stated only by this page: ${SITE}/entry/${e.id}</p>
-  </section>
-${share(e, `${plural(saved, "byte")} smaller`)}`);
+node causes/hutter/verify.mjs --task causes/*/tasks/${escape(e.task_id)}.json --decoder decoder.wasm --blob blob.bin`,
+  };
 }
 
 const RINGS = { ZT: "-1, 0 and 1", Z: "integers", Q: "rational numbers", Z2: "integers modulo 2" };
 
-async function schemePage(env, e) {
-  const { task_json, license, best_id } = await env.DB.prepare(
-    `SELECT t.task_json, c.license, (SELECT b.id FROM hutter_entries b JOIN scheme_results r ON r.entry_id = b.id
-              WHERE b.task_id = t.id AND b.status = 'verified' ORDER BY r.rank, r.additions LIMIT 1) AS best_id
-       FROM hutter_tasks t LEFT JOIN cause_tasks ct ON ct.task_id = t.id LEFT JOIN causes c ON c.slug = ct.cause
-      WHERE t.id = ?1`).bind(e.task_id).first();
-  const { n, ring } = JSON.parse(task_json);
-  const format = n.join("×");
-  const who = person(e);
-  // An accepted entry has fewer multiplications, or as many and fewer additions.
-  const what = e.rank < e.best_rank ? plural(e.best_rank - e.rank, "multiplication")
-    : plural(e.best_additions - e.additions, "addition");
-  const change = e.rank < e.best_rank ? `from ${bytes(e.best_rank)} to ${plural(e.rank, "multiplication")}`
-    : `from ${bytes(e.best_additions)} to ${plural(e.additions, "addition")}, at ${plural(e.rank, "multiplication")}`;
+function schemeParts(env, e) {
+  const { n, ring } = JSON.parse(e.task_json);
+  const format = n.join("\u00d7");
+  const [before, after, unit] = e.step;
   const credit = [e.saved_multiplications && plural(e.saved_multiplications, "multiplication"),
     e.saved_additions && plural(e.saved_additions, "addition")].filter(Boolean).join(" and ");
-  return page(`${what} fewer: ${e.task_id}`, `${format} matrix multiplication scheme by ${who}, checked by Nullcline on ${day(e.judged_at)}.`, `/entry/${e.id}`,
-    `  <p class="kind">Matrix multiplication scheme</p>
-  <h1>${what} fewer</h1>
-  <p class="lead"><a href="/u/${e.github_id}">${escape(who)}</a> took the task ${escape(e.task_id)} ${change}. The scheme computes the ${format} matrix product exactly.</p>
-${e.rank < e.best_rank ? scale([["Before", e.best_rank], ["This entry", e.rank]], "multiplication")
-    : scale([["Before", e.best_additions], ["This entry", e.additions]], "addition")}
-${changed(e)}  <section>
-    <h2>Record</h2>
-${table([
-    row("Entry", e.id),
-    row("GitHub account", `${escape(who)}, permanent id ${e.github_id}`),
-    row("Checked", `${day(e.judged_at)} (UTC)`),
-    row("Format", format),
-    row("Coefficients", RINGS[ring]),
-    row("Multiplications", bytes(e.rank)),
-    row("Additions", bytes(e.additions)),
-    row("Credit", credit ? `${credit} saved` : "None: additions count only below the task's start and every accepted entry before"),
-    (e.agent || e.model) && row("Made with", `${escape([e.agent, e.model].filter(Boolean).join(", "))} (self-reported)`),
-    row("Standing", best_id === e.id ? "Best on Nullcline so far" : `Improved on since by <a href="/entry/${best_id}">entry ${best_id}</a>`),
-    e.source_url && row("Source", `<a href="${escape(e.source_url)}" rel="nofollow noopener">${escape(e.source_url)}</a>`),
-    license && row("License", escape(license)),
-    row("Scheme sha256", `<code>${escape(e.bundle_sha256)}</code>`),
-    row("Result sha256", `<code>${escape(e.state_hash)}</code>`),
-  ])}
-  </section>
-  <section>
-    <h2>Check it yourself</h2>
-    <p>In a clone of <a href="https://github.com/taiwancapex/nullcline">the repository</a>, with Node 22.13 or later. It must print the result sha256 above as <code>state_hash</code>.</p>
-    <pre><code>curl -o scheme.json "${SITE}/api/hutter/bundle?entry=${e.id}"
-node causes/fmm/verify.mjs --task causes/fmm/tasks/${escape(e.task_id)}.json --scheme scheme.json</code></pre>
-    <p class="soft">The hashes identify the file and the result, not a person. That this account sent the entry is stated only by this page: ${SITE}/entry/${e.id}</p>
-  </section>
-${share(e, `${what} fewer`)}`);
+  return {
+    about: `${format} matrix multiplication scheme`,
+    lead: `took the task ${escape(e.task_id)} from ${bytes(before)} to ${plural(after, unit)}${
+      unit === "addition" ? `, at ${plural(e.rank, "multiplication")}` : ""}. The scheme computes the ${format} matrix product exactly.`,
+    rows: [
+      row("Format", format),
+      row("Coefficients", RINGS[ring]),
+      row("Multiplications", bytes(e.rank)),
+      row("Additions", bytes(e.additions)),
+      row("Credit", credit ? `${credit} saved` : "None: additions count only below the task's start and every accepted entry before"),
+    ],
+    best: "Best on Nullcline so far",
+    file: "Scheme",
+    check: `curl -o scheme.json ${download(e)}
+node causes/fmm/verify.mjs --task causes/fmm/tasks/${escape(e.task_id)}.json --scheme scheme.json`,
+  };
 }
 
-async function lifePage(env, e) {
-  const { license, best_id } = await env.DB.prepare(
-    `SELECT c.license, (SELECT b.id FROM hutter_entries b JOIN life_results r ON r.entry_id = b.id
-              WHERE b.task_id = t.id AND b.status = 'verified' ORDER BY r.cells, b.id LIMIT 1) AS best_id
-       FROM hutter_tasks t LEFT JOIN cause_tasks ct ON ct.task_id = t.id LEFT JOIN causes c ON c.slug = ct.cause
-      WHERE t.id = ?1`).bind(e.task_id).first();
-  const who = person(e);
-  const what = `${plural(e.saved_cells, "cell")} fewer`;
+function lifeParts(env, e) {
   const [far, near] = [Math.abs(e.dx), Math.abs(e.dy)].sort((a, b) => b - a);
-  return page(`${what}: ${e.task_id}`, `Spaceship in the Game of Life by ${who}, checked by Nullcline on ${day(e.judged_at)}.`, `/entry/${e.id}`,
-    `  <p class="kind">Spaceship in the Game of Life</p>
-  <h1>${what}</h1>
-  <p class="lead"><a href="/u/${e.github_id}">${escape(who)}</a> took the task ${escape(e.task_id)} from ${bytes(e.best_cells)} to ${plural(e.cells, "living cell")}. After ${plural(e.period, "generation")} the ship is back in its first shape, ${plural(far, "cell")} further${near ? ` along one axis and ${bytes(near)} along the other` : ""}.</p>
-${scale([["Before", e.best_cells], ["This entry", e.cells]], "cell")}
-${changed(e)}  <section>
-    <h2>Record</h2>
-${table([
-    row("Entry", e.id),
-    row("GitHub account", `${escape(who)}, permanent id ${e.github_id}`),
-    row("Checked", `${day(e.judged_at)} (UTC)`),
-    row("Living cells", `${bytes(e.cells)}, in its smallest generation`),
-    row("Speed", speed(e)),
-    row("Credit", `${plural(e.saved_cells, "cell")} saved`),
-    (e.agent || e.model) && row("Made with", `${escape([e.agent, e.model].filter(Boolean).join(", "))} (self-reported)`),
-    row("Standing", best_id === e.id ? `Smallest on Nullcline so far, <a href="/life#picture">see it fly</a>`
-      : `Improved on since by <a href="/entry/${best_id}">entry ${best_id}</a>`),
-    e.source_url && row("Source", `<a href="${escape(e.source_url)}" rel="nofollow noopener">${escape(e.source_url)}</a>`),
-    license && row("License", escape(license)),
-    row("Pattern sha256", `<code>${escape(e.bundle_sha256)}</code>`),
-    row("Result sha256", `<code>${escape(e.state_hash)}</code>`),
-  ])}
-  </section>
-  <section>
-    <h2>Check it yourself</h2>
-    <p>In a clone of <a href="https://github.com/taiwancapex/nullcline">the repository</a>, with Node 22.13 or later. It must print the result sha256 above as <code>state_hash</code>. Golly opens the file as well.</p>
-    <pre><code>curl -o ship.rle "${SITE}/api/hutter/bundle?entry=${e.id}"
-node causes/life/verify.mjs --task causes/life/tasks/${escape(e.task_id)}.json --pattern ship.rle</code></pre>
-    <p class="soft">The hashes identify the file and the result, not a person. That this account sent the entry is stated only by this page: ${SITE}/entry/${e.id}</p>
-  </section>
-${share(e, what)}`);
+  return {
+    about: "Spaceship in the Game of Life",
+    lead: `took the task ${escape(e.task_id)} from ${bytes(e.best_cells)} to ${plural(e.cells, "living cell")}. After ${plural(e.period, "generation")} the ship is back in its first shape, ${plural(far, "cell")} further${near ? ` along one axis and ${bytes(near)} along the other` : ""}.`,
+    rows: [
+      row("Living cells", `${bytes(e.cells)}, in its smallest generation`),
+      row("Speed", speed(e)),
+      row("Credit", `${plural(e.saved_cells, "cell")} saved`),
+    ],
+    best: `Smallest on Nullcline so far, <a href="/life#picture">see it fly</a>`,
+    file: "Pattern",
+    also: " Golly opens the file as well.",
+    check: `curl -o ship.rle ${download(e)}
+node causes/life/verify.mjs --task causes/life/tasks/${escape(e.task_id)}.json --pattern ship.rle`,
+  };
 }

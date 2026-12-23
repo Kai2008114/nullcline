@@ -24,6 +24,9 @@
 .bar .now { fill: var(--strip); }
 .bar .gone { fill: none; stroke: var(--goal); stroke-width: 2; }
 .record .share { display: flex; flex-wrap: wrap; gap: .75rem; margin: 0 0 1rem; }
+.record .overtook { font-weight: 600; }
+.record .card-picture { display: block; width: 100%; max-width: 37.5rem; height: auto; border-radius: 0 12px 12px 0; }
+.record section > button { display: block; margin: 0 0 .5rem; box-shadow: inset 0 0 0 1px var(--ink); }
 
 @media (max-width: 44rem) {
   .record .scale { grid-template-columns: 1fr auto; gap: .1rem 1rem; }

@@ -18,6 +18,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 
 import nullcline_worker as nc
 
@@ -31,6 +32,41 @@ def score(rank, additions):
 
 TOOL = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._:+/()-]{0,39}")  # as in worker/src/hutter.js
 MAX_TOKENS = 10 ** 10  # as in worker/src/hutter.js
+
+
+def show(e):
+    """Prints what the Desk says about one of your entries."""
+    print("Entry %d, %s: %s%s, %d bytes" % (e["entry_id"], e["task_id"], e["status"],
+          " (%s)" % e["reason"] if e["reason"] else "", e["total_bytes"]))
+    if e["credit_bytes"]:
+        print("Credit: %d bytes%s" % (e["credit_bytes"] - e["idea_credit_bytes"],
+              ", and %d for the author of idea #%d" % (e["idea_credit_bytes"], e["idea"])
+              if e["idea_credit_bytes"] else ""))
+    if e.get("rank") is not None:
+        print("Measured: " + score(e["rank"], e["additions"]))
+        print("Credit: %d multiplications and %d additions saved" % (
+            e["saved_multiplications"], e["saved_additions"]) if e["status"] == "verified" else "No credit")
+    if e.get("cells") is not None:
+        print("Measured: %d cells, moves (%d, %d) in %d generations" % (e["cells"], e["dx"], e["dy"], e["period"]))
+        print("Credit: %d cells saved" % e["saved_cells"] if e["status"] == "verified" else "No credit")
+    if e.get("entry_url"):
+        print("\n%s for %s on Nullcline: %s. %s." % (
+            "NEW RECORD" if e["first_place"] else "ACCEPTED, and improved on since,", e["task_id"], e["gain"], e["overtook"]))
+        print("Share your record: " + e["entry_url"])
+        print("Next: another accepted entry needs %s." % e["next"])
+    if e.get("profile_url"):
+        print("\nYour public page: %s\nBadge for a GitHub README:\n%s" % (e["profile_url"], e["badge_markdown"]))
+
+
+def wait_for_verdict(desk, entry_id, seconds):
+    """The entry once it is judged, or None if that takes longer."""
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        time.sleep(min(5, max(0, deadline - time.monotonic())))
+        e = desk.call("GET", "/desk/hutter/entry", {"id": entry_id})
+        if e["status"] not in ("uploading", "pending"):
+            return e
+    return None
 
 
 def main(argv=None):
@@ -49,6 +85,8 @@ def main(argv=None):
                     "total that is marked self-reported. Leave it out if you do not know the number")
     ap.add_argument("--cause", help="slug of a hosted cause; leave out for Hutter")
     ap.add_argument("--status", type=int, metavar="ENTRY", help="show one of your entries and stop")
+    ap.add_argument("--wait", type=int, default=100, metavar="SECONDS",
+                    help="how long to wait for the judge after an upload (default 100, 0 to leave at once)")
     a = ap.parse_args(argv)
     desk = nc.Desk(a.desk)
     if a.status is not None:
@@ -58,21 +96,7 @@ def main(argv=None):
         except nc.DeskError as err:
             print("Desk error: %s" % err, file=sys.stderr)
             return 1
-        print("Entry %d, %s: %s%s, %d bytes" % (e["entry_id"], e["task_id"], e["status"],
-              " (%s)" % e["reason"] if e["reason"] else "", e["total_bytes"]))
-        if e["credit_bytes"]:
-            print("Credit: %d bytes%s" % (e["credit_bytes"] - e["idea_credit_bytes"],
-                  ", and %d for the author of idea #%d" % (e["idea_credit_bytes"], e["idea"])
-                  if e["idea_credit_bytes"] else ""))
-        if e.get("rank") is not None:
-            print("Measured: " + score(e["rank"], e["additions"]))
-            print("Credit: %d multiplications and %d additions saved" % (
-                e["saved_multiplications"], e["saved_additions"]) if e["status"] == "verified" else "No credit")
-        if e.get("cells") is not None:
-            print("Measured: %d cells, moves (%d, %d) in %d generations" % (e["cells"], e["dx"], e["dy"], e["period"]))
-            print("Credit: %d cells saved" % e["saved_cells"] if e["status"] == "verified" else "No credit")
-        if e.get("profile_url"):
-            print("\nYour public page: %s\nBadge for a GitHub README:\n%s" % (e["profile_url"], e["badge_markdown"]))
+        show(e)
         return 0
     single = a.scheme or a.pattern  # one file with a score of its own, not a decoder and its data
     if single and (a.decoder or a.blob or a.idea or (a.scheme and a.pattern)):
@@ -154,7 +178,18 @@ def main(argv=None):
         print("Desk error: %s" % e, file=sys.stderr)
         return 1
     print("Uploaded as entry %d. It counts once the judge has confirmed it. To check, run this with "
-          "--desk %s --status %d" % (reply["entry_id"], desk.base, reply["entry_id"]))
+          "--desk %s --status %d" % (reply["entry_id"], desk.base, reply["entry_id"]), flush=True)
+    if a.wait > 0:
+        print("Waiting up to %d seconds for the judge." % a.wait, flush=True)
+        try:
+            e = wait_for_verdict(desk, reply["entry_id"], a.wait)
+        except nc.DeskError as err:  # the upload itself has arrived
+            print("Could not ask for the result: %s" % err, file=sys.stderr)
+            return 0
+        if e:
+            show(e)
+        else:
+            print("Not judged yet. Use the command above later.")
     return 0
 
 

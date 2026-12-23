@@ -24,6 +24,8 @@ Read `README.md` first for what the API and the scoring do.
 | `causes/README.md`, `worker/public/cause.js` | Hosted causes: a folder with `cause.json` and tasks; they share the `hutter_*` tables and judge |
 | `worker/figures.mjs`, `worker/public/climate/bits.js` | The picture on a hosted cause's page. `bits.json` was measured by both encoders with a counter added; the counter is not in the repository |
 | `worker/src/records.js`, `worker/public/records.css` | `/u/<github_id>`, `/entry/<id>` and the SVG badges, which are written to the public bucket |
+| `worker/src/card.js`, `worker/card_font.py` | `/entry/<id>.png`, the picture of a link to a record: a PNG drawn by hand, with letters from `card-font.bin`, which the script writes from the site's fonts |
+| `worker/public/holder.js` | Who holds the record of a page's main task, and timeline entries for records that `notes.json` does not describe yet |
 | `causes/hutter/` | Cause #1. `verify.mjs` checks L1 submissions, `run-decoder.mjs` is its sandboxed child, `judge.mjs` works off the Desk's queue; spec in its README |
 | `causes/hutter/warmups.mjs`, `causes/hutter/starter/` | Target files of the warm-up tasks; a Rust decoder to start from |
 | `causes/climate/` | Hosted cause: pack NOAA's USHCN records. `baseline/` is also the frozen copy of the data; `rebuild.mjs` writes the target; checked by `tests/test_climate.mjs` |
@@ -135,7 +137,9 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
 - A published task file never changes; make a new id, then run `node worker/seed_hutter.mjs`.
 - The handle always comes from the session token. A client-supplied `handle` is only
   compared against it.
-- A new best entry of any cause needs a note in plain words in `causes/<slug>/notes.json`, then `node worker/seed_hutter.mjs`: it
+- `/entry/<id>` allows one inline script by its hash, for the copy buttons. Say "first place" there, never "record" of the
+  world: the order is Nullcline's own.
+- A new best entry of any cause shows up on its page by itself, with numbers only. It still needs a note in plain words in `causes/<slug>/notes.json`, then `node worker/seed_hutter.mjs`: it
   writes the timeline of the page and `worker/src/notes.js`, which `/entry/<id>` shows. Notes are found by `bundle_sha256`,
   because entry numbers differ in every database. Hutter's dead ends stay in `site.json`; other causes have theirs in `notes.json`.
 - `next.js` writes the line "what helps most now" from public numbers. It may say what is open, never what is easy.

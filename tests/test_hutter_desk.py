@@ -2,6 +2,7 @@
 """Hutter and scheme uploads, judging and credit against a real local Worker:
 python tests/test_hutter_desk.py   (about 3 minutes; needs Node 24 and wrangler 4)
 """
+import base64
 import hashlib
 import html
 import http.client
@@ -9,6 +10,7 @@ import json
 import os
 import re
 import sqlite3
+import struct
 import subprocess
 import sys
 import tempfile
@@ -17,6 +19,7 @@ import unittest
 import urllib.error
 import urllib.parse
 import urllib.request
+import zlib
 from xml.etree import ElementTree
 
 import test_e2e as e2e
@@ -199,6 +202,7 @@ class HutterDesk(HutterBase, unittest.TestCase):
         self.judge()
         self.accept("dan", self.decoder, b"A" * 400)
         self.judge()
+        self.check_overtaking(first)
         board = {r["handle"]: r["credit_bytes"] for r in self.call("GET", "/api/hutter")[1]["leaderboard"]}
         self.assertEqual(board, {"alice": credit, "carol": 128,
                                  "dan": 2 * (total - 64 - len(self.decoder) - 400)})
@@ -223,6 +227,48 @@ class HutterDesk(HutterBase, unittest.TestCase):
         with open(path, encoding="utf-8") as f:
             return ElementTree.fromstring(f.read()).get("aria-label")
 
+    def check_overtaking(self, first):
+        """alice was first, then carol, then dan."""
+        carol, dan = [h["entry_id"] for h in self.call("GET", "/api/hutter")[1]["history"][-2:]]
+        got = self.entry("dan", dan)
+        best = got["total_bytes"]
+        self.assertEqual((got["first_place"], got["overtook"], got["entry_url"], got["next"]),
+                         (True, "Took first place from @carol", "https://nullcline.taiwancapex.com/entry/%d" % dan,
+                          "at most %d bytes" % (best - 64)))
+        self.assertFalse(self.entry("carol", carol)["first_place"])
+        html = self.page("/entry/%d" % dan)[2]
+        for text in ('Took first place from <a href="/entry/%d">@carol</a>.' % carol, "First place now", "Widen the lead",
+                     "fewer than at the start of the task", "Nobody has an accepted entry for warmup-fixture yet"):
+            self.assertIn(text, html)
+        html = self.page("/entry/%d" % carol)[2]
+        for text in ("64 bytes smaller", "Take first place", '<a href="/entry/%d">Entry %d</a> holds it now' % (dan, dan)):
+            self.assertIn(text, html)
+        shown = self.status_text("dan", dan)
+        for text in ("NEW RECORD for fixture-fill on Nullcline: %s. Took first place from @carol." % got["gain"],
+                     "/entry/%d" % dan, "needs at most %d bytes" % (best - 64)):
+            self.assertIn(text, shown)
+        self.assertIn("improved on since", self.status_text("alice", first))
+
+    def check_picture(self, entry_id, hidden):
+        """The preview picture is a sound PNG of the size that the page names."""
+        with urllib.request.urlopen("%s/entry/%d.png" % (self.base, entry_id), timeout=30) as r:
+            self.assertEqual((r.headers["content-type"], r.headers["x-content-type-options"]), ("image/png", "nosniff"))
+            data = r.read()
+        self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
+        chunks, at = {}, 8
+        while at < len(data):
+            size = int.from_bytes(data[at:at + 4], "big")
+            body = data[at + 4:at + 8 + size]
+            self.assertEqual(zlib.crc32(body), int.from_bytes(data[at + 8 + size:at + 12 + size], "big"))
+            chunks[body[:4]] = body[4:]
+            at += size + 12
+        self.assertEqual(chunks[b"IHDR"], struct.pack(">II5B", 1200, 630, 8, 3, 0, 0, 0))
+        rows = zlib.decompress(chunks[b"IDAT"])
+        self.assertEqual(len(rows), 1201 * 630)
+        self.assertGreater(len(set(rows)), 30)  # letters in three colours
+        for path in ["/entry/%d.png" % n for n in hidden] + ["/entry/0.png", "/entry/.png", "/entry/%d.pngx" % entry_id]:
+            self.assertEqual(self.page(path)[0], 404, path)
+
     def check_records(self, first, hidden, total):
         saved = 1000 - total
         status, _, html = self.page("/entry/%d" % first)
@@ -234,8 +280,16 @@ class HutterDesk(HutterBase, unittest.TestCase):
                      # The first entry has one bar for what was before it, and nobody has described it.
                      'width="%.3f%%" height="100%%"/><rect class="gone"' % (total / 10),
                      "%.2f%% fewer bytes in this step" % (saved / 10),
+                     "First accepted entry of this task.", "First place now", "/badge/1.svg)]",
+                     '<meta property="og:image" content="https://nullcline.taiwancapex.com/entry/%d.png">' % first,
                      "https://x.com/intent/post?text=", "https://news.ycombinator.com/submitlink?u="):
             self.assertIn(text, html)
+        self.check_picture(first, hidden)
+        # The policy names the page's one script by its hash.
+        with urllib.request.urlopen("%s/entry/%d" % (self.base, first), timeout=30) as r:
+            policy = r.headers["content-security-policy"]
+        script = re.search(r"<script>(.*?)</script>", html, re.S).group(1)
+        self.assertIn("script-src 'sha256-%s';" % base64.b64encode(hashlib.sha256(script.encode()).digest()).decode(), policy)
         self.assertNotIn("Start of the task", html)
         self.assertNotIn("What changed", html)
         self.assertNotIn("style=", html)  # the page's policy would block it
@@ -372,7 +426,7 @@ class HutterDesk(HutterBase, unittest.TestCase):
 
             def run(blob, task="fixture-fill", source=("--source-url", SOURCE)):
                 r = subprocess.run(
-                    [sys.executable, SUBMIT, "--desk", self.base, "--task", task, *source,
+                    [sys.executable, SUBMIT, "--desk", self.base, "--wait", "0", "--task", task, *source,
                      "--decoder", paths["d.wasm"], "--blob", paths[blob]], timeout=100,
                     env=dict(os.environ, NULLCLINE_CREDENTIALS=creds),
                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -447,6 +501,32 @@ class HutterDesk(HutterBase, unittest.TestCase):
         self.assertEqual(self.raw("GET", "/api/hutter/bundle?entry=%d" % first)[0], 404)
         self.assertEqual((after["entries"], after["history"]), (before["entries"], before["history"]))
         self.assertEqual(self.upload("mallory", self.decoder, b"A", source="")[1]["error"], "bad_source_url")
+
+    def test_j_submit_client_waits_for_the_judge(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = [os.path.join(tmp, n) for n in ("credentials.json", "d.wasm", "one", "two")]
+            for path, data in zip(paths, (json.dumps({self.base: e2e.token_for("zoe")}).encode(), self.decoder, b"A" * 3, b"A" * 2)):
+                with open(path, "wb") as f:
+                    f.write(data)
+
+            def start(blob, seconds):
+                return subprocess.Popen(
+                    [sys.executable, SUBMIT, "--desk", self.base, "--task", "warmup-fixture", "--decoder", paths[1], "--blob", blob,
+                     "--wait", seconds], env=dict(os.environ, NULLCLINE_CREDENTIALS=paths[0]), stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT)
+            with start(paths[2], "1") as client:
+                out = client.communicate(timeout=100)[0].decode("utf-8", "replace")
+            self.assertEqual(client.returncode, 0, out)
+            self.assertIn("Not judged yet", out)
+            with start(paths[3], "60") as client:
+                for line in client.stdout:
+                    if b"Waiting up to 60 seconds" in line:
+                        break
+                self.judge()
+                out = client.communicate(timeout=100)[0].decode("utf-8", "replace")
+            self.assertEqual(client.returncode, 0, out)
+            self.assertIn("warmup-fixture: verified", out)
+            self.assertNotIn("NEW RECORD", out)  # a warm-up has no public record
 
     def test_g_pages_and_public_copy(self):
         for path, kind, text in (("/", "text/html", b"Nullcline"), ("/hutter", "text/html", b"join.txt"),
@@ -879,7 +959,7 @@ class SchemeDesk(HutterBase, unittest.TestCase):
                 path = os.path.join(tmp, name)
                 with open(path, "wb") as f:
                     f.write(self.schemes[name])
-                r = subprocess.run([sys.executable, SUBMIT, "--desk", self.base, "--cause", "schemes", "--task", task,
+                r = subprocess.run([sys.executable, SUBMIT, "--desk", self.base, "--wait", "0", "--cause", "schemes", "--task", task,
                                     "--scheme", path, *more], timeout=100, env=dict(os.environ, NULLCLINE_CREDENTIALS=creds),
                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
                 return r.returncode, r.stdout.decode("utf-8", "replace")
@@ -1043,7 +1123,7 @@ class LifeDesk(HutterBase, unittest.TestCase):
             def submit(body, task, *extra):
                 with open(path, "wb") as f:
                     f.write(body)
-                r = subprocess.run([sys.executable, SUBMIT, "--desk", self.base, "--cause", "ships", "--task", task,
+                r = subprocess.run([sys.executable, SUBMIT, "--desk", self.base, "--wait", "0", "--cause", "ships", "--task", task,
                                     *(extra or ("--pattern", path))], timeout=100, env=dict(os.environ, NULLCLINE_CREDENTIALS=creds),
                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
                 return r.returncode, r.stdout.decode("utf-8", "replace")
@@ -1300,7 +1380,7 @@ class Generator(unittest.TestCase):
         self.assertNotIn("scheme_tasks", out["seed_hutter.sql"])
 
     def test_notes_become_a_timeline(self):
-        step = {"entry": 7, "bundle_sha256": "a" * 64, "date": "2027-01-02", "title": "Up <1>", "text": ["Why"]}
+        step = {"entry": 7, "by": "h", "bundle_sha256": "a" * 64, "date": "2027-01-02", "title": "Up <1>", "text": ["Why"]}
         dead = {"title": "No & no", "text": "T", "source": "https://example.com/x", "by": "h", "date": "2027-01-02"}
         code, out = self.build(self.CAUSE, TASK, notes={"progress": [step], "dead_ends": [dead]})
         self.assertEqual(code, 0)
@@ -1308,8 +1388,9 @@ class Generator(unittest.TestCase):
         self.assertIn('<a href="/entry/7">Up &lt;1&gt;</a>', page)
         self.assertLess(page.index("Up &lt;1&gt;"), page.index("No &amp; no"))
         self.assertIn('<li id="dead-ends">', page)
+        self.assertIn('New best by <a href="https://github.com/h"', page)
         self.assertIn("causes/demo/notes.json", out["join.txt"])
-        for bad in ({"progress": [dict(step, bundle_sha256="x")]}, {"progress": [dict(step, text="Why")]},
+        for bad in ({"progress": [dict(step, bundle_sha256="x")]}, {"progress": [dict(step, text="Why")]}, {"progress": [dict(step, by="<b>")]},
                     {"dead_ends": [dict(dead, source="javascript:x")]}, {"dead_ends": [dict(dead, by="a b")]}, {"other": []}):
             self.assertNotEqual(self.build(self.CAUSE, TASK, notes=bad)[0], 0, bad)
         self.assertNotIn("timeline", self.build(self.CAUSE, TASK)[1]["demo.html"])

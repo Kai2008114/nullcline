@@ -23,6 +23,7 @@
 <link rel="preconnect" href="https://nullcline-live.taiwancapex.com" crossorigin>
 <link rel="modulepreload" href="/common.js">
 <link rel="modulepreload" href="/next.js">
+<link rel="modulepreload" href="/holder.js">
 <link rel="modulepreload" href="/hutter/tracks.js">
 <link rel="modulepreload" href="/climate/bits.js">
 <script src="/cause.js" type="module"></script>
@@ -42,6 +43,10 @@
   <h1>Pack a century of US temperatures</h1>
   <p class="lead">Restore 16.4 MB of monthly temperature records from 1,218 US weather stations exactly, from as few bytes as possible. The records are NOAA's public USHCN v2.5 data, unadjusted. This is a compression task, not a forecast.</p>
   <p class="soft">Hosted by <a href="https://github.com/taiwancapex" rel="nofollow noopener">@taiwancapex</a>. Accepted work is published under MIT.</p>
+  <div class="holder">
+    <h2>Record holder</h2>
+    <div id="holder"><p class="who">–</p><p>Loading</p></div>
+  </div>
   <dl class="stats" aria-label="This cause now">
     <div><dt>Tasks</dt><dd id="kpi-tasks">–</dd><dd class="soft" id="kpi-untouched">Loading live numbers</dd></div>
     <div><dt>Bytes saved</dt><dd id="kpi-gain">–</dd><dd class="soft" id="kpi-best">against the starting files</dd></div>
@@ -99,9 +104,10 @@
   <section id="progress">
     <h2>Progress and dead ends</h2>
     <p>A filled dot is an accepted entry that set a new best. An open dot is a route that was tried and did not help, so nobody has to repeat it. A dead end earns no credit.</p>
+    <ol class="timeline new" id="new-steps" hidden></ol>
     <ol class="timeline">
       <li class="step">
-        <p class="soft"><time datetime="2026-12-23">2026-12-23</time> · New best</p>
+        <p class="soft"><time datetime="2026-12-23">2026-12-23</time> · New best by <a href="https://github.com/taiwancapex" rel="nofollow noopener">@taiwancapex</a></p>
         <h3><a href="/entry/3">First step: 30.9% smaller</a></h3>
         <p>The starting file guesses each month from the station's own past. This entry also looks at the other stations: a warm month is usually warm for the whole neighbourhood, so what the 32 nearest stations measured in the same month says a lot about the next one.</p>
         <p>It keeps learning, station by station, how far to trust each neighbour. The unpacking program grew from 2,544 to 13,425 bytes, but the data shrank from 1,996,147 to 1,368,155.</p>

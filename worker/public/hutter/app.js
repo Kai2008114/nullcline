@@ -4,6 +4,7 @@ import {
   utc, waiting, warmupSolvers, when,
 } from "/common.js";
 import { hutterMove, showMove } from "/next.js";
+import { showHolder, showNewSteps } from "/holder.js";
 import { TRACKS, recommend } from "/hutter/tracks.js";
 
 const MIN_GAIN = 64; // as in worker/src/hutter.js
@@ -279,6 +280,8 @@ function drawLive(data) {
   if (!task) return;
   const history = data.history.filter((h) => h.task_id === task.id);
   drawTracks(task, history);
+  showHolder($("holder"), task, history);
+  showNewSteps($("new-steps"), task, history);
   const saved = savedBytes(task);
   $("kpi-best").textContent = bytes(task.best_bytes);
   countUp($("kpi-saved"), saved);
