@@ -1,5 +1,5 @@
 // Answers to look at and to start from. None of them is a record; check.js checks each of them.
-import { primes } from "./check.js";
+import { BREMNER, primes } from "./check.js";
 
 // Paley's construction: a Hadamard matrix of order q + 1 for a prime q that leaves 3 when divided by 4.
 export function paley(q) {
@@ -75,11 +75,18 @@ export const POINTS = [
   [1000000000000000, 0], [587918049874584, 0],
 ];
 
+// Three colours on four vertices: each perfect matching of K4 has one colour, weight 1.
+export const K4 = [[0, 1, 0, 0, 1], [2, 3, 0, 0, 1], [0, 2, 1, 1, 1], [1, 3, 1, 1, 1], [0, 3, 2, 2, 1], [1, 2, 2, 2, 1]];
+// Two colours on six vertices: a hexagon, whose two perfect matchings have one colour each.
+export const HEXAGON = [[0, 1, 0, 0, 1], [2, 3, 0, 0, 1], [4, 5, 0, 0, 1], [1, 2, 1, 1, 1], [3, 4, 1, 1, 1], [5, 0, 1, 1, 1]];
+
 export const EXAMPLES = {
   hadamard: () => ({ rows: paley(83) }),
   primes: () => ({ n: 100, lines: HUNDRED }),
   sorting: () => ({ n: 13, comparators: THIRTEEN.flat() }),
   circles: () => ({ points: POINTS }),
+  magic: () => ({ enigma: "1", rows: BREMNER }),
+  krenn: () => ({ n: 4, edges: K4 }),
 };
 // Where a search for a record can start.
-export const STARTS = { ...EXAMPLES, hadamard: () => ({ rows: trimmed() }), primes: () => ({ n: 2000, lines: greedy(2000) }) };
+export const STARTS = { ...EXAMPLES, hadamard: () => ({ rows: trimmed() }), primes: () => ({ n: 2000, lines: greedy(2000) }), krenn: () => ({ n: 6, field: [1, 0, 1], edges: HEXAGON }) };

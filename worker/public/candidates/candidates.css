@@ -34,3 +34,13 @@
 @media (max-width: 44rem) {
   .wall { grid-template-columns: minmax(0, 1fr); margin-top: 2.5rem; }
 }
+.cell rect { fill: var(--sheet); stroke: var(--line); }
+.cell text { fill: var(--ink); font: 600 34px "Space Grotesk", "Space Grotesk Fallback", sans-serif; }
+.cell.square rect { fill: var(--strip); stroke: none; }
+.cell.square text { fill: var(--page); }
+.cell:not(.square) text { font-size: 27px; }
+.vertex { fill: var(--page); stroke: var(--ink); stroke-width: 3; }
+:is(.edge-one, .edge-two, .edge-three) { fill: none; stroke-width: 7; stroke-linecap: round; }
+.edge-one { stroke: var(--strip); }
+.edge-two { stroke: var(--ink); }
+.edge-three { stroke: var(--strip); stroke-width: 5; stroke-dasharray: 4 14; }
