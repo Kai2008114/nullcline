@@ -172,6 +172,9 @@ tr.skeleton td { height: 4.2rem; vertical-align: middle; }
 .next strong::after { content: ": "; }
 .next a { margin-left: .5rem; font-weight: 600; }
 .moves { margin-top: 2.5rem; }
+.totals { margin-top: 2.5rem; }
+.totals h2 { font-size: 1.15rem; margin: 0 0 .5rem; }
+.totals .stats { margin-top: 0; }
 .moves h2 { font-size: 1.15rem; margin: 0 0 .5rem; }
 .moves .next { display: grid; grid-template-columns: 8rem minmax(0, 1fr) auto; gap: 0 1rem; min-height: 3.2rem; margin: 0; border-width: 1px 0 0; padding: .7rem 0; }
 .moves .next:last-child { border-bottom-width: 1px; }
