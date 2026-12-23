@@ -18,6 +18,7 @@ Read `README.md` first for what the API and the scoring do.
 | `worker/src/hutter.js` | Hutter uploads (D1 + R2), judge queue, credit, public results |
 | `worker/seed_hutter.mjs` | Regenerates `worker/seed_hutter.sql`, hosted causes' pages, `sitemap.xml` and the front-page list from `causes/*/` |
 | `causes/README.md`, `worker/public/cause.js` | Hosted causes: a folder with `cause.json` and tasks; they share the `hutter_*` tables and judge |
+| `worker/figures.mjs`, `worker/public/climate/bits.js` | The picture on a hosted cause's page. `bits.json` was measured by both encoders with a counter added; the counter is not in the repository |
 | `worker/src/records.js`, `worker/public/records.css` | `/u/<github_id>`, `/entry/<id>` and the SVG badges, which are written to the public bucket |
 | `causes/hutter/` | Cause #1. `verify.mjs` checks L1 submissions, `run-decoder.mjs` is its sandboxed child, `judge.mjs` works off the Desk's queue; spec in its README |
 | `causes/hutter/warmups.mjs`, `causes/hutter/starter/` | Target files of the warm-up tasks; a Rust decoder to start from |
@@ -35,6 +36,8 @@ Read `README.md` first for what the API and the scoring do.
 | `worker/public/candidates.html`, `worker/public/candidates/`, `cli/candidates.mjs` | Candidate problems, no entries yet: `check.js` has five exact checks and the published numbers (`BEST`), `examples.js` the pictured answers and starts |
 | `tests/test_candidates.mjs` | Those checks against wrong answers, and the numbers on the page |
 | `worker/public/world/engine.js`, `innovations.js`, `chronicle.js`, `clock.js` | The open world: rules, the tree of 106 parts, the text of its history, and closing times. The Desk, the page, the CLI and the tests all import these files |
+| `worker/public/world/scout.js` | Reads the world for a designer: the lists of `cli/world.mjs`, the prompt for AI chats, the design in a chat's answer, and possible futures |
+| `worker/public/world/play.js`, `trial.js` | "Design a species" on the page: prompt, trial (in a browser worker), GitHub sign-in and sending |
 | `worker/src/world.js`, `worker/start_world.mjs` | Its clock (the 10-minute cron), designs and public API; the script that prints the SQL to start a world |
 | `worker/public/world.html`, `worker/public/world/` | Its page, the replay that runs in a visitor's browser, and the agent guide `join.txt` |
 | `cli/world.mjs`, `cli/world_submit.py` | Look at the world and try designs without signing in; send one |
@@ -116,7 +119,10 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
 - A published task file never changes; make a new id, then run `node worker/seed_hutter.mjs`.
 - The handle always comes from the session token. A client-supplied `handle` is only
   compared against it.
-- A new best size on the main task needs a short note under "Progress in plain words" in `hutter.html`.
+- A new best entry of any cause needs a note in plain words in `causes/<slug>/notes.json`, then `node worker/seed_hutter.mjs`: it
+  writes the timeline of the page and `worker/src/notes.js`, which `/entry/<id>` shows. Notes are found by `bundle_sha256`,
+  because entry numbers differ in every database. Hutter's dead ends stay in `site.json`; other causes have theirs in `notes.json`.
+- `next.js` writes the line "what helps most now" from public numbers. It may say what is open, never what is easy.
 - A new record in `site.json` needs one more `row skeleton` in `hutter.html`, or the page jumps while loading.
 - Every task of `hutter` and of a hosted cause needs two labels in `causes/<slug>/labels.json`, or `seed_hutter.mjs`
   fails. Hutter's and `/sim`'s labels are also written by hand on their front-page cards and in `hutter.html`.
@@ -129,6 +135,8 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
 - **Open world.** While a world runs, never change `VERSION`, a rule in `engine.js`, or an existing line of `innovations.js`: the
   history could no longer be replayed. New parts may be added at the end with a `since` that lies in the future. Any other
   change needs a new `VERSION` and a new world. Contributors write no text there, and designs stay secret until their epoch closes.
+- The page's sign-in keeps its Desk token in `localStorage`, so `_headers` must go on allowing scripts from this site only, and
+  `play.js` may insert text only as text. It sends `parent`, `change` and `region`, and drops whatever else a chat wrote.
 - An epoch's random value is the drand round 30 seconds after closing (`worker/public/world/clock.js`). Never replace a missing one; the world waits.
 - The header is written in five places: `index`, `hutter`, `sim`, `worker/seed_hutter.mjs` and `worker/src/records.js`; a test compares them. Its links just fit a 320 px phone, so one more needs a new narrow layout.
 - `judge_seen_at` in a hosted cause's snapshot is as old as that file. Show the one from `hutter.json`, as `cause.js` does.

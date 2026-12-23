@@ -31,7 +31,7 @@ not forecasts about Mars settlers or real oceans.**
 | `causes/fmm/` | Fast matrix multiplication cause: verifier and tasks |
 | `worker/public/old-blue/engine.js`, `cli/old_blue.mjs` | Old Blue: how often a population with few founders lasts. A finished map that anyone can compute again |
 | `worker/public/candidates/check.js`, `cli/candidates.mjs` | Five candidate problems with exact checks. They take no entries yet |
-| `worker/public/world/engine.js`, `cli/world.mjs` | The open world: a fictional planet that goes on by one epoch at a time, and the tool to try a design for it. A trial |
+| `worker/public/world/engine.js`, `cli/world.mjs` | The open world: a fictional planet that goes on by one epoch at a time, and the tool to try a design for it. A trial. `/world` can also be played without a terminal: copy a prompt into any AI chat, paste the answer, try it in the browser and send it |
 | `tests/test_e2e.py` | End-to-end tests against a local Worker |
 
 ## Run a simulation
@@ -80,6 +80,7 @@ python cli/nullcline_worker.py --desk http://127.0.0.1:8787 --handle mygithub --
 The first run signs you in: it prints a GitHub URL and a one-time code. The app
 requests no permissions. The Desk stores only your public GitHub id and login,
 and keeps the hash of its own 30-day token. `--logout` ends all your sessions on that desk.
+`/world` uses the same sign-in and keeps its token in the browser's local storage.
 
 ### GitHub sign-in setup (desk operators)
 

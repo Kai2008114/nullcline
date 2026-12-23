@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { INNOVATIONS, REGIONS, World, cost, design, openTo, sha256, BUDGET } from "../worker/public/world/engine.js";
 import { Recorder, card } from "../worker/public/world/chronicle.js";
+import { findDesign, futures, look, options, prompt, start } from "../worker/public/world/scout.js";
 import { beacon, play } from "./world_players.mjs";
 
 const path = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url));
@@ -99,4 +100,54 @@ test("the start script writes a world that loads", () => {
   assert.equal(sql, run("demo", "--epoch-seconds", "60", "--started-at", "1000"));
   assert.match(sql, /INSERT INTO worlds VALUES \('demo', 'demo', 'running', 1000, 60, 0,/);
   for (const bad of [[], ["a b"], ["x'"], ["x", "--epoch-seconds", "5"]]) assert.throws(() => run(...bad));
+});
+
+test("a design is found in the answer of a chat", () => {
+  const is = (text, design) => assert.deepEqual(findDesign(text), { design }, text);
+  const a = { parent: 4, change: { size: 0.5, add: "eyes" }, region: 7 };
+  is(JSON.stringify(a), a);
+  is("Sure! {not json}\n```json\n" + JSON.stringify(a, null, 2) + "\n```\nIt {really} fills an opening.", a);
+  is('{"parent": 1, "change": {"size": 1}} or, better: {"parent": 4, "change": {"size": +0.5, "add": "eyes",}, "region": 7,}', a);
+  is("{\u201cparent\u201d: 4,\u00a0\u201cchange\u201d: {\u201csize\u201d: -1}}", { parent: 4, change: { size: -1 }, region: null });
+  is('{"design": {"parent": 4, "change": {"size": -1}, "name": "Bobby"}}', { parent: 4, change: { size: -1 }, region: null }); // no text of a contributor is sent
+  for (const text of ["", "no idea", "{", "}{", '{"change": {"size": 1}}', '{"parent": "4", "change": {}}', '{"parent": -1}', '{"parent": 0.5}', "{".repeat(50_000), "{}".repeat(25_000), "x".repeat(50_001)]) {
+    assert.equal(findDesign(text).error, "no_design", text.slice(0, 40));
+  }
+});
+
+test("the prompt holds a world that a chat can design for, and stays short", () => {
+  for (const w of [new World("fresh"), play("prompt", 400, 1)]) {
+    const state = JSON.parse(JSON.stringify(w.save())), text = prompt(state), parents = [...text.matchAll(/^\S.*? \((\d+)\): .*; mass /gm)].map((m) => Number(m[1]));
+    assert.ok(text.length < 20_000, `${text.length} characters`);
+    assert.doesNotMatch(text, /undefined|NaN|\[object/);
+    assert.ok(parents.length >= 2 && parents.every((id) => w.species[id].died === null));
+    for (const guild of [0, 1, 2]) assert.equal(parents.some((id) => w.species[id].t.guild === guild), w.alive.some((s) => s.t.guild === guild));
+    for (const id of parents) for (const x of openTo(w.species[id].t, w.around(w.species[id]))) assert.ok(text.includes(`\n${x}: `), x);
+    const { design: example } = findDesign(text); // the form it shows is a legal design
+    assert.equal(start(state, example).error, undefined);
+    assert.equal(JSON.stringify(w.save()), JSON.stringify(state), "reading changes nothing");
+    assert.ok(look(w).length > 3 && options(w, w.alive[0]).length > 5);
+  }
+});
+
+test("a trial agrees with the Desk on what is allowed, and counts its futures", () => {
+  const w = play("trial", 60, 1), state = w.save(), p = w.alive[0], good = { parent: p.id, change: { size: p.t.size > 5 ? -0.2 : 0.2 } };
+  for (const bad of [{ parent: p.id, change: { size: 9 } }, { parent: 99999, change: { size: 1 } }, { parent: "length", change: { size: 1 } }, { ...good, region: 99 }]) {
+    assert.equal(start(state, bad).error, World.restore(state).accept([{ by: 1, ...bad }])[0].error);
+  }
+  assert.equal(start(state, good).lines.length, 4);
+  let ran = 0;
+  const all = futures(state, good, { runs: 9, epochs: 12, onRun: (n) => { ran = n; } });
+  assert.deepEqual([ran, all.runs, all.epochs], [9, 9, 12]);
+  assert.ok(all.alive >= 0 && all.alive <= 9 && all.life >= 1 && all.life <= 12);
+  assert.equal(futures(state, good, { runs: 40, epochs: 5, seconds: 0 }).runs, 8, "a slow machine stops early");
+});
+
+test("the page has every element its scripts fill", () => {
+  const html = readFileSync(path("worker/public/world.html"), "utf8"), ids = [...html.matchAll(/ id="([\w-]+)"/g)].map((m) => m[1]);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const file of ["app.js", "play.js"]) {
+    const code = readFileSync(path(`worker/public/world/${file}`), "utf8");
+    for (const [, id] of code.matchAll(/(?:\$|note|copy)\((?:[^"()]*, )?"([\w-]+)"/g)) assert.ok(ids.includes(id), `${file}: ${id}`);
+  }
 });

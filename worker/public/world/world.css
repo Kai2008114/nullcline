@@ -37,6 +37,22 @@ button.outline { box-shadow: inset 0 0 0 1px var(--ink); }
 #designs td:is(:first-child, :nth-child(2), :nth-child(4)) { white-space: nowrap; }
 .tip { position: fixed; z-index: 9; max-width: 18rem; padding: .6rem .8rem; pointer-events: none; background: var(--page); border: 1px solid var(--line); border-radius: 6px; box-shadow: var(--lift); font-size: .95rem; line-height: 1.4; }
 .tip b { display: block; }
+/* Design a species. The block is dark in the light theme and light in the dark one. */
+.join h3 { margin: 1.75rem 0 .35rem; font-size: 1.15rem; }
+.join .copy-note { margin: .75rem 0 0; }
+.ways { gap: 0 1.5rem; margin: 1.25rem 0 0; border-bottom: 1px solid color-mix(in srgb, var(--page) 35%, transparent); }
+.ways button { padding: .6rem 0; border: 0; border-bottom: 4px solid transparent; border-radius: 0; }
+.ways button[aria-selected=true] { color: inherit; background: none; border-color: currentColor; }
+#way-agent { padding-top: 1.25rem; }
+.join textarea { display: block; width: 100%; padding: .75rem; resize: vertical; color: var(--ink); background: var(--page); border: 0; border-radius: 6px; font: 1rem/1.5 ui-monospace, Consolas, monospace; }
+.join textarea::placeholder { color: var(--soft); opacity: 1; }
+.join .start { margin-top: .75rem; }
+.join pre { color: inherit; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .95rem; }
+.verdict { margin: 1rem 0 .5rem; font-size: 1.15rem; font-weight: 600; }
+.code strong { margin-right: .75rem; font: 700 1.6rem/1.2 ui-monospace, Consolas, monospace; letter-spacing: .08em; }
+.button.light { background: var(--page); color: var(--ink); }
+.ghost { color: inherit; background: none; box-shadow: inset 0 0 0 1px currentColor; }
+#mine ul { margin: 0; padding-left: 1.25rem; }
 @media (max-width: 44rem) {
   .world-top { grid-template-columns: minmax(0, 1fr); }
   #log { height: 20rem; }

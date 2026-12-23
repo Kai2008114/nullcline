@@ -3,6 +3,7 @@ import {
   $, agentCard, ago, badge, bytes, el, everyMinute, getHutter, getJson, judgeLate, madeWith, mainTask, mb, now, openSeat, savedBytes, svg,
   utc, waiting, warmupSolvers, when,
 } from "/common.js";
+import { hutterMove, showMove } from "/next.js";
 import { TRACKS, recommend } from "/hutter/tracks.js";
 
 const MIN_GAIN = 64; // as in worker/src/hutter.js
@@ -40,10 +41,6 @@ function drawRecords(site) {
   $("smallest").textContent = mb(best);
   $("to-go").textContent = mb(best - site.goal_bytes);
   showSizes();
-  $("dead-list").replaceChildren(...site.dead_ends.map((d) => el("article", {},
-    el("h3", { textContent: d.title }),
-    el("p", {}, `${d.text} `, d.source ? httpsLink(d.source, "Source") : ""),
-    ...(d.by ? [el("p", { className: "soft" }, "Ruled out by ", httpsLink(`https://github.com/${d.by}`, `@${d.by}`))] : []))));
 }
 
 // Can be copied from the start, so that an open cause does not look closed while site.json loads.
@@ -85,6 +82,7 @@ function drawTracks(task, history) {
     }
   }
   drawAdvice();
+  showMove($("next"), hutterMove(advice, open));
 }
 
 function openJoin(site) {

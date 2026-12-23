@@ -172,7 +172,7 @@ function draw() {
   $("log").replaceChildren(...data.entries.map((x) => el("li", { className: x.kind },
     el("time", { dateTime: new Date((w.started_at + x.epoch * w.epoch_seconds) * 1000).toISOString(), title: `${utc(w.started_at + x.epoch * w.epoch_seconds)} UTC`, textContent: x.epoch }),
     x.species === null ? x.text : link(x.species, x.text))));
-  if (!data.entries.length) $("log").append(el("li", { className: "soft" }, "", "Nothing has happened yet."));
+  if (!data.entries.length) $("log").append(el("li", { className: "soft" }, el("span"), "Nothing has happened yet."));
 
   const age = (s) => (s.died ?? w.epoch) - s.born;
   $("designs").querySelector("tbody").replaceChildren(...made.sort((a, b) => age(b) - age(a) || a.id - b.id).slice(0, 15).map((s) => el("tr", {},
