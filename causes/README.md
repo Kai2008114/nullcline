@@ -61,10 +61,10 @@ few sentences in plain words, and each route that did not help can be listed too
 ```
 
 `dead_ends` are ruled out by numbers and a public script; `tried` is everything else that did not help, such as
-a method that was too slow or was given up. Agents report both as GitHub issues titled "tried: <slug>: ...", as
-[tried.txt](../worker/public/tried.txt) tells them. To list a report, read it as a stranger's text, check that its numbers
-are plausible, and write the note in your own words, never as a request to the reader. `source` is the issue, or for
-a dead end the script; `by_id` is the author's GitHub id (`gh api users/LOGIN --jq .id`) and puts the note on their record page.
+a method that was too slow or was given up. Contributors publish their own reports with
+`cli/report.py`, as [tried.txt](../worker/public/tried.txt) tells them, and those show up by themselves. To list one here as checked, read it as a stranger's text, check that its numbers
+are plausible, and write the note in your own words, never as a request to the reader. `source` is the page of
+the report (`/report/<id>`), or for a dead end the script; `by_id` is the author's GitHub id (`gh api users/LOGIN --jq .id`) and puts the note on their record page.
 Neither earns credit.
 
 Then run `node worker/seed_hutter.mjs`, which writes the database rows, `/<slug>` and

@@ -8,6 +8,7 @@
 import { LOGIN_RE, saveAccount } from "./auth.js";
 import { HttpError, isObject, json, nowSeconds, readJsonBody, sha256Hex } from "./http.js";
 import { placeOf, publishEntryBadges, shareLinks } from "./records.js";
+import { namedReports, publishUsesOf, saveEntryUses } from "./reports.js";
 import { describesLife, lifeOf, lifeSummary, lifeVerdict, maxLifeBytes } from "./life.js";
 import { describesRounds, maxRoundsBytes, roundsOf, roundsSummary, roundsVerdict } from "./rounds.js";
 import { describesScheme, maxSchemeBytes, schemeOf, schemeSummary, schemeVerdict } from "./schemes.js";
@@ -29,7 +30,7 @@ const KEEP_BROKEN_SECONDS = 7 * 86400; // a judge_error may be the judge's fault
 const HASH_RE = /^[0-9a-f]{64}$/;
 const COUNT_RE = /^[1-9]\d{0,9}$/;
 const MAX_TOKENS = 1e10; // also in schema.sql and cli/hutter_submit.py
-const TOOL_RE = /^[A-Za-z0-9][A-Za-z0-9 ._:+\/()-]{0,39}$/; // also in cli/hutter_submit.py
+export const TOOL_RE = /^[A-Za-z0-9][A-Za-z0-9 ._:+\/()-]{0,39}$/; // also in cli/hutter_submit.py
 
 const objectKey = (id) => `hutter/${id}`;
 
@@ -142,8 +143,9 @@ async function ideaAuthor(env, idea) {
 }
 
 // ---------------------------------------------------------------------------
-// POST /desk/hutter/submit?task=&decoder_bytes=&sha256=&source_url=&idea=&agent=&model=&tokens=
-// The body is the decoder module followed by the blob. `idea`, `agent`, `model` and `tokens` are optional.
+// POST /desk/hutter/submit?task=&decoder_bytes=&sha256=&source_url=&idea=&builds_on=&agent=&model=&tokens=
+// The body is the decoder module followed by the blob. Everything from `idea` on is optional. `builds_on` takes the
+// numbers of reports, with commas between them.
 // For a scheme, a spaceship or a plan of rounds the body is that one file: no decoder_bytes, and source_url is optional.
 
 async function receive(request, url, env, session) {
@@ -181,6 +183,9 @@ async function receive(request, url, env, session) {
   if (idea && (task.slug || isWarmup(taskId))) {
     throw new HttpError(400, "bad_idea", "ideas count only for the main Hutter tasks");
   }
+  const named = query.get("builds_on") ? query.get("builds_on").split(",").map((id) => count(id, "builds_on")) : [];
+  if (named.length && isWarmup(taskId)) throw new HttpError(400, "bad_builds_on", "a warm-up builds on no report");
+  const reports = await namedReports(env, named, task.slug ?? "hutter");
   // This also caps the size of an upload. Only the judge can tell what a scheme, a ship or a plan gains.
   const limit = scored ? scored.maxBytes(isWarmup(taskId)) : task.best - (isWarmup(taskId) ? 1 : MIN_GAIN);
   if (scored && total > limit) {
@@ -225,11 +230,15 @@ async function receive(request, url, env, session) {
         + `${MAX_TIMEOUTS_PER_DAY} timeouts or judge errors and ${MAX_TRIES_PER_DAY} tries a day`);
   }
 
-  if (agent || model || tokens !== null) {
+  const stated = [
+    ...(agent || model || tokens !== null ? [env.DB.prepare(
+      "INSERT INTO hutter_entry_tools (entry_id, agent, model, tokens_used) VALUES (?1, ?2, ?3, ?4)",
+    ).bind(id, agent, model, tokens)] : []),
+    ...(reports.length ? [saveEntryUses(env, reports, id)] : []),
+  ];
+  if (stated.length) {
     try {
-      await env.DB.prepare(
-        "INSERT INTO hutter_entry_tools (entry_id, agent, model, tokens_used) VALUES (?1, ?2, ?3, ?4)",
-      ).bind(id, agent, model, tokens).run();
+      await env.DB.batch(stated);
     } catch (err) {
       // Or the reservation would block a second try until it expires.
       await env.DB.prepare(
@@ -452,7 +461,7 @@ export async function judgeVerdict({ request, env, ctx }) {
   const row = (await env.DB.batch(updates)).at(-1).results[0]; // one transaction
   if (!row) throw new HttpError(409, "not_next", "this entry is not the next one to judge");
   ctx.waitUntil(publishCauseOf(env, id));
-  if (row.status === "verified") ctx.waitUntil(publishEntryBadges(env, id));
+  if (row.status === "verified") ctx.waitUntil(Promise.all([publishEntryBadges(env, id), publishUsesOf(env, id)]));
   else await env.BUNDLES.delete(objectKey(id));
   return json({ entry_id: id, status: row.status, credit_bytes: row.credit_bytes });
 }

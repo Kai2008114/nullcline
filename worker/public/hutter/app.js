@@ -5,6 +5,7 @@ import {
 } from "/common.js";
 import { hutterMove, showMove } from "/next.js";
 import { showHolder, showNewSteps } from "/holder.js";
+import { showReports } from "/reports.js";
 import { TRACKS, recommend } from "/hutter/tracks.js";
 
 const MIN_GAIN = 64; // as in worker/src/hutter.js
@@ -338,6 +339,7 @@ everyMinute(async () => {
   drawAge();
   drawState();
 });
+everyMinute(() => showReports($("reports"), "hutter").catch(() => {})); // until it has worked once
 setInterval(() => { if (latest) drawAge(); }, 15_000);
 let width = innerWidth;
 addEventListener("resize", () => {

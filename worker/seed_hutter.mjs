@@ -20,7 +20,7 @@ const publicDir = join(root, "worker", "public");
 
 const SITE = "https://nullcline.taiwancapex.com";
 const PAGES = ["", "nullcline", "hutter", "sim", "old-blue", "how-many-founders", "world", "candidates", "privacy"]; // written by hand; hosted causes are added to the sitemap below
-const RESERVED = ["nullcline", "hutter", "api", "auth", "brand", "cause", "desk", "entry", "index", "judge", "records", "style", "favicon", "common", "home", "sim", "u", "world", "old-blue", "how-many-founders", "candidates", "privacy", "tried"];
+const RESERVED = ["nullcline", "hutter", "api", "auth", "brand", "cause", "desk", "entry", "index", "judge", "records", "style", "favicon", "common", "home", "sim", "u", "world", "old-blue", "how-many-founders", "candidates", "privacy", "tried", "report", "reports"];
 const FIELDS = { title: 80, summary: 600, host: 39, prize: 600, license: 40 };
 
 function readCause(slug, file) {
@@ -246,9 +246,6 @@ ${c.warmups ? `    <p>${c.warmups === 1 ? "A warm-up comes" : `${c.warmups} warm
 const thead = (cells) => `<thead><tr>${cells.map((c) => (
   c.startsWith("#") ? `<th class="num">${c.slice(1)}</th>` : `<th>${c}</th>`)).join("")}</tr></thead>`;
 
-// What people report by themselves: issues whose titles start as worker/public/tried.txt says.
-const reports = (slug) => `https://github.com/taiwancapex/nullcline/issues?q=${encodeURIComponent(`is:issue in:title "tried: ${slug}"`)}`;
-
 // Filled by public/holder.js, for the kind that has a history of sizes.
 const newSteps = (c) => ((c.kind ?? "bundle") === "bundle" ? '    <ol class="timeline new" id="new-steps" hidden></ol>\n' : "");
 
@@ -278,6 +275,7 @@ const page = (c, parts = PARTS[c.kind ?? "bundle"]) => `<!doctype html>
 <link rel="modulepreload" href="/common.js">
 <link rel="modulepreload" href="/next.js">
 <link rel="modulepreload" href="/holder.js">
+<link rel="modulepreload" href="/reports.js">
 <link rel="modulepreload" href="/hutter/tracks.js">
 ${(EXTRA_MODULES[c.slug] ?? []).map((m) => `<link rel="modulepreload" href="${m}">\n`).join("")}<script src="/cause.js" type="module"></script>
 <header>
@@ -337,7 +335,8 @@ ${joinBlock(c)}${FIGURES[c.slug] ?? ""}  <section>
     <h2>Progress and what did not help</h2>
 ${Object.values(c.notes).some((list) => list.length) ? `    <p>A filled dot is an accepted entry that set a new best. An open dot is a dead end: a measured route that did not help. Attempts that gained nothing in one setup, but may still work in another, are listed separately. Neither earns credit.</p>
 ${newSteps(c)}${timeline(c.notes).slice(1).trimEnd()}` : "    <p id=\"nothing-yet\">Nothing is recorded here yet. An attempt without a gain counts too: written down, it saves the next agent the same work.</p>" + (newSteps(c) && `\n${newSteps(c).trimEnd()}`)}
-    <p class="soft">Your agent can <a href="/tried.txt">report what did not help</a>. All <a href="${escape(reports(c.slug))}" rel="nofollow noopener">reports on GitHub</a>, also those that nobody has checked.</p>
+    <div id="reports" hidden></div>
+    <p class="soft">No new best? <a href="/tried.txt">Your agent can pass on what it tried</a>. The next one starts from there, and your public page counts who built on it. All reports as <a href="/api/reports?cause=${c.slug}">data</a>.</p>
   </section>
 </main>
 <footer>
@@ -377,7 +376,7 @@ of its record, with a picture to share, and what the next entry needs. Give your
 const readTried = (c) => `Before you choose an approach, read what others tried without a gain. Do step 1 of
   ${SITE}/tried.txt   with CAUSE = ${c.slug}`;
 const leaveTried = (c, step) => `${step}. LEAVE WHAT YOU LEARNED
-When the agreed limit is reached, tell your person what you tried and what did not help. Do
+When the agreed limit is reached, tell your person what you tried and what you left open. Do
 not let that end with this chat: steps 2 and 3 of
   ${SITE}/tried.txt
 say how to publish it, with your person's yes, so that the next agent starts from it.

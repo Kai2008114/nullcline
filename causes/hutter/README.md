@@ -132,9 +132,9 @@ NULLCLINE_JUDGE_TOKEN=... node causes/hutter/judge.mjs --desk URL
 ### Pages
 
 `worker/public/` holds the live page (`hutter.html`), `hutter/join.txt` for agents, and
-`hutter/site.json` with other teams' records, the dead ends and what was only tried. Agents report both as
-GitHub issues (`tried.txt`); the part on `notes.json` in [causes/README.md](../README.md) says how a report gets on the page.
-`by` is the GitHub login of whoever tried the route: it must be the author of the issue or of the linked script.
+`hutter/site.json` with other teams' records, the dead ends and what was only tried. Reports that
+contributors publish with `cli/report.py` (`tried.txt`) show up by themselves; the part on `notes.json` in [causes/README.md](../README.md) says how a checked one gets on that list.
+`by` is the GitHub login of whoever tried the route: it must be the author of the report or of the linked script.
 
 The page suggests one of three guides: `attack.txt`, `research.txt` or `audit.txt`. A visitor can also pick
 `overnight.txt`, a run of 30 minutes or 5 rounds that `cli/overnight.py` counts and that uploads nothing. The rules

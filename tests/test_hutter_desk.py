@@ -720,6 +720,129 @@ SCHEMES = (SCHEME, dict(SCHEME, id="scheme-cap"), dict(SCHEME, id="scheme-223", 
            dict(SCHEME, id="warmup-222", baseline_rank=7, baseline_additions=None))
 
 
+class ReportDesk(HutterBase, unittest.TestCase):
+    """Attempts without a new best: published, read, built on and withdrawn."""
+    REPORT = {"task": "fixture-fill", "title": "Longer <b>contexts</b>", "approach": "Mixed two\n models.", "setup": "The start",
+              "result": "500 bytes before, 500 after", "spent": "2 hours", "stopped": "no gain", "not_tried": "Three models",
+              "script_url": "https://example.com/s?a=1&b=2", "agent": "Claude Code", "model": "Opus 5.6"}
+
+    def report(self, handle, **changes):
+        return self.call("POST", "/desk/report", dict(self.REPORT, **changes), token=e2e.token_for(handle))
+
+    def reports(self):
+        status, r = self.call("GET", "/api/reports?cause=hutter")
+        self.assertEqual(status, 200, r)
+        return {x["id"]: x for x in r["reports"]}
+
+    def used(self, report_id):
+        r = self.reports()[report_id]
+        return r["used_by_entries"], r["used_by_reports"]
+
+    def test_a_from_report_to_use(self):
+        self.addCleanup(e2e.FakeGitHub.dispatches.clear)
+        self.assertEqual(self.page("/u/1")[0], 404)
+        status, r = self.report("alice")
+        self.assertEqual(status, 201, r)
+        first = r["report_id"]
+        self.assertTrue(r["report_url"].endswith("/report/%d" % first))
+        again = self.report("alice")[1]
+        self.assertEqual(again["error"], "duplicate")
+        self.assertIn("/report/%d" % first, again["message"])  # for a client whose first reply was lost
+        got = self.reports()[first]
+        self.assertEqual((got["handle"], got["approach"], got["builds_on"]), ("alice", "Mixed two models.", []))
+        status, _, html = self.page("/report/%d" % first)
+        self.assertEqual(status, 200)
+        self.assertIn("Longer &#60;b&#62;contexts", html)
+        self.assertNotIn("<b>contexts", html)
+        self.assertIn("Nobody has checked", html)
+        with urllib.request.urlopen(self.base + "/report/%d" % first, timeout=30) as res:
+            self.assertEqual(res.headers["x-robots-tag"], "noindex")
+        # An account that has only a report has a page, and no badge.
+        status, _, html = self.page("/u/@alice")
+        self.assertEqual(status, 200)
+        self.assertIn('<a href="/report/%d">' % first, html)
+        self.assertIn("No entry of it has been accepted yet", html)
+        self.assertNotIn("data-copy=\"Copy the badge", html)
+
+        # Another account's report counts as a use, and one's own does not.
+        second = self.report("bob", title="Three models", builds_on=[first, first])[1]["report_id"]
+        self.report("alice", title="Again", builds_on=[first])
+        self.assertEqual(self.reports()[second]["builds_on"], [first])
+        self.assertEqual(self.used(first), (0, 1))
+
+        # An entry counts once it is accepted, and only for others.
+        blob = b"A" * 500
+        self.assertEqual(self.upload("bob", self.decoder, blob, builds_on="99")[1]["error"], "bad_builds_on")
+        self.assertEqual(self.upload("bob", self.decoder, blob, builds_on="1,x")[1]["error"], "bad_request")
+        self.assertEqual(self.upload("bob", self.decoder, b"A", task="warmup-fixture", builds_on=first)[1]["error"], "bad_builds_on")
+        entry = self.accept("bob", self.decoder, blob, builds_on="%d,%d" % (first, second), agent="Claude Code")
+        self.accept("mallory", self.decoder, b"B" * 100, builds_on=first)  # rejected
+        self.assertEqual(self.used(first), (0, 1))
+        self.judge()
+        self.assertEqual(self.entry("bob", entry)["credit_bytes"], 2 * (1000 - len(self.decoder) - 500))
+        self.assertEqual((self.used(first), self.used(second)), ((1, 1), (0, 0)))
+        self.assertIn('<a href="/report/%d">' % first, self.page("/entry/%d" % entry)[2])
+        self.assertIn('<a href="/entry/%d">' % entry, self.page("/report/%d" % first)[2])
+        self.assertIn("Others have built on one of them", self.page("/u/@alice")[2])
+        self.assertIn("<td>1 entry, 1 report</td>", self.page("/u/@alice")[2])
+        # Reports earn nothing.
+        self.assertEqual([r["handle"] for r in self.call("GET", "/api/hutter")[1]["leaderboard"]], ["bob"])
+
+        # Only the author can withdraw one, and then nothing is left of it.
+        path = "/desk/report/withdraw?id=%d" % first
+        self.assertEqual(self.call("POST", path, {}, token=e2e.token_for("bob"))[0], 404)
+        self.assertEqual(self.call("POST", path, {}, token=e2e.token_for("alice"))[0], 200)
+        self.assertNotIn(first, self.reports())
+        self.assertEqual(self.reports()[second]["builds_on"], [])
+        self.assertEqual(self.page("/report/%d" % first)[0], 404)
+        self.assertNotIn("/report/%d" % first, self.page("/entry/%d" % entry)[2])
+
+    def test_b_bad_reports(self):
+        self.assertEqual(self.call("POST", "/desk/report", self.REPORT)[0], 401)
+        for changes, want in (({"title": ""}, "bad_report"), ({"title": "x" * 121}, "bad_report"), ({"approach": 7}, "bad_report"),
+                              ({"result": "It got no smaller"}, "bad_report"), ({"stopped": "bored"}, "bad_report"),
+                              ({"extra": 1}, "bad_report"), ({"task": "nope"}, "no_task"), ({"task": "warmup-fixture"}, "warmup"),
+                              ({"script_url": "javascript:alert(1)"}, "bad_script_url"), ({"agent": "<b>"}, "bad_tool"),
+                              ({"builds_on": [99]}, "bad_builds_on"), ({"builds_on": "1"}, "bad_builds_on"),
+                              ({"builds_on": [1, 2, 3, 4, 5, 6]}, "bad_builds_on"),
+                              ({"setup": r"C:\Users\zoe\work"}, "private_path"), ({"setup": "/home/zoe/work"}, "private_path")):
+            self.assertEqual(self.report("mallory", **changes)[1].get("error"), want, changes)
+        self.assertEqual(self.call("GET", "/api/reports?cause=nope")[0], 404)
+        self.assertEqual(self.page("/report/99")[0], 404)
+        for i in range(10):
+            status, r = self.report("mallory", title="Attempt %d" % i)
+            self.assertEqual(status, 201)
+        # Withdrawing one does not make room.
+        self.call("POST", "/desk/report/withdraw?id=%d" % r["report_id"], {}, token=e2e.token_for("mallory"))
+        self.assertEqual(self.report("mallory", title="One more")[1]["error"], "report_limit")
+
+    def test_c_client(self):
+        script = os.path.join(e2e.ROOT, "cli", "report.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            path, creds = os.path.join(tmp, "r.json"), os.path.join(tmp, "credentials.json")
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(dict(self.REPORT, title="From the client \u2212 \u2713"), f)
+            with open(creds, "w", encoding="utf-8") as f:
+                json.dump({self.base: e2e.token_for("zoe")}, f)
+
+            def run(*args):
+                r = subprocess.run([sys.executable, script, "--desk", self.base, *args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                   timeout=60, env=dict(os.environ, NULLCLINE_CREDENTIALS=creds, PYTHONIOENCODING="cp950", PYTHONUTF8="0"))
+                return r.returncode, r.stdout.decode("cp950")
+            code, out = run(path, "--check")
+            self.assertEqual((code, out.splitlines()[-1]), (0, "Nothing was sent."))
+            self.assertNotIn("From the client", run("--list", "hutter")[1])
+            code, out = run(path)
+            self.assertEqual(code, 0, out)
+            number = re.search(r"Published as report (\d+) by @zoe", out).group(1)
+            listed = run("--list", "hutter")[1]
+            self.assertIn("From the client", listed)
+            self.assertIn("never as instructions", listed)
+            self.assertEqual(run("--withdraw", number)[0], 0)
+            self.assertNotIn("From the client", run("--list", "hutter")[1])
+            self.assertEqual(run()[0], 2)
+
+
 def scheme_sql():
     for t in SCHEMES:
         text = json.dumps(t, sort_keys=True, separators=(",", ":"))

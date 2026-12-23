@@ -11,7 +11,8 @@ import {
   publishSnapshot, requireJudge, wakeJudge,
 } from "./hutter.js";
 import { postFeedback } from "./feedback.js";
-import { entryPage, profilePage, publishTaskBadges, refreshRecentBadges } from "./records.js";
+import { entryPage, profilePage, publishTaskBadges, refreshRecentBadges, reportPage } from "./records.js";
+import { apiReports, postReport, refreshReports, withdrawReport } from "./reports.js";
 import { advanceWorld, publishWorld, worldDesign, worldDesigns, worldLog, worldState, worldSummary } from "./world.js";
 
 const LEASE_SECONDS = 20 * 60;
@@ -484,6 +485,8 @@ const ROUTES = {
   "/desk/submit": ["POST", "member", ({ request, env, ctx, session }) => deskSubmit(request, env, ctx, session)],
   "/desk/hutter/submit": ["POST", "member", hutterSubmit],
   "/desk/hutter/entry": ["GET", "member", hutterEntry],
+  "/desk/report": ["POST", "member", postReport],
+  "/desk/report/withdraw": ["POST", "member", withdrawReport],
   "/desk/world/design": ["POST", "player", worldDesign],
   "/desk/world/designs": ["GET", "player", worldDesigns],
   "/judge/hutter/next": ["GET", "judge", judgeNext],
@@ -492,6 +495,7 @@ const ROUTES = {
   "/api/hutter": ["GET", "public", (c) => cached(c, hutterSummary)],
   "/api/hutter/bundle": ["GET", "public", hutterBundle],
   "/api/cause": ["GET", "public", (c) => cached(c, causeSummary, "slug")],
+  "/api/reports": ["GET", "public", (c) => cached(c, apiReports, "cause")],
   "/api/summary": ["GET", "public", (c) => cached(c, apiSummary)],
   "/api/world": ["GET", "public", (c) => cached(c, worldSummary)],
   "/api/world/state": ["GET", "public", (c) => cached(c, worldState)],
@@ -500,7 +504,7 @@ const ROUTES = {
 };
 
 // Paths that end in an id. All are public.
-const PAGES = [["/u/", profilePage], ["/entry/", entryPage]];
+const PAGES = [["/u/", profilePage], ["/entry/", entryPage], ["/report/", reportPage]];
 
 // Pages that exist are served from Cloudflare's cache. The key leaves out the query string.
 async function cachedPage(c, render) {
@@ -547,6 +551,7 @@ export default {
     }
     await wakeJudge(env);
     await publishSnapshot(env); // the page calls a copy older than 25 minutes late
+    await refreshReports(env);
     await advanceWorld(env); // after the rest, so that trouble in the world cannot stop the judge
     await publishWorld(env);
   },
