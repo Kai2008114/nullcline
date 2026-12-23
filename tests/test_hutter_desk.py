@@ -505,7 +505,7 @@ class HutterDesk(HutterBase, unittest.TestCase):
     def test_j_submit_client_waits_for_the_judge(self):
         with tempfile.TemporaryDirectory() as tmp:
             paths = [os.path.join(tmp, n) for n in ("credentials.json", "d.wasm", "one", "two")]
-            for path, data in zip(paths, (json.dumps({self.base: e2e.token_for("zoe")}).encode(), self.decoder, b"A" * 3, b"A" * 2)):
+            for path, data in zip(paths, (json.dumps({self.base: e2e.token_for("mallory")}).encode(), self.decoder, b"A" * 3, b"A" * 2)):
                 with open(path, "wb") as f:
                     f.write(data)
 
