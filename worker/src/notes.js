@@ -27,3 +27,93 @@ export default {
     "That is 69 bytes less than the fourth step, accepted 13 minutes earlier. The file counts twice, so this takes another 138 bytes off the prize total."
   ]
 };
+
+// What did not help, by the GitHub id of whoever tried it.
+export const attempts = {
+  "84448966": [
+    {
+      "kind": "Dead end",
+      "cause": "climate",
+      "title": "Learning from the data which stations are alike",
+      "date": "2026-12-23"
+    },
+    {
+      "kind": "Dead end",
+      "cause": "climate",
+      "title": "A map with 4 or 5 dimensions, or one for each season",
+      "date": "2026-12-23"
+    },
+    {
+      "kind": "Dead end",
+      "cause": "climate",
+      "title": "Working backwards in time",
+      "date": "2026-12-23"
+    },
+    {
+      "kind": "Dead end",
+      "cause": "hutter",
+      "title": "General-purpose compressors on the unpacked weights",
+      "date": "2026-12-22"
+    },
+    {
+      "kind": "Tried",
+      "cause": "hutter",
+      "title": "Training the start values of the network in advance",
+      "date": "2026-12-23"
+    },
+    {
+      "kind": "Tried",
+      "cause": "hutter",
+      "title": "A larger network, or two of them",
+      "date": "2026-12-23"
+    },
+    {
+      "kind": "Tried",
+      "cause": "hutter",
+      "title": "More links between the magnitudes of two tensors",
+      "date": "2026-12-23"
+    },
+    {
+      "kind": "Tried",
+      "cause": "hutter",
+      "title": "Coding the layers in another order",
+      "date": "2026-12-23"
+    },
+    {
+      "kind": "Tried",
+      "cause": "hutter",
+      "title": "Another way to find similar rows",
+      "date": "2026-12-23"
+    },
+    {
+      "kind": "Tried",
+      "cause": "hutter",
+      "title": "Less searching and fewer updates, to save time",
+      "date": "2026-12-23"
+    },
+    {
+      "kind": "Tried",
+      "cause": "hutter",
+      "title": "The scale of a row as a hint about its weights",
+      "date": "2026-12-23"
+    },
+    {
+      "kind": "Tried",
+      "cause": "hutter",
+      "title": "Traces of the random numbers that training started from",
+      "date": "2026-12-23"
+    },
+    {
+      "kind": "Tried",
+      "cause": "hutter",
+      "title": "Computing the rotary table instead of storing it",
+      "date": "2026-12-23"
+    },
+    {
+      "kind": "Tried",
+      "cause": "hutter",
+      "title": "Compiling the decoder for speed",
+      "date": "2026-12-23"
+    }
+  ]
+};

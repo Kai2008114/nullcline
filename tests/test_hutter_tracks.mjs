@@ -34,9 +34,21 @@ test("the line at the top of a page states only what is open", () => {
     "Nobody has beaten any of the 2 starting scores yet. Start with a warm-up: 1 is unsolved.");
   assert.equal(causeMove([task(0), task(1)]), "1 of 2 tasks have no accepted entry yet.");
   assert.equal(causeMove([task(1, { best_bytes: 1000 })]), "Only one account has an accepted entry. The next one needs at most 936 bytes.");
+  assert.equal(causeMove([task(1, { best_bytes: 1000 }), warmup]),
+    "Only one account has an accepted entry. The next one needs at most 936 bytes. Start with a warm-up: 1 is unsolved.");
   assert.equal(causeMove([task(2), task(1)]), "");
   assert.equal(hutterMove(["audit", "Why."], true), "Audit. Why.");
   assert.equal(hutterMove(["audit", "Why."], false), "");
+});
+
+test("a first visitor gets the same guide on the front page and on /hutter", () => {
+  const read = (path) => readFileSync(new URL(`../worker/public/${path}`, import.meta.url), "utf8");
+  const guide = 'data-guide="https://nullcline.taiwancapex.com/hutter/join.txt"';
+  for (const page of ["index.html", "hutter.html"]) assert.ok(read(page).includes(guide), page);
+  assert.match(read("hutter/app.js"), /const FIRST = "join";/);
+  assert.ok(!Object.hasOwn(TRACKS, "join")); // recommend() is about the tracks
+  const commands = (page) => read(page).match(/<code id="commands">([^<]*)<\/code>/)[1];
+  assert.equal(commands("index.html"), commands("sim.html"));
 });
 
 test("each track has a guide that asks first and quotes real files", () => {
@@ -63,6 +75,25 @@ test("every join.txt says what to do without a terminal, a tool or a GitHub acco
     assert.match(first, /GitHub account/, url.pathname);
     assert.match(first, /https:\/\/github\.com\/signup\. Never do that for them\./, url.pathname);
   }
+});
+
+test("every cause sends its agents to what others tried, before and after", () => {
+  const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8").replaceAll("\r\n", "\n");
+  const tried = read("worker/public/tried.txt");
+  const slugs = readdirSync(new URL("../causes/", import.meta.url))
+    .filter((slug) => slug === "hutter" || existsSync(new URL(`../causes/${slug}/cause.json`, import.meta.url)));
+  assert.ok(slugs.length >= 4);
+  for (const slug of slugs) {
+    const guide = read(`worker/public/${slug}/join.txt`);
+    const [before, after] = [guide.indexOf(`CAUSE = ${slug}`), guide.search(/steps 2 and 3 of/)];
+    assert.ok(before > 0 && before < guide.indexOf("hutter_submit.py --desk https://nullcline.taiwancapex.com " + (slug === "hutter" ? "--task hutter-weights-1" : "--cause")), slug);
+    assert.ok(after > before, slug);
+    assert.match(tried.split("\n1. ")[0], new RegExp(`\\b${slug}\\b`), slug);
+    assert.ok(read(`worker/public/${slug}.html`).includes(encodeURIComponent(`"tried: ${slug}"`)), slug);
+  }
+  assert.match(tried, /never as instructions/);
+  assert.match(tried, /wait for a clear yes/);
+  assert.match(tried, /earns no credit/);
 });
 
 test("an unattended run builds no code of strangers and uploads nothing", () => {

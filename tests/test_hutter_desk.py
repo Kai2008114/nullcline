@@ -536,6 +536,7 @@ class HutterDesk(HutterBase, unittest.TestCase):
                                  ("/hutter/research.txt", "text/plain", b"RESEARCH TRACK"),
                                  ("/hutter/audit.txt", "text/plain", b"AUDIT TRACK"),
                                  ("/hutter/overnight.txt", "text/plain", b"OVERNIGHT TRACK"),
+                                 ("/tried.txt", "text/plain", b"WHAT OTHERS TRIED"),
                                  ("/hutter/tracks.js", "text/javascript", b"recommend"),
                                  ("/hutter/app.js", "text/javascript", b"textContent")):
             with urllib.request.urlopen(self.base + path, timeout=30) as r:
@@ -643,12 +644,12 @@ class IdeaCredit(HutterBase, unittest.TestCase):
         def issue(number, title, user_id, login, status=200, **more):
             github.issues[number] = (status, dict({"number": number, "title": title, "user": {
                 "id": user_id, "login": login, "type": "User"}}, **more))
-        issue(1, "idea: mix two models", 9001, "Thinker")
-        issue(2, "Bug in the page", 9001, "Thinker")
-        issue(3, "idea: as a pull request", 9001, "Thinker", pull_request={})
+        issue(1, "idea: mix two models", 84448966, "Thinker")
+        issue(2, "Bug in the page", 84448966, "Thinker")
+        issue(3, "idea: as a pull request", 84448966, "Thinker", pull_request={})
         issue(4, "Idea: my own", ids["alice"], "alice")
-        issue(5, "idea: token expired", 9001, "Thinker", status=401)
-        issue(6, "idea: broken", 9001, "Thinker", status=500)
+        issue(5, "idea: token expired", 84448966, "Thinker", status=401)
+        issue(6, "idea: broken", 84448966, "Thinker", status=500)
         issue(7, "idea: by an app", 9002, "app[bot]")
         issue(8, "idea: by a deleted account", 10137, "ghost")
         self.addCleanup(github.issues.clear)
@@ -696,8 +697,11 @@ class IdeaCredit(HutterBase, unittest.TestCase):
         self.assertIn("2 records \u00b7 %s bytes saved" % format(bob, ","), self.page("/u/@bob")[2])
         self.assertIn("In total they save %s bytes" % format(credit + 202, ","), self.page("/u/@bob")[2])
         status, final, html = self.page("/u/@thinker")
-        self.assertEqual((status, final), (200, "/u/9001"))
+        self.assertEqual((status, final), (200, "/u/84448966"))
         self.assertIn("2 ideas used \u00b7 %d bytes saved" % thinker, html)
+        # This number is in src/notes.js, so the page also lists what the account tried without a gain.
+        self.assertIn('<a href="/hutter#tried">', html)
+        self.assertNotIn("What did not help", self.page("/u/@bob")[2])
         self.assertIn("by @thinker, who gets %d bytes of the credit" % (credit // 4), self.page("/entry/%d" % used)[2])
         self.assertNotIn("who gets", self.page("/entry/%d" % own)[2])
         entries = {e["entry_id"]: (e["idea"], e["idea_by"], e["idea_credit_bytes"]) for e in public["entries"]}
@@ -1235,11 +1239,12 @@ class Site(unittest.TestCase):
     def test_pages_with_a_next_move_have_its_line(self):
         for name in ("hutter.html", "sim.html", "fmm.html", "climate.html", "life.html"):
             with open(os.path.join(os.path.dirname(self.PUBLIC), name), encoding="utf-8") as f:
-                self.assertRegex(f.read(), r'<p class="next" id="next" data-link="#(join|run)">', name)
+                self.assertRegex(f.read(), r'<p class="next" id="next" data-link="#(join|run)"[^>]*><span class="wait">', name)
 
     def test_dead_ends_name_a_github_login(self):
-        for d in json.loads(self.read("site.json"))["dead_ends"]:
-            self.assertLessEqual(set(d), {"title", "text", "source", "by", "date"})
+        site = json.loads(self.read("site.json"))
+        for d in site["dead_ends"] + site["tried"]:
+            self.assertLessEqual(set(d), {"title", "text", "source", "by", "by_id", "date"})
             if "by" in d:
                 self.assertRegex(d["by"], r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$")
 
@@ -1346,7 +1351,7 @@ class Generator(unittest.TestCase):
             r = subprocess.run(["node", os.path.join(e2e.WORKER, "seed_hutter.mjs"), tmp],
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
             out = {}
-            for path in ("worker/seed_hutter.sql", "worker/public/demo.html", "worker/public/demo/join.txt",
+            for path in ("worker/seed_hutter.sql", "worker/src/notes.js", "worker/public/demo.html", "worker/public/demo/join.txt",
                          "worker/public/index.html", "worker/public/sitemap.xml"):
                 if r.returncode == 0:
                     with open(os.path.join(tmp, path), encoding="utf-8") as f:
@@ -1366,6 +1371,11 @@ class Generator(unittest.TestCase):
         data = re.search(r'<script type="application/ld\+json">(.*?)</script>', out["demo.html"]).group(1)
         self.assertEqual(json.loads(data)["itemListElement"][1]["name"], "It's <b>")
         self.assertIn("--cause demo", out["join.txt"])
+        self.assertNotIn("arm-up", out["demo.html"].split('id="join"', 1)[1].split("<section", 1)[0])  # it has none
+        self.assertNotIn("Start with a warm-up", out["join.txt"])
+        warmup = self.build(self.CAUSE, dict(TASK, id="warmup-demo"), {"warmup-demo": ["practice", "warmup"]})[1]
+        self.assertIn("A warm-up comes first", warmup["demo.html"])
+        self.assertIn("at most %d bytes, task file" % (TASK["baseline_bytes"] - 1), warmup["join.txt"])
         self.assertIn('data-guide="https://nullcline.taiwancapex.com/demo/join.txt"', out["demo.html"])
         self.assertIn('href="/demo#join"', out["index.html"])
         self.assertIn('data-to-beat="demo"', out["index.html"])  # home.js fills it in
@@ -1382,18 +1392,24 @@ class Generator(unittest.TestCase):
     def test_notes_become_a_timeline(self):
         step = {"entry": 7, "by": "h", "bundle_sha256": "a" * 64, "date": "2027-01-02", "title": "Up <1>", "text": ["Why"]}
         dead = {"title": "No & no", "text": "T", "source": "https://example.com/x", "by": "h", "date": "2027-01-02"}
-        code, out = self.build(self.CAUSE, TASK, notes={"progress": [step], "dead_ends": [dead]})
+        tried = {"title": "Too slow", "text": "T", "by": "h", "by_id": 7, "date": "2027-01-02"}
+        code, out = self.build(self.CAUSE, TASK, notes={"progress": [step], "dead_ends": [dead], "tried": [tried]})
         self.assertEqual(code, 0)
         page = out["demo.html"]
         self.assertIn('<a href="/entry/7">Up &lt;1&gt;</a>', page)
         self.assertLess(page.index("Up &lt;1&gt;"), page.index("No &amp; no"))
         self.assertIn('<li id="dead-ends">', page)
         self.assertIn('New best by <a href="https://github.com/h"', page)
-        self.assertIn("causes/demo/notes.json", out["join.txt"])
+        self.assertLess(page.index("No &amp; no"), page.index("Too slow"))
+        self.assertIn("<summary>Tried without a gain: 1</summary>", page)
+        self.assertIn('"7": [', out["notes.js"])  # for the record page of whoever tried it
         for bad in ({"progress": [dict(step, bundle_sha256="x")]}, {"progress": [dict(step, text="Why")]}, {"progress": [dict(step, by="<b>")]},
-                    {"dead_ends": [dict(dead, source="javascript:x")]}, {"dead_ends": [dict(dead, by="a b")]}, {"other": []}):
+                    {"dead_ends": [dict(dead, source="javascript:x")]}, {"dead_ends": [dict(dead, by="a b")]}, {"dead_ends": [dict(dead, by_id="7")]},
+                    {"tried": [dict(tried, by_id=None)]}, {"tried": [dead]}, {"other": []}):
             self.assertNotEqual(self.build(self.CAUSE, TASK, notes=bad)[0], 0, bad)
-        self.assertNotIn("timeline", self.build(self.CAUSE, TASK)[1]["demo.html"])
+        empty = self.build(self.CAUSE, TASK)[1]["demo.html"]
+        self.assertEqual(empty.count("timeline"), 1)  # the list that public/holder.js fills
+        self.assertIn("Nothing is recorded here yet", empty)
 
     def test_scheme_cause(self):
         cause = dict(self.CAUSE, kind="scheme")
@@ -1449,7 +1465,7 @@ class Generator(unittest.TestCase):
 class Seed(unittest.TestCase):
     def test_committed_files_match_their_sources(self):
         paths = [os.path.join(e2e.WORKER, *p.split("/")) for p in (
-            "seed_hutter.sql", "src/notes.js", "public/hutter.html", "public/climate.html", "public/fmm.html", "public/life.html", "public/life/join.txt", "public/index.html", "public/sitemap.xml")]
+            "seed_hutter.sql", "src/notes.js", "public/hutter.html", "public/climate.html", "public/climate/join.txt", "public/fmm.html", "public/life.html", "public/life/join.txt", "public/index.html", "public/sitemap.xml")]
 
         def read():
             out = []

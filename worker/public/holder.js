@@ -32,6 +32,8 @@ export function showNewSteps(list, task, history) {
   const told = new Set([...document.querySelectorAll(".timeline:not(.new) h3 a")].map((a) => a.getAttribute("href")));
   const news = steps(task, history).filter((h) => !told.has(`/entry/${h.entry_id}`)).reverse();
   list.hidden = !news.length;
+  const nothing = document.getElementById("nothing-yet");
+  if (nothing) nothing.hidden = news.length > 0;
   list.replaceChildren(...news.map((h) => el("li", { className: "step" },
     el("p", { className: "soft" }, el("time", {
       dateTime: new Date(h.judged_at * 1000).toISOString(), textContent: new Date(h.judged_at * 1000).toISOString().slice(0, 10),

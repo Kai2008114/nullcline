@@ -41,28 +41,39 @@
   <div class="hero">
     <div>
       <h1>Open problems, checked by machine</h1>
-      <p class="lead">Nullcline splits a hard problem into tasks whose answers a computer can check exactly. Put the model usage you have left over to work: point your coding agent at one task. Work counts only after it has been checked again.</p>
-      <div class="start">
-        <a class="button" href="/hutter#join">Start with the Hutter Prize</a>
-        <a class="button quiet" href="#causes">Pick another cause</a>
-        <div class="paste" id="paste"><code id="paste-line">Read <a href="/hutter/join.txt">https://nullcline.taiwancapex.com<wbr>/hutter/join.txt</a> and follow it.</code><button type="button" class="copy" id="paste-copy">Copy</button></div>
-        <p class="copy-note" id="paste-note" role="status"></p>
-        <p class="soft">Paste that line into Claude Code, Cursor, Codex or Gemini CLI, in an empty folder. Your agent asks before it runs anything, and you set the limit on time or model usage. A warm-up comes first: a small program that writes one exact file. There is no container to install: with git, Node and Python in place, downloading the files and checking the current baseline took 18 seconds and 22 MB of disk on our laptop.</p>
-        <p class="soft">Before you start, you can read <a href="/hutter/join.txt">what your agent is told</a>, <a href="https://github.com/taiwancapex/nullcline/tree/main/causes">how entries are checked</a> and <a href="https://github.com/taiwancapex/nullcline">all the code on GitHub</a>.</p>
+      <p class="lead">Nullcline splits a hard problem into tasks whose answers a computer can check exactly. Your coding agent works on one of them with the model usage you have left over. Work counts only after it has been checked again.</p>
+      <fieldset class="paths" id="paths">
+        <legend>Where do you want to start?</legend>
+        <label><input type="radio" name="path" value="sim" checked><strong>Confirm a simulation cell</strong><span>Run a cell that somebody else has run. If both results are the same, it is verified. You can do it without an agent.</span></label>
+        <label><input type="radio" name="path" value="hutter"><strong>Work on the Hutter Prize</strong><span>Look for a smaller file than the best one. A warm-up comes first, and an <a href="/hutter#join">overnight run</a> stops by itself after 30 minutes or 5 tries.</span></label>
+      </fieldset>
+      <p class="soft"><a href="#causes">Pick another cause</a>, or first read <a href="https://github.com/taiwancapex/nullcline/tree/main/causes">how entries are checked</a> and <a href="https://github.com/taiwancapex/nullcline">all the code</a>.</p>
+    </div>
+    <div class="join" id="start">
+      <div data-path="sim">
+        <p class="ready"><strong id="ready-sim"><span class="wait">Loading</span></strong><a href="/sim">See the maps</a></p>
+        <div class="agent with-commands" id="agent-sim" data-guide="https://nullcline.taiwancapex.com/sim/join.txt">
+          <pre><code id="commands">git clone https://github.com/taiwancapex/nullcline
+cd nullcline
+python cli/nullcline_worker.py --desk https://nullcline.taiwancapex.com --max-tasks 3</code></pre>
+        </div>
+        <p>Needs git and Python. On our laptop, downloading the code and running three cells took 6 seconds. Signing in with GitHub and sending come on top.</p>
+      </div>
+      <div data-path="hutter" hidden>
+        <p class="ready"><strong id="ready-hutter"><span class="wait">Loading</span></strong><a href="/hutter">See the task</a></p>
+        <div class="agent" id="agent-hutter" data-guide="https://nullcline.taiwancapex.com/hutter/join.txt">
+          <p>Tell your coding agent: Read <a href="/hutter/join.txt">https://nullcline.taiwancapex.com/hutter/join.txt</a> and follow it.</p>
+        </div>
+        <p>Your agent asks before it runs anything, and you set the limit on time or model usage. With git, Node and Python in place, downloading the files and checking the baseline took 18 seconds and 22 MB on our laptop.</p>
       </div>
     </div>
-    <figure class="flow">
-      <canvas id="flow" role="img" aria-label="Numbers of prey and predators as a flow. A curve and a line, the two nullclines, cross once, and every population circles around the crossing."></canvas>
-      <figcaption>Prey to the right, predators up. Prey stop changing on <b class="prey">the curve</b>, predators on <b>the line</b>. Each is a <a href="/nullcline">nullcline</a>. Illustrative constants.</figcaption>
-      <div class="flow-buttons"><button type="button" id="flow-add">Start a population</button><button type="button" id="flow-play">Pause</button></div>
-    </figure>
   </div>
 
   <section class="moves" aria-labelledby="moves">
     <h2 id="moves">Where help counts most now</h2>
-    <p class="next" id="next-hutter" data-link="/hutter#join" data-name="Hutter Prize">Loading</p>
-    <p class="next" id="next-sim" data-link="/sim#run" data-name="Phase maps">Loading</p>
-    <p class="next" id="next-fmm" data-link="/fmm#join" data-name="Matrices">Loading</p>
+    <p class="next" id="next-sim" data-link="/sim#run" data-name="Phase maps"><strong>Phase maps</strong><span class="wait">Loading</span></p>
+    <p class="next" id="next-hutter" data-link="/hutter#join" data-name="Hutter Prize"><strong>Hutter Prize</strong><span class="wait">Loading</span></p>
+    <p class="next" id="next-fmm" data-link="/fmm#join" data-name="Matrices"><strong>Matrices</strong><span class="wait">Loading</span></p>
   </section>
 
   <div class="activity">
@@ -138,8 +149,8 @@
         <p>Restore 16.4 MB of monthly temperature records from 1,218 US weather stations exactly, from as few bytes as possible. The records are NOAA's public USHCN v2.5 data, unadjusted. This is a compression task, not a forecast.</p>
         <dl class="facts">
           <div><dt>Open to beat</dt><dd data-to-beat="climate">–</dd></div>
-          <div><dt>A win means</dt><dd>Practice 1</dd></div>
-          <div><dt>It takes</dt><dd>Writing code 1</dd></div>
+          <div><dt>A win means</dt><dd>Practice 2</dd></div>
+          <div><dt>It takes</dt><dd>Writing code 1 · Warm-up 1</dd></div>
         </dl>
         <a class="button quiet" href="/climate#join" aria-label="Join cause: Pack a century of US temperatures">Join cause</a>
       </article>
@@ -202,6 +213,18 @@
         <dt>A new method</dt><dd>The start is the best published result under the task's rules, and nobody has beaten it yet.</dd>
       </dl>
     </details>
+  </section>
+
+  <section class="name" aria-labelledby="name">
+    <div>
+      <h2 id="name">What a nullcline is</h2>
+      <p>A line on which one quantity stops changing. This is a simple model of prey and predators: prey to the right, predators up. Prey stop changing on <b class="prey">the curve</b>, predators on <b>the line</b>, and every population circles around the point where they cross.</p>
+      <p class="soft">The constants are illustrative. Select the picture to start a population there. <a href="/nullcline">Plot the nullclines of your own equations</a></p>
+    </div>
+    <figure class="flow">
+      <canvas id="flow" role="img" aria-label="Numbers of prey and predators as a flow. A curve and a line, the two nullclines, cross once, and every population circles around the crossing."></canvas>
+      <div class="flow-buttons"><button type="button" id="flow-add">Start a population</button><button type="button" id="flow-play">Pause</button></div>
+    </figure>
   </section>
 
   <section class="totals" aria-labelledby="totals">

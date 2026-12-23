@@ -46,27 +46,32 @@ function drawRecords(site) {
 }
 
 // Can be copied from the start, so that an open cause does not look closed while site.json loads.
-const card = agentCard($("agent")); // join.txt, which covers everything, until a track is selected
+const card = agentCard($("agent"));
 
-// The suggested track is selected until the visitor picks one.
-let picked = false;
+// The page starts with join.txt, the line that the front page and the README give as well. It
+// covers everything; the tracks are for people who have been here before.
+const FIRST = "join";
+const CHOICES = { [FIRST]: ["First time here", "Set up, solve a warm-up, then go on to the main task. The full manual."], ...TRACKS };
 let advice; // [track, reason]
 function drawAdvice() {
   if (!advice) return;
   const [best, reason] = advice;
   const viewed = $("tracks").querySelector(":checked").value;
-  $("track-why").textContent = viewed === best ? `${TRACKS[best][0]} is recommended now. ${reason}`
+  $("track-why").textContent = viewed === FIRST ? `Been here before? ${TRACKS[best][0]} is the track that would help most now. ${reason}`
+    : viewed === best ? `${TRACKS[best][0]} is recommended now. ${reason}`
     : `Viewing ${TRACKS[viewed][0]} \u00b7 Recommended: ${TRACKS[best][0]}. ${reason}`;
 }
 function selectTrack(id) {
   card.setGuide(`https://nullcline.taiwancapex.com/hutter/${id}.txt`);
-  $("track-guide").textContent = `${id}.txt`;
-  $("track-guide").href = `/hutter/${id}.txt`;
+  if (id !== FIRST) {
+    $("track-guide").textContent = `${id}.txt`;
+    $("track-guide").href = `/hutter/${id}.txt`;
+  }
   drawAdvice();
 }
-$("tracks").append(...Object.entries(TRACKS).map(([id, [name, text]]) => {
-  const input = el("input", { type: "radio", name: "track", value: id });
-  input.addEventListener("change", () => { picked = true; selectTrack(id); });
+$("tracks").append(...Object.entries(CHOICES).map(([id, [name, text]]) => {
+  const input = el("input", { type: "radio", name: "track", value: id, checked: id === FIRST });
+  input.addEventListener("change", () => selectTrack(id));
   return el("label", {}, input, el("strong", { textContent: name }),
     el("em", { textContent: "Recommended now", hidden: true }), el("span", { textContent: text }));
 }));
@@ -78,10 +83,6 @@ function drawTracks(task, history) {
   const [best] = advice;
   for (const input of $("tracks").querySelectorAll("input")) {
     input.parentElement.querySelector("em").hidden = input.value !== best;
-    if (!picked && input.value === best && !input.checked) {
-      input.checked = true;
-      selectTrack(best);
-    }
   }
   drawAdvice();
   showMove($("next"), hutterMove(advice, open));
@@ -329,6 +330,7 @@ everyMinute(async () => {
     failed = false;
   } catch {
     failed = true;
+    if (!latest) showMove($("next"), "");
     if ($("entry-empty").textContent === "Loading entries.") {
       $("entry-empty").textContent = "Entries could not be loaded. The page tries again every minute.";
     }

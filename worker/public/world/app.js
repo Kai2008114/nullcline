@@ -8,7 +8,7 @@ const color = (name) => getComputedStyle(document.documentElement).getPropertyVa
 const count = (n, one, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 const signed = (x) => `${x < 0 ? "−" : "+"}${Math.abs(x).toFixed(1)}`;
 
-let data, species, lanes, shown = null, chosen = null, all = false, replaying = false;
+let data, species, lanes, shown = null, chosen = null, replaying = false;
 
 // ---------------------------------------------------------------------------
 // Drawing
@@ -147,14 +147,15 @@ const needs = ({ needs, up, when: w }) => [
   ...(w.soil ? ["deep soil"] : []), ...(w.hot ? ["a hot region"] : []), ...(w.cold !== undefined ? ["a cold region"] : []), ...(w.deep ? ["the deep sea"] : [])].join(", ");
 
 function drawBook() {
-  const order = [...INNOVATIONS].sort((a, b) => Boolean(data.found[b.id]) - Boolean(data.found[a.id]) || (data.found[b.id]?.[0] ?? 0) - (data.found[a.id]?.[0] ?? 0));
-  $("found").textContent = `${Object.keys(data.found).length} of ${INNOVATIONS.length} found`;
-  $("book").replaceChildren(...order.slice(0, all ? Infinity : 24).map((x) => {
-    const at = data.found[x.id];
-    return el("li", { className: at ? "yes" : "no" }, el("b", {}, at ? link(at[1], x.name) : x.name),
-      el("span", { textContent: at ? `epoch ${at[0]}` : needs(x) ? `Needs ${needs(x)}` : "Can appear at any time" }));
-  }));
-  $("more").hidden = all;
+  const found = INNOVATIONS.filter((x) => data.found[x.id]).sort((a, b) => data.found[b.id][0] - data.found[a.id][0]);
+  const open = INNOVATIONS.filter((x) => !data.found[x.id]);
+  $("book").replaceChildren(...(found.length ? found.map((x) => el("li", { className: "yes" },
+    el("b", {}, link(data.found[x.id][1], x.name)), el("span", { textContent: `epoch ${data.found[x.id][0]}` })))
+    : [el("li", { className: "none soft", textContent: `None of the ${INNOVATIONS.length} parts has been found yet. The first one is still open.` })]));
+  $("found").textContent = `The ${count(open.length, "part")} that nobody has found yet`;
+  $("found").parentElement.hidden = !open.length;
+  $("open-book").replaceChildren(...open.map((x) => el("li", { className: "no" }, el("b", { textContent: x.name }),
+    el("span", { textContent: needs(x) ? `Needs ${needs(x)}` : "Can appear at any time" }))));
 }
 
 function draw() {
@@ -173,7 +174,7 @@ function draw() {
   $("log").replaceChildren(...data.entries.map((x) => el("li", { className: x.kind },
     el("time", { dateTime: new Date((w.started_at + x.epoch * w.epoch_seconds) * 1000).toISOString(), title: `${utc(w.started_at + x.epoch * w.epoch_seconds)} UTC`, textContent: x.epoch }),
     x.species === null ? x.text : link(x.species, x.text))));
-  if (!data.entries.length) $("log").append(el("li", { className: "soft" }, el("span"), "Nothing has happened yet."));
+  if (!data.entries.length) $("log").append(el("li", { className: "soft" }, el("span"), "Quiet so far. The first disaster, new part or predator will be written here."));
 
   const age = (s) => (s.died ?? w.epoch) - s.born;
   $("designs").querySelector("tbody").replaceChildren(...made.sort((a, b) => age(b) - age(a) || a.id - b.id).slice(0, 15).map((s) => el("tr", {},
@@ -192,7 +193,7 @@ async function refresh() {
   if (replaying) return;
   try {
     data = await load();
-    $("world").hidden = !data.world;
+    $("world").hidden = $("now").hidden = !data.world;
     $("replay").disabled = !data.world?.epoch;
     badge($("state"), !data.world ? "Not started" : data.world.status === "ended" ? "Ended" : now() < data.world.started_at ? "Starts soon" : "Live");
     if (!data.world) return status("No world is running yet.", "loading");
@@ -267,7 +268,6 @@ $("strips").addEventListener("pointermove", (event) => {
 });
 for (const id of ["map", "tree", "strips"]) $(id).addEventListener("pointerleave", () => { tip.hidden = true; });
 $("replay").addEventListener("click", replay);
-$("more").addEventListener("click", () => { all = true; drawBook(); });
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => data?.world && drawAll());
 let width = innerWidth;
 addEventListener("resize", () => { if (innerWidth !== width) { width = innerWidth; if (data?.world) drawAll(); } });
