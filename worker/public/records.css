@@ -12,6 +12,8 @@
 .record pre { background: var(--sheet); padding: 1rem; margin: 0 0 1rem; overflow-x: auto; }
 .record pre.wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
 .record svg { display: block; }
+.record p { overflow-wrap: break-word; }
+.record p > svg { max-width: 100%; height: auto; }
 
 /* Before and after, drawn to scale from zero: the file is a strip, and progress makes it shorter. */
 .record .scale { display: grid; grid-template-columns: max-content max-content minmax(0, 1fr); gap: .5rem 1rem; align-items: center; margin: 1.5rem 0 0; }
