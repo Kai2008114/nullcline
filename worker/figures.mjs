@@ -41,7 +41,7 @@ export const FIGURES = {
       <div id="ship" role="img" aria-label="A spaceship flying through the Game of Life"></div>
     </div>
     <p class="soft" id="ship-note">Loading the ship</p>
-    <p>Most known ships fly straight ahead or along a diagonal. Slope 3 means three cells sideways for every cell up or down. The first ship known to do that had more than 200,000 cells. The smallest one now, the solifuge, was built by Nora Brown in 2025.</p>
+    <p>Most known ships fly straight ahead or along a diagonal. Slope 3 means three cells sideways for every cell up or down. An earlier ship that does this, the camelship, has more than 200,000 cells. The smallest one now, the solifuge, was built by Nora Brown in 2025.</p>
   </section>
 `,
   fmm: `  <section id="picture">
