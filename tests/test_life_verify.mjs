@@ -9,6 +9,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { verifyApart } from "../causes/fmm/run-verify.mjs";
 import { MAX_BYTES, Rejected, VERIFIER_VERSION, checkTask, verify } from "../causes/life/verify.mjs";
+import { cut, misfit, parseBox, paste, toRle } from "../cli/life_patch.mjs";
 import { COPPERHEAD, cell, direction, fly, parseRle, place, speed, step } from "../worker/public/life/engine.js";
 
 const file = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
@@ -139,5 +140,70 @@ test("the command line says what it found", () => {
       assert.deepEqual([r.status, JSON.parse(r.stdout).verdict], [status, want], r.stderr);
     }
     for (const args of [[], ["--task", taskFile], ["--task", ship, "--pattern", ship], ["--task", taskFile, "--pattern", join(dir, "none")]]) assert.equal(cli(...args).status, 2);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+// Two ships side by side, 9 cells each: the second one is the part to work on.
+const PAIR = "bo2bo11bo2bo$o14bo$o3bo10bo3bo$4o11b4o!";
+
+test("a part that is cut out and put back leaves the ship as it was", () => {
+  const same = (a, b) => assert.deepEqual([...a].sort(), [...b].sort());
+  const { rle } = COPPERHEAD;
+  for (const ship of [PAIR, rle, `3$5b${GLIDER}`, "!"].map(parseRle)) {
+    same(parseRle(toRle(ship)), ship);
+    for (const text of ["0,0,1,1", "2,1,5,6", "14,0,6,4", "0,0,999,999", "500,500,3,3"]) {
+      const box = parseBox(text), piece = parseRle(toRle(cut(ship, box)));
+      same(paste(ship, box, piece), ship);
+    }
+  }
+  const wide = parseRle("o2bo$".repeat(400)), text = toRle(wide);
+  same(parseRle(text), wide);
+  assert.ok(text.split("\n").every((line) => line.length <= 70));
+  assert.throws(() => paste(parseRle(PAIR), parseBox("0,0,2,2"), parseRle("2bo!")), TypeError);
+  for (const bad of [undefined, "", "1,2,3", "1,2,0,4", "1,2,3,0", "-1,2,3,4", "1.5,2,3,4", "1,2,3,4,5"]) assert.throws(() => parseBox(bad), TypeError);
+});
+
+test("a misfit is counted and located in the coordinates of the file", () => {
+  const pair = parseRle(PAIR), ship = fly(pair);
+  assert.deepEqual(misfit(pair, ship), { generation: 4, missing: 0, extra: 0, box: null });
+  // A block in place of the second ship stays behind while the first one moves 2 cells.
+  const block = paste(pair, parseBox("15,0,5,4"), parseRle("2o$2o!"));
+  assert.deepEqual([ship.dx, ship.dy], [-2, 0]);
+  assert.deepEqual(misfit(block, ship), { generation: 4, missing: 4, extra: 4, box: [15, 0, 4, 2] });
+});
+
+test("the patch tool writes the whole ship and gives the verifier's verdict", () => {
+  const dir = mkdtempSync(join(tmpdir(), "life-")), at = (name) => join(dir, name);
+  const cli = (...args) => spawnSync(process.execPath, [file("cli/life_patch.mjs"), ...args], { encoding: "utf8" });
+  const put = (piece, box = "15,0,5,4") => {
+    writeFileSync(at("piece.rle"), piece);
+    return cli("paste", "--base", at("ship.rle"), "--box", box, "--piece", at("piece.rle"), "--task", at("task.json"), "--out", at("new.rle"));
+  };
+  try {
+    writeFileSync(at("ship.rle"), PAIR);
+    writeFileSync(at("task.json"), JSON.stringify(task([1, 0], 18)));
+    let r = cli("cut", "--base", at("ship.rle"), "--box", "15,0,5,4", "--out", at("part.rle"));
+    assert.deepEqual([r.status, JSON.parse(r.stdout)], [0, { cells_in_box: parseRle(LIGHT).size, cells_outside: parseRle(LIGHT).size }], r.stderr);
+    r = put(readFileSync(at("part.rle")));
+    assert.deepEqual([r.status, JSON.parse(r.stdout).verdict], [1, "no_gain"], r.stderr);
+    r = put("!");
+    const out = JSON.parse(r.stdout);
+    assert.deepEqual([r.status, out.verdict, out.base_cells, out.saved_against_base], [0, "improves", 18, 9], r.stderr);
+    // The file is what the verifier accepts by itself.
+    assert.deepEqual(verify(task([1, 0], 18), readFileSync(at("new.rle"))).result, out.result);
+    r = put("2o$2o!");
+    assert.deepEqual([r.status, JSON.parse(r.stdout).reason, JSON.parse(r.stdout).misfit.box], [1, "not_back", [15, 0, 4, 2]], r.stderr);
+    r = put("!", "0,0,99,99");
+    assert.deepEqual([r.status, JSON.parse(r.stdout)], [1, { verdict: "rejected", reason: "empty", misfit: null }], r.stderr);
+    const paths = ["--base", at("ship.rle"), "--box", "0,0,5,4"];
+    for (const args of [[], ["cut", ...paths], ["glue", ...paths, "--out", at("x")], ["cut", ...paths, "--out", at("ship.rle")], ["cut", "--base", at("none"), "--box", "0,0,5,4", "--out", at("x")],
+      ["paste", ...paths, "--piece", at("piece.rle"), "--out", at("x")]]) assert.equal(cli(...args).status, 2, args.join(" "));
+    assert.equal(put("9bo!").status, 2);
+    r = put("3x!");
+    assert.ok(r.status === 2 && r.stderr.includes("piece.rle"), r.stderr);
+    writeFileSync(at("still.rle"), "2o$2o!");
+    r = cli("paste", "--base", at("still.rle"), "--box", "0,0,2,2", "--piece", at("part.rle"), "--task", at("task.json"), "--out", at("x"));
+    assert.ok(r.status === 2 && r.stderr.includes("still.rle"), r.stderr);
+    assert.equal(readFileSync(at("ship.rle"), "utf8"), PAIR);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

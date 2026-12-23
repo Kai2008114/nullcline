@@ -41,7 +41,8 @@ Read `README.md` first for what the API and the scoring do.
 | `tests/test_fmm_verify.mjs`, `tests/fmm_fixture.mjs` | That verifier; the fixture's catalogue schemes are MIT data with Perminov's notice |
 | `causes/life/`, `worker/public/life/engine.js` | Cause of the kind `life`: spaceships in the Game of Life, scored by living cells. The engine is shared by verifier, page and tests; `causes/fmm/run-verify.mjs` runs the verifier for the judge |
 | `worker/src/life.js` | Scoring and public results of spaceships, as `schemes.js` does for schemes |
-| `tests/test_life_verify.mjs` | That engine and verifier |
+| `cli/life_patch.mjs` | Cuts a box out of a spaceship, puts a changed piece back and verifies the whole ship. There are no separate tasks for parts: a smaller part already makes a smaller ship |
+| `tests/test_life_verify.mjs` | That engine, verifier and tool |
 | `worker/public/old-blue.html`, `worker/public/old-blue/`, `cli/old_blue.mjs` | Old Blue, a finished survival map: `engine.js` is the model, `map.json` the end of every run. Static, no Desk, no sign-in. `how-many-founders.html` is its article; a test compares its numbers with the map |
 | `tests/test_old_blue.mjs` | That model: published runs, inbreeding theory, page and guide |
 | `worker/public/nullcline.html`, `worker/public/nullcline/` | "What is a nullcline?", for people who search for the word: `system.js` reads formulas and finds curves and equilibria, `plot.js` draws them |
