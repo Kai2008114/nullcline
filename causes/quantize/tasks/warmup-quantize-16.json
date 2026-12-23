@@ -1,0 +1,16 @@
+{
+  "id": "warmup-quantize-16",
+  "rows": 16,
+  "cols": 1024,
+  "target_bytes": 32768,
+  "reference_sha256": "45b12f77edb5e2f84f41ffd6b3068a41a07339d3e207daa2d4cebdb923704939",
+  "moments_sha256": [
+    "5ef3767d0b7bb2322eab78296ea7a8c1be9f2484c11a9840402c676cfed2c094",
+    "9f262577b9ecf3bbdca2f5784dee0c64d8430ebefa1dc03e5b4f201a4284c823"
+  ],
+  "max_error": 0.021,
+  "baseline_bytes": 9000,
+  "copies": 1,
+  "max_memory_mib": 16,
+  "max_seconds": 10
+}

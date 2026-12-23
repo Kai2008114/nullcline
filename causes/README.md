@@ -30,7 +30,9 @@ one judge serves every cause.
 `"kind": "scheme"` is for tasks that take matrix multiplication schemes; their files have the
 format described in [fmm/README.md](fmm/README.md). `"kind": "life"` is for tasks that take spaceships
 in the Game of Life, see [life/README.md](life/README.md). `"kind": "rounds"` is for tasks that take plans of
-service rounds, see [rounds/README.md](rounds/README.md); their site files are in `worker/public/rounds/`. Without it entries are decoder bundles. All
+service rounds, see [rounds/README.md](rounds/README.md); their site files are in `worker/public/rounds/`. Without it entries are decoder bundles. A
+bundle task with a `max_error` does not restore its file exactly; [quantize/README.md](quantize/README.md)
+says how its error is measured, and for now only that cause has such tasks. All
 tasks of a cause are of one kind. `starts_at` and `ends_at` are optional and apply to the time of upload. The folder name is
 the slug. A task file has the format described in [hutter/README.md](hutter/README.md),
 and its id must be new across all causes. Publish the target file, or a script that
@@ -73,8 +75,9 @@ Then run `node worker/seed_hutter.mjs`, which writes the database rows, `/<slug>
 
 ## What a cause can do, and cannot yet
 
-- There are two checks: exact reproduction of a file by a smaller decoder and blob, and exact
-  matrix multiplication schemes.
+- There are five checks: exact reproduction of a file by a smaller decoder and blob, the same within
+  an error bound (only for causes/quantize), exact matrix multiplication schemes, spaceships, and plans
+  of service rounds.
 - Credit is what an entry saves against the best one so far (bytes, or multiplications and
   additions), so an entry built on a published one earns only its own gain. Accepted work is
   published at once.

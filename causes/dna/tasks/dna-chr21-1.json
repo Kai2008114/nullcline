@@ -1,0 +1,9 @@
+{
+  "id": "dna-chr21-1",
+  "target_sha256": "0c3c55cd12156c298beb59de14f30d0854b854e97f59147f4fd91e8aa2f6b74a",
+  "target_bytes": 10000000,
+  "baseline_bytes": 2362843,
+  "copies": 1,
+  "max_memory_mib": 1024,
+  "max_seconds": 300
+}

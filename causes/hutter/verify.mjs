@@ -98,7 +98,8 @@ export function checkLimits(bytes, maxPages) {
   if (memories !== 1) throw new Rejected("memory_limit");
 }
 
-function runDecoder(task, decoder, blob, seconds) {
+// Resolves to the sha256 of the output, and with `keep` also to the output itself.
+export function runDecoder(task, decoder, blob, seconds, keep = false) {
   const header = Buffer.alloc(12);
   header.writeUInt32LE(decoder.length, 0);
   header.writeUInt32LE(blob.length, 4);
@@ -111,6 +112,7 @@ function runDecoder(task, decoder, blob, seconds) {
       ["--permission", `--allow-fs-read=${RUNNER}`, "--max-old-space-size=256", RUNNER],
       { cwd: tmpdir(), env, stdio: ["pipe", "pipe", "ignore"], windowsHide: true });
     const hash = createHash("sha256");
+    const kept = keep ? Buffer.alloc(task.target_bytes) : null;
     let received = 0;
     let timedOut = false;
     const timer = setTimeout(() => {
@@ -119,6 +121,7 @@ function runDecoder(task, decoder, blob, seconds) {
     }, seconds * 1000);
 
     child.stdout.on("data", (chunk) => {
+      if (kept && received + chunk.length <= kept.length) chunk.copy(kept, received);
       received += chunk.length;
       hash.update(chunk);
     });
@@ -132,7 +135,7 @@ function runDecoder(task, decoder, blob, seconds) {
       if (timedOut) reject(new Rejected("timeout"));
       else if (code !== 0) reject(new Rejected(RUNNER_ERRORS[code] ?? "decoder_crash"));
       else if (received !== task.target_bytes) reject(new Rejected("wrong_output"));
-      else resolve(hash.digest("hex"));
+      else resolve(keep ? { hash: hash.digest("hex"), output: kept } : hash.digest("hex"));
     });
     child.stdin.write(header);
     child.stdin.write(decoder);

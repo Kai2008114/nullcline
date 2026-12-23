@@ -28,6 +28,8 @@ SCHEME_TASK = ("id", "n", "ring", "baseline_rank", "baseline_additions", "source
 LIFE_TASK = ("id", "step", "baseline_cells", "source")
 ROUNDS_TASK = ("id", "sites", "sites_sha256", "bases", "max_stops", "baseline_metres")
 ROUNDS_MIN_GAIN = 100  # metres, as in worker/src/rounds.js
+BOUNDED_TASK = ("id", "rows", "cols", "target_bytes", "reference_sha256", "moments_sha256", "max_error",
+                "baseline_bytes", "copies", "max_memory_mib", "max_seconds")  # a bundle within an error bound
 
 
 def score(rank, additions):
@@ -132,8 +134,9 @@ def main(argv=None):
         "--plan" if "max_stops" in task else "--decoder and --blob")
     if takes != ("--scheme" if a.scheme else "--pattern" if a.pattern else "--plan" if a.plan else "--decoder and --blob"):
         ap.error("the task %s takes %s" % (a.task, takes))
-    folder = "fmm" if a.scheme else "life" if a.pattern else "rounds" if a.plan else "hutter"
-    fields = SCHEME_TASK if a.scheme else LIFE_TASK if a.pattern else ROUNDS_TASK if a.plan else None
+    bounded = "max_error" in task
+    folder = "fmm" if a.scheme else "life" if a.pattern else "rounds" if a.plan else "quantize" if bounded else "hutter"
+    fields = SCHEME_TASK if a.scheme else LIFE_TASK if a.pattern else ROUNDS_TASK if a.plan else BOUNDED_TASK if bounded else None
     with tempfile.TemporaryDirectory() as tmp:
         task_file = os.path.join(tmp, "task.json")
         with open(task_file, "w", encoding="utf-8") as f:

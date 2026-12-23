@@ -1,0 +1,9 @@
+{
+  "id": "warmup-dna-16k",
+  "target_sha256": "98f4094527ff88207a7a6b6d818d296aaf800328769647840cb0b329e8e36cf1",
+  "target_bytes": 16384,
+  "baseline_bytes": 5000,
+  "copies": 1,
+  "max_memory_mib": 64,
+  "max_seconds": 10
+}

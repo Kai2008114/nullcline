@@ -35,6 +35,8 @@ not forecasts about Mars settlers or real oceans.**
 | `causes/fmm/` | Fast matrix multiplication cause: verifier and tasks |
 | `causes/life/`, `worker/public/life/engine.js` | Game of Life cause: verifier and tasks for smaller spaceships |
 | `causes/rounds/`, `worker/public/rounds/` | Service rounds cause: verifier, tasks and factory sites for shorter plans |
+| `causes/dna/` | DNA cause: 10 million bases of the human reference genome, baseline decoder and tasks |
+| `causes/quantize/` | Quantize cause: one matrix of Qwen3-0.6B, packed within an error bound measured on real inputs |
 | `worker/public/old-blue/engine.js`, `cli/old_blue.mjs` | Old Blue: how often a population with few founders lasts. A finished map that anyone can compute again, with a [short article](https://nullcline.taiwancapex.com/how-many-founders) |
 | `worker/public/candidates/check.js`, `cli/candidates.mjs` | Four candidate problems with exact checks. They take no entries yet |
 | `worker/public/world/engine.js`, `cli/world.mjs` | The open world: a fictional planet that goes on by one epoch at a time, and the tool to try a design for it. A trial. `/world` can also be played without a terminal: copy a prompt into any AI chat, paste the answer, try it in the browser and send it |

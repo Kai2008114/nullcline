@@ -568,9 +568,12 @@ const download = (e) => `"${SITE}/api/hutter/bundle?entry=${e.id}"`;
 
 function bundleParts(env, e) {
   const [before, after] = e.step;
+  const bound = JSON.parse(e.task_json).max_error; // a task with an error bound, checked by causes/quantize
   return {
     about: "Algorithmic improvement",
-    lead: `reduced the task ${escape(e.task_id)} from ${bytes(before)} to ${bytes(after)} bytes. The output is identical, byte for byte.`,
+    lead: `reduced the task ${escape(e.task_id)} from ${bytes(before)} to ${bytes(after)} bytes. ${bound === undefined
+      ? "The output is identical, byte for byte."
+      : `The output is not exact, but its relative squared error stays within ${bound} on both sets of inputs.`}`,
     rows: [
       row("File size", `${bytes(after)} bytes, program and data together`),
       row("Credit", e.copies === 1 ? plural(e.credit_bytes, "byte")
@@ -584,7 +587,7 @@ function bundleParts(env, e) {
     check: `curl -o entry.bundle ${download(e)}
 head -c ${e.decoder_bytes} entry.bundle &gt; decoder.wasm
 tail -c +${e.decoder_bytes + 1} entry.bundle &gt; blob.bin
-node causes/hutter/verify.mjs --task causes/*/tasks/${escape(e.task_id)}.json --decoder decoder.wasm --blob blob.bin`,
+node causes/${bound === undefined ? "hutter" : "quantize"}/verify.mjs --task causes/*/tasks/${escape(e.task_id)}.json --decoder decoder.wasm --blob blob.bin`,
   };
 }
 

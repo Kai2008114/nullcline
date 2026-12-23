@@ -13,6 +13,7 @@ import { describesRounds, maxRoundsBytes, roundsOf, roundsSummary, roundsVerdict
 import { describesScheme, maxSchemeBytes, schemeOf, schemeSummary, schemeVerdict } from "./schemes.js";
 
 const VERIFIER_VERSION = "hutter-l1/1";
+const BOUNDED_VERSION = "bounded/1"; // causes/quantize/verify.mjs, for tasks with a max_error
 const MAX_OPEN_PER_ACCOUNT = 3;
 const MAX_PER_DAY = 20;
 const MAX_TRIES_PER_DAY = 60; // with failed uploads, which MAX_PER_DAY leaves out; each can cost a request to GitHub
@@ -412,11 +413,13 @@ export async function judgeVerdict({ request, env, ctx }) {
     ).bind(id, body.reason, now)];
   } else if (body.verdict === "exact") {
     const entry = await env.DB.prepare(
-      `SELECT e.task_id, e.decoder_bytes, e.total_bytes, e.bundle_sha256, t.task_sha256,
+      `SELECT e.task_id, e.decoder_bytes, e.total_bytes, e.bundle_sha256, t.task_sha256, t.task_json,
               ${kindOf("e.task_id")} AS kind
          FROM hutter_entries e JOIN hutter_tasks t ON t.id = e.task_id WHERE e.id = ?1`).bind(id).first();
     if (!entry) throw new HttpError(404, "no_entry", "no such entry");
     const scored = SCORED[entry.kind];
+    // A bundle restores its file exactly, or stays within an error bound if the task sets one.
+    const version = JSON.parse(entry.task_json).max_error === undefined ? VERIFIER_VERSION : BOUNDED_VERSION;
     let result;
     try {
       result = JSON.parse(body.result_json);
@@ -426,7 +429,7 @@ export async function judgeVerdict({ request, env, ctx }) {
     // Catches a judge that ran another verifier, task or bundle than this entry's.
     if (!isObject(result) || await sha256Hex(body.result_json) !== body.state_hash
         || result.task_id !== entry.task_id || result.task_sha256 !== entry.task_sha256
-        || !(scored ? scored.describes(result, entry) : result.verifier_version === VERIFIER_VERSION
+        || !(scored ? scored.describes(result, entry) : result.verifier_version === version
           && result.decoder_bytes === entry.decoder_bytes && result.total_bytes === entry.total_bytes)) {
       throw new HttpError(422, "bad_result", "the result does not describe this entry");
     }

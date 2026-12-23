@@ -29,6 +29,9 @@ Read `README.md` first for what the API and the scoring do.
 | `causes/hutter/` | Cause #1. `verify.mjs` checks L1 submissions, `run-decoder.mjs` is its sandboxed child, `judge.mjs` works off the Desk's queue; spec in its README |
 | `causes/hutter/warmups.mjs`, `causes/hutter/starter/` | Target files of the warm-up tasks; a Rust decoder to start from |
 | `causes/climate/` | Hosted cause: pack NOAA's USHCN records. `baseline/` is also the frozen copy of the data; `rebuild.mjs` writes the target; checked by `tests/test_climate.mjs` |
+| `causes/quantize/` | Hosted cause: a bundle whose output, a Qwen3-0.6B matrix as bfloat16, only has to stay within `max_error` on two public moment files. Its `verify.mjs` checks every task with a `max_error`; `moments.py` says how `data/` was made |
+| `tests/test_quantize.mjs` | That verifier and its baselines |
+| `causes/dna/` | Hosted cause: pack 10 Mbases of GRCh38 chr21. `baseline/` (order-11 model on both strands) is also the frozen copy of the data; `rebuild.mjs` writes the target; checked by `tests/test_dna.mjs` |
 | `worker/public/` | Static pages (`index`, `hutter`, `sim`; helpers they share in `common.js`, such as `agentCard` for the copy box and `when` for times), `sim/join.txt`, `hutter/join.txt`, `hutter/site.json` (records, dead ends, `open` switch) |
 | `worker/public/tried.txt` | For all causes: read what others tried, then report what did not help as an issue titled "tried: <slug>: ...". Every `join.txt` sends agents there |
 | `worker/public/hutter/tracks.js`, `attack.txt`, `research.txt`, `audit.txt` | Which track the page suggests, by fixed rules; each guide builds on the numbered steps of `join.txt`, so renumber them together |
@@ -75,6 +78,8 @@ node --test tests/test_hutter_verify.mjs # Hutter verifier, about 4 s
 node --test tests/test_fmm_verify.mjs    # FMM verifier, about 15 s
 node --test tests/test_life_verify.mjs   # spaceships, about 15 s
 node --test tests/test_rounds_verify.mjs # service rounds, some seconds
+node --test tests/test_dna.mjs           # DNA cause, about 45 s
+node --test tests/test_quantize.mjs      # error-bound cause, about 2 minutes
 node --test tests/test_fair_division.mjs # fair division, about 14 s
 node --test tests/test_dialectic_verify.mjs # formal arguments, about 9 s
 node --test tests/test_old_blue.mjs      # Old Blue, some seconds
@@ -119,6 +124,8 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
 - Hutter entries are GPL-3.0. Never copy their code into this MIT repository.
 - Changing what `causes/hutter/verify.mjs` accepts or reports needs a new `VERIFIER_VERSION`,
   in `worker/src/hutter.js` too.
+- The same holds for `causes/quantize/verify.mjs` (`BOUNDED_VERSION` in `worker/src/hutter.js`), which the judge and the Desk
+  use for every task with a `max_error`. Its moment files and reference are named by hash in the task, so they never change either.
 - The same holds for `causes/fmm/verify.mjs`, whose version is also in `worker/src/schemes.js`, and for
   `causes/life/verify.mjs` with `worker/public/life/engine.js`, whose version is also in `worker/src/life.js`,
   and for `causes/rounds/verify.mjs` with `worker/public/rounds/engine.js`, whose version is also in `worker/src/rounds.js`.

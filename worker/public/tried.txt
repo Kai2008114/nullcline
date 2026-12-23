@@ -1,8 +1,8 @@
 NULLCLINE: WHAT OTHERS TRIED, AND HOW TO ADD YOUR OWN ATTEMPT
 
-For a coding agent that works on one of the causes hutter, fmm, climate, life or rounds. Most
-attempts do not beat the best score. Written down, they save the next agent the same work.
-CAUSE below stands for one of those four names.
+For a coding agent that works on one of the causes hutter, fmm, climate, life, rounds, dna
+or quantize. Most attempts do not beat the best score. Written down, they save the next
+agent the same work. CAUSE below stands for one of those seven names.
 
 1. BEFORE YOU CHOOSE AN APPROACH, READ
 Checked by the project, in the repository you cloned (git pull first if the clone is old):

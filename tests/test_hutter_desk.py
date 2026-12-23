@@ -576,6 +576,31 @@ class HutterDesk(HutterBase, unittest.TestCase):
 
 
 class HutterLimits(HutterBase, unittest.TestCase):
+    def test_bounded_task_takes_its_own_verifier(self):
+        # A task with an error bound (causes/quantize) is a bundle task, but the judge has to have
+        # run causes/quantize/verify.mjs, not the exact check.
+        task = {"id": "bounded-test", "rows": 2, "cols": 8, "target_bytes": 32, "reference_sha256": "0" * 64,
+                "moments_sha256": ["1" * 64, "2" * 64], "max_error": 0.01, "baseline_bytes": 1000, "copies": 1,
+                "max_memory_mib": 1, "max_seconds": 2}
+        text = json.dumps(task, sort_keys=True, separators=(",", ":"))
+        self.sql("INSERT INTO hutter_tasks VALUES ('bounded-test', '%s', '%s', 1000, 1)" % (
+            text, hashlib.sha256(text.encode()).hexdigest()))
+        self.judge()  # nothing of other tests is left in the queue
+        entry = self.accept("alice", self.decoder, b"AB" * 100, task="bounded-test")
+        self.assertEqual(self.call("GET", "/judge/hutter/next", token=JUDGE_TOKEN)[1]["entry"]["entry_id"], entry)
+
+        def verdict(version):
+            result = json.dumps({"task_id": "bounded-test", "task_sha256": hashlib.sha256(text.encode()).hexdigest(),
+                                 "verifier_version": version, "decoder_bytes": len(self.decoder),
+                                 "total_bytes": len(self.decoder) + 200, "error_a": 0.009, "error_b": 0.008})
+            status, r = self.call("POST", "/judge/hutter/verdict", {
+                "entry_id": entry, "verdict": "exact", "result_json": result,
+                "state_hash": hashlib.sha256(result.encode()).hexdigest()}, token=JUDGE_TOKEN)
+            return status, r.get("error") or r.get("status")
+        self.assertEqual(verdict("hutter-l1/1"), (422, "bad_result"))
+        self.assertEqual(verdict("bounded/1"), (200, "verified"))
+        self.assertEqual(self.entry("alice", entry)["credit_bytes"], 1000 - len(self.decoder) - 200)
+
     def test_broken_entry_does_not_block_the_queue(self):
         task = "warmup-fixture"
         poison = self.accept("alice", self.decoder, b"AB", task=task)

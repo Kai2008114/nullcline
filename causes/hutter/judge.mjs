@@ -5,6 +5,7 @@
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { verifyApart } from "../fmm/run-verify.mjs";
+import { verify as verifyBounded } from "../quantize/verify.mjs";
 import { Rejected, sha256, verify } from "./verify.mjs";
 
 export async function judgeAll(desk, token, log = console.log, limits = {}) {
@@ -31,7 +32,8 @@ export async function judgeAll(desk, token, log = console.log, limits = {}) {
     try {
       const { result_json, state_hash } = ["scheme", "life", "rounds"].includes(entry.kind)
         ? await verifyApart(entry.task, bundle, { ...limits, kind: entry.kind })
-        : await verify(entry.task, bundle.subarray(0, entry.decoder_bytes), bundle.subarray(entry.decoder_bytes));
+        : await (entry.task.max_error === undefined ? verify : verifyBounded)(
+          entry.task, bundle.subarray(0, entry.decoder_bytes), bundle.subarray(entry.decoder_bytes));
       verdict = { verdict: "exact", result_json, state_hash };
     } catch (err) {
       if (!(err instanceof Rejected)) throw err; // our own fault, not the submitter's
