@@ -1,24 +1,29 @@
 // Draws an answer to each candidate problem and checks it with the code that would judge a real one.
-import { $, agentCard, bytes, svg } from "/common.js";
+import { $, agentCard, bytes, el, onEnter, svg } from "/common.js";
 import { CHECKS, primes } from "./check.js";
 import { EXAMPLES, HUNDRED, POINTS, THIRTEEN } from "./examples.js";
 
 const SIZE = 400; // of every picture, in its own units
 const TILT = 5.2, LOW = -58, HIGH = 26; // of the primes' picture
 
+// The n-th part of a picture to appear
+const nth = (node, n) => { node.style.setProperty("--i", n); return node; };
+
 const draw = {
   hadamard(plate) {
     const { rows } = EXAMPLES.hadamard(), a = SIZE / rows.length;
-    const d = rows.flatMap((row, y) => [...row.matchAll(/\++/g)].map((m) => `M${m.index * a} ${y * a}h${m[0].length * a}v${a}h${-m[0].length * a}z`)).join("");
-    plate.append(svg("path", { class: "fill", d, "shape-rendering": "crispEdges" }));
+    rows.forEach((row, y) => {
+      const d = [...row.matchAll(/\++/g)].map((m) => `M${m.index * a} ${y * a}h${m[0].length * a}v${a}h${-m[0].length * a}z`).join("");
+      plate.append(nth(svg("path", { class: "fill appears", d, "shape-rendering": "crispEdges" }), y));
+    });
   },
   primes(plate) {
     // Tilted, or the dots would crowd along the diagonal. A tilt keeps straight lines straight.
     const p = primes(100).map((v, k) => v - TILT * (k + 1)), x = (k) => (k / 101) * SIZE, y = (v) => ((HIGH - v) / (HIGH - LOW)) * SIZE;
-    for (const [i, j] of HUNDRED) { // from edge to edge of the picture
+    for (const [n, [i, j]] of HUNDRED.entries()) { // from edge to edge of the picture
       const slope = (p[j - 1] - p[i - 1]) / (j - i), at = (k) => p[i - 1] + slope * (k - i), when = (v) => i + (v - p[i - 1]) / slope;
       const [a, b] = [when(LOW), when(HIGH)].sort((s, t) => s - t), from = Math.max(0, a), to = Math.min(101, b);
-      plate.append(svg("path", { class: "thin", d: `M${x(from)} ${y(at(from))}L${x(to)} ${y(at(to))}` }));
+      plate.append(nth(svg("path", { class: "thin drawn", pathLength: 1, d: `M${x(from)} ${y(at(from))}L${x(to)} ${y(at(to))}` }), n));
     }
     p.forEach((v, k) => plate.append(svg("circle", { class: "dot", cx: x(k + 1), cy: y(v), r: 2.6 })));
   },
@@ -29,12 +34,15 @@ const draw = {
       if (free) free.push([i, j]); else columns.push([[i, j]]);
       return columns;
     }, []));
-    const gaps = layers.reduce((n, l) => n + l.length + 1, 0), dx = SIZE / gaps, y = (i) => 10 + (i * (SIZE - 20)) / 12;
+    const gaps = layers.reduce((n, l) => n + l.length + 1, 0), dx = SIZE / gaps, y = (i) => 6 + (i * (SIZE - 80)) / 12; // room below for the button
     for (let i = 0; i < 13; i++) plate.append(svg("path", { class: "wire", d: `M0 ${y(i)}H${SIZE}` }));
+    const values = svg("g", {}), bars = []; // bars: [x, i, j], from left to right
+    plate.append(values);
     let x = dx;
     for (const layer of layers) {
       for (const column of layer) {
         for (const [i, j] of column) {
+          bars.push([x, i, j]);
           plate.append(svg("path", { class: "bar", d: `M${x} ${y(i)}V${y(j)}` }));
           for (const k of [i, j]) plate.append(svg("circle", { class: "fill", cx: x, cy: y(k), r: 3.5 }));
         }
@@ -42,13 +50,37 @@ const draw = {
       }
       x += dx;
     }
+    // Thirteen numbers in random order run through the bars. A darker wire carries a larger number.
+    const sort = () => {
+      const row = Array.from({ length: 13 }, (_, v) => v), since = Array(13).fill(0), parts = [];
+      for (let i = 12; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [row[i], row[j]] = [row[j], row[i]]; }
+      const until = (i, end) => {
+        const part = svg("path", { class: "value", pathLength: 1, d: `M${since[i]} ${y(i)}H${end}` });
+        part.style.setProperty("--from", since[i] / SIZE);
+        part.style.setProperty("--long", (end - since[i]) / SIZE);
+        part.style.strokeOpacity = 0.08 + (0.92 * row[i]) / 12;
+        parts.push(part);
+        since[i] = end;
+      };
+      for (const [at, i, j] of bars) {
+        until(i, at);
+        until(j, at);
+        if (row[i] > row[j]) [row[i], row[j]] = [row[j], row[i]];
+      }
+      for (let i = 0; i < 13; i++) until(i, SIZE);
+      values.replaceChildren(...parts);
+    };
+    sort();
+    const button = el("button", { type: "button", textContent: "Sort new numbers" });
+    button.addEventListener("click", sort);
+    $("sorting-plate").after(button);
   },
   circles(plate) {
     const { distance } = CHECKS.circles({ points: POINTS }), m = distance / 1e15, r = m / (2 + 2 * m), side = SIZE - 2;
     plate.append(svg("rect", { class: "edge", x: 1, y: 1, width: side, height: side }));
-    for (const [a, b] of POINTS) {
+    for (const [n, [a, b]] of POINTS.entries()) {
       const at = (v) => 1 + side * (r + (v / 1e15) * (1 - 2 * r));
-      plate.append(svg("circle", { class: "ring", cx: at(a), cy: at(b), r: side * r }));
+      plate.append(nth(svg("circle", { class: "ring grows", cx: at(a), cy: at(b), r: side * r }), n));
     }
   },
 };
@@ -64,6 +96,7 @@ for (const key of Object.keys(CHECKS)) {
   const picture = svg("svg", { viewBox: `0 0 ${SIZE} ${SIZE}` });
   $(`${key}-plate`).append(picture);
   draw[key](picture);
+  onEnter($(`${key}-plate`));
   const line = $(`${key}-checked`);
   try {
     line.textContent = `Checked: ${say[key](CHECKS[key](EXAMPLES[key]()))}`;

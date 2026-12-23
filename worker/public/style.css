@@ -86,6 +86,18 @@ section { margin: 4rem 0 0; }
 .start { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; margin: 1.5rem 0 0; }
 .start p { flex-basis: 100%; max-width: none; margin: 0; }
 
+/* The front page: words beside a live phase portrait, from flow.js */
+.hero { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: 3rem; align-items: center; margin-top: 3rem; }
+.hero h1 { margin-top: 0; font-size: clamp(2.1rem, 4.6vw, 3.4rem); }
+.flow { margin: 0; }
+.flow canvas { display: block; width: 100%; aspect-ratio: 1.12; border: 1px solid var(--line); border-radius: 0 12px 12px 0; background: var(--sheet); cursor: crosshair; }
+.flow figcaption { margin: .75rem 0; color: var(--soft); font-size: .95rem; }
+.flow b { color: var(--ink); font-weight: 600; }
+.flow .prey { color: var(--strip); }
+.flow-buttons { display: flex; gap: .5rem; }
+.flow-buttons button { box-shadow: inset 0 0 0 1px var(--ink); }
+#flow-play { min-width: 5.5rem; }
+
 /* Numbers in a row */
 .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 2rem 0 0; border: 1px solid var(--line); border-radius: 0 12px 12px 0; background: var(--sheet); }
 .stats > div { padding: 1rem 1.25rem; border-left: 1px solid var(--line); }
@@ -114,8 +126,31 @@ dd { margin: 0; }
 .pulse.loading::before { background: none; border: 2px solid var(--soft); }
 @media (prefers-reduced-motion: no-preference) {
   .pulse:not(.off)::before { animation: pulse 2.4s ease-in-out infinite; }
-  .card, .button, button { transition: box-shadow .15s, border-color .15s; }
+  .card, .button, button { transition: box-shadow .2s, border-color .2s, transform .2s cubic-bezier(.2, .8, .2, 1); }
+  .card:hover { transform: translateY(-3px); }
+  .button:active, button:active { transform: scale(.97); }
+  header nav a { transition: border-color .2s; }
+  .meter.outlined .strip { transition: width .9s cubic-bezier(.2, .8, .2, 1); }
+  /* Progress makes a strip shorter, so each one arrives at full length and is squeezed to its size */
+  .squeeze { animation: squeeze 1.1s cubic-bezier(.7, 0, .15, 1) calc(var(--i, 0) * 70ms) backwards; }
+  .arrives { animation: arrive .45s cubic-bezier(.2, .8, .2, 1) backwards; }
+  .arrives:nth-child(2) { animation-delay: 60ms; }
+  .arrives:nth-child(3) { animation-delay: 120ms; }
+  .arrives:nth-child(4) { animation-delay: 180ms; }
+  .arrives:nth-child(5) { animation-delay: 240ms; }
+  .copy.done { animation: pop .35s cubic-bezier(.2, .8, .2, 1); }
+  .wave :is(.cell, .shade) { animation: cell .4s cubic-bezier(.2, .8, .2, 1) calc(var(--i) * 35ms) backwards; transform-box: fill-box; transform-origin: center; }
+  /* One result is there and the cell waits for a second person: three slow beats, then still */
+  .cell.received rect { animation: waits 1.6s ease-in-out .9s 3; }
+  @view-transition { navigation: auto; }
+  header { view-transition-name: header; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: .18s; }
 }
+@keyframes squeeze { from { width: 100%; } }
+@keyframes arrive { from { opacity: 0; transform: translateX(-12px); } }
+@keyframes pop { 40% { transform: scale(1.08); } }
+@keyframes cell { from { opacity: 0; transform: scale(.4); } }
+@keyframes waits { 50% { fill: var(--phase-0); } }
 @keyframes pulse { 50% { opacity: .35; } }
 
 /* Grey bars that hold the place of numbers still loading */
@@ -127,6 +162,7 @@ tr.skeleton td { height: 4.2rem; vertical-align: middle; }
 /* What would help most now: one line, filled by next.js */
 .next { max-width: none; margin: 1.25rem 0 0; padding: .7rem 1rem; border: 1px solid var(--line); border-left: 4px solid var(--strip); }
 .next + .tabs { margin-top: 1.5rem; }
+.next + h2, .next + :not(section) > h2:first-child { margin-top: 2.5rem; }
 .next strong::after { content: ": "; }
 .next a { margin-left: .5rem; font-weight: 600; }
 .moves { margin-top: 2.5rem; }
@@ -352,6 +388,8 @@ pre { overflow-x: auto; margin: 0 0 1rem; padding: 1rem; background: var(--sheet
   header nav a::first-letter { text-transform: uppercase; } /* "maps", without "Phase" */
   h1 { margin-top: 2rem; }
   main > .badge { margin-top: 1.5rem; }
+  .hero { grid-template-columns: minmax(0, 1fr); gap: 2rem; margin-top: 2rem; }
+  .flow canvas { aspect-ratio: 1.4; }
   .stats { grid-template-columns: 1fr 1fr; }
   .stats > div { padding: .8rem 1rem; }
   .stats > div:nth-child(odd) { border-left: 0; }

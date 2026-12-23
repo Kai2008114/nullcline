@@ -1,6 +1,6 @@
 // Live page of the Hutter cause.
 import {
-  $, agentCard, ago, badge, bytes, el, everyMinute, getHutter, getJson, judgeLate, madeWith, mainTask, mb, now, openSeat, savedBytes, svg,
+  $, agentCard, ago, badge, bytes, countUp, el, everyMinute, getHutter, getJson, judgeLate, madeWith, mainTask, mb, now, openSeat, savedBytes, svg,
   utc, waiting, warmupSolvers, when,
 } from "/common.js";
 import { hutterMove, showMove } from "/next.js";
@@ -23,8 +23,9 @@ function drawRecords(site) {
   const gap = (r) => `${r.bytes < site.goal_bytes ? "\u2212" : "+"}${mb(Math.abs(r.bytes - site.goal_bytes))}`;
   const line = el("div", { className: "goal-line" }, el("span", { textContent: `${mb(site.goal_bytes)} goal` }));
   $("strips").style.setProperty("--share", site.goal_bytes / widest);
-  $("strips").replaceChildren(...site.records.map((r) => {
-    const strip = el("span", { className: r.awarded ? "strip" : "strip open" });
+  $("strips").replaceChildren(...site.records.map((r, i) => {
+    const strip = el("span", { className: `strip squeeze${r.awarded ? "" : " open"}` });
+    strip.style.setProperty("--i", i);
     strip.style.width = `${(r.bytes / widest) * 100}%`;
     return el("div", { className: "row" },
       el("div", { className: "what" }, el("span", { textContent: r.name }), el("span", { textContent: mb(r.bytes) }),
@@ -280,7 +281,7 @@ function drawLive(data) {
   drawTracks(task, history);
   const saved = savedBytes(task);
   $("kpi-best").textContent = bytes(task.best_bytes);
-  $("kpi-saved").textContent = bytes(saved);
+  countUp($("kpi-saved"), saved);
   $("kpi-next").textContent = `\u2264 ${bytes(task.best_bytes - MIN_GAIN)}`;
   $("baseline").textContent = `${bytes(task.baseline_bytes)} bytes`;
   $("best").textContent = `${bytes(task.best_bytes)} bytes`;

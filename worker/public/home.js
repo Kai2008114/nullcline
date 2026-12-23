@@ -1,5 +1,5 @@
 import {
-  $, badge, bytes, causeState, compact, el, everyMinute, getCause, getHutter, getJson, judgeLate, mainTask, mb, now, savedBytes, when,
+  $, badge, bytes, causeState, compact, countUp, el, everyMinute, getCause, getHutter, getJson, judgeLate, mainTask, mb, now, savedBytes, when,
 } from "/common.js";
 import { causeMove, hutterMove, showMove, simMove } from "/next.js";
 import { recommend } from "/hutter/tracks.js";
@@ -42,6 +42,7 @@ function drawStatus() {
 
 // Accepted entries of every cause, newest first.
 const feeds = new Map(); // slug -> entries
+const shown = new Set(); // entries already in the list, which do not slide in again
 function saving(e) {
   const count = (n, unit) => `saved ${bytes(n)} ${unit}${n === 1 ? "" : "s"}`;
   if (e.saved_multiplications) return count(e.saved_multiplications, "multiplication");
@@ -53,7 +54,12 @@ function drawActivity(complete) {
   const recent = [...feeds.values()].flat().filter((e) => e.status === "verified")
     .sort((a, b) => b.judged_at - a.judged_at).slice(0, 5);
   if (!recent.length && !complete) return; // the next file may have some
-  $("activity").replaceChildren(...(recent.length ? recent.map((e) => el("li", {}, when(e.judged_at),
+  const arrives = (e) => {
+    const known = shown.has(e.entry_id);
+    shown.add(e.entry_id);
+    return known ? "" : "arrives";
+  };
+  $("activity").replaceChildren(...(recent.length ? recent.map((e) => el("li", { className: arrives(e) }, when(e.judged_at),
     el("a", { href: `/u/@${e.handle}`, textContent: `@${e.handle}` }),
     el("a", { href: `/entry/${e.entry_id}`, textContent: e.task_id }), el("span", { textContent: saving(e) })))
     : [el("li", { className: "soft", textContent: feeds.size ? "No entry has been accepted yet." : "Entries could not be loaded. The page tries again every minute." })]));
@@ -70,7 +76,7 @@ async function loadHutter(site) {
     $("hutter-unsolved").textContent = unsolved(data.tasks.filter((t) => t.warmup));
     if (task) {
       $("hutter-best").textContent = `${bytes(task.best_bytes)} bytes`;
-      $("hutter-saved").textContent = `${bytes(savedBytes(task))} bytes`;
+      countUp($("hutter-saved"), savedBytes(task), (n) => `${bytes(n)} bytes`);
     }
     const about = await site;
     badge($("hutter-badge"), about?.open ? "Live" : "Staging");
@@ -85,11 +91,11 @@ async function loadHutter(site) {
 
 function drawLab() {
   const { progress: p } = lab;
-  $("lab-users").textContent = bytes(lab.github_users);
+  countUp($("lab-users"), lab.github_users);
   $("lab-contributors").textContent = `${bytes(lab.active_contributors)} with verified work`;
-  $("lab-sessions").textContent = bytes(lab.total_sessions);
+  countUp($("lab-sessions"), lab.total_sessions);
   $("lab-active").textContent = `${bytes(lab.active_sessions)} still signed in`;
-  $("lab-verified").textContent = `${bytes(p.verified_entries + p.verified_sim_cells)} verified`;
+  countUp($("lab-verified"), p.verified_entries + p.verified_sim_cells, (n) => `${bytes(n)} verified`);
   $("lab-saved").textContent = `${bytes(p.bytes_saved_total)} bytes saved, ${bytes(p.verified_24h)} new in 24 h`;
   $("lab-causes").textContent = bytes(p.active_causes);
   $("lab-entries").textContent = bytes(p.verified_entries);
@@ -125,6 +131,7 @@ function drawSite(site) {
   if (!site) return;
   const sizes = site.records.map((r) => r.bytes);
   const best = Math.min(...sizes), widest = Math.max(...sizes);
+  $("hutter-fill").classList.add("squeeze");
   $("hutter-fill").style.width = `${(best / widest) * 100}%`;
   $("hutter-goal").style.left = `${(site.goal_bytes / widest) * 100}%`;
   $("hutter-goal").hidden = false;
