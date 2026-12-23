@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What is a nullcline? Definition, example and interactive plotter</title>
+<meta name="description" content="A nullcline is a curve where one variable of a system of differential equations stops changing. How to find nullclines, a worked example, and a plotter for your own equations.">
+<link rel="canonical" href="https://nullcline.taiwancapex.com/nullcline">
+<link rel="icon" type="image/png" href="/brand/icon-64.png">
+<link rel="apple-touch-icon" href="/brand/icon-180.png">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Nullcline">
+<meta property="og:title" content="What is a nullcline?">
+<meta property="og:description" content="A nullcline is a curve where one variable of a system of differential equations stops changing. How to find nullclines, a worked example, and a plotter for your own equations.">
+<meta property="og:url" content="https://nullcline.taiwancapex.com/nullcline">
+<meta property="og:image" content="https://nullcline.taiwancapex.com/brand/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="675">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Nullcline","item":"https://nullcline.taiwancapex.com/"},{"@type":"ListItem","position":2,"name":"What is a nullcline?","item":"https://nullcline.taiwancapex.com/nullcline"}]},{"@type":"Article","headline":"What is a nullcline?","description":"A nullcline is a curve where one variable of a system of differential equations stops changing. How to find nullclines, a worked example, and a plotter for your own equations.","datePublished":"2026-12-23","image":"https://nullcline.taiwancapex.com/brand/og.jpg","mainEntityOfPage":"https://nullcline.taiwancapex.com/nullcline","about":{"@type":"DefinedTerm","name":"Nullcline","description":"A curve in the phase plane on which the rate of change of one variable is zero","sameAs":"https://en.wikipedia.org/wiki/Nullcline"},"author":{"@type":"Organization","name":"TaiwanCapex","url":"https://github.com/taiwancapex"},"publisher":{"@type":"Organization","name":"Nullcline","url":"https://nullcline.taiwancapex.com/"}}]}</script>
+<link rel="preload" href="/brand/fonts/inter-v21.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/brand/fonts/space-grotesk-v22.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/nullcline/nullcline.css">
+<link rel="modulepreload" href="/common.js">
+<link rel="modulepreload" href="/nullcline/system.js">
+<script src="/nullcline/plot.js" type="module"></script>
+<header>
+  <a class="brand" href="/" aria-label="Nullcline home"><picture><source srcset="/brand/logo-dark-408.webp" media="(prefers-color-scheme: dark)"><img src="/brand/logo-light-408.webp" alt="Nullcline" width="136" height="36"></picture></a>
+  <nav aria-label="Main">
+    <a href="/#causes">Causes</a>
+    <a href="/hutter">Hutter<span class="wide"> Prize</span></a>
+    <a href="/fmm">Matrices</a>
+    <a href="/sim" aria-current="true"><span class="wide">Phase </span>maps</a>
+    <a href="/climate">Climate</a>
+    <a class="wide" href="https://taiwancapex.com/">TaiwanCapex</a>
+  </nav>
+</header>
+<main>
+  <h1>What is a nullcline?</h1>
+  <p class="lead">A nullcline is a curve on which one variable of a system of differential equations stops changing for a moment. Where the nullclines of all variables cross, nothing changes: that point is an equilibrium.</p>
+  <p>For two variables, dx/dt = f(x, y) and dy/dt = g(x, y), there are two kinds. The <strong>x-nullcline</strong> is every point with f(x, y) = 0, and the <strong>y-nullcline</strong> is every point with g(x, y) = 0. Each can consist of several curves. Another name is zero-growth isocline.</p>
+
+  <section id="plotter">
+    <h2>Plot the nullclines of your own equations</h2>
+    <div class="plotter">
+      <div>
+        <label>Example
+          <select id="example">
+            <option value="competition">Two competing species</option>
+            <option value="predator">Prey and predators</option>
+            <option value="neuron">A nerve cell (FitzHugh–Nagumo)</option>
+            <option value="pendulum">A pendulum with friction</option>
+            <option value="">Your own equations</option>
+          </select>
+        </label>
+        <label>dx/dt = <input id="f" value="x(3 - x - 2y)" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+        <label>dy/dt = <input id="g" value="y(2 - x - y)" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+        <fieldset>
+          <label>x from <input id="x0" value="0" maxlength="12" autocomplete="off"></label>
+          <label>x to <input id="x1" value="4" maxlength="12" autocomplete="off"></label>
+          <label>y from <input id="y0" value="0" maxlength="12" autocomplete="off"></label>
+          <label>y to <input id="y1" value="3" maxlength="12" autocomplete="off"></label>
+        </fieldset>
+        <div class="plot-buttons"><button type="button" id="add">Add a path</button><button type="button" id="clear">Clear paths</button></div>
+        <p class="soft" id="plot-note" role="status"></p>
+      </div>
+      <figure>
+        <svg id="plot" viewBox="0 0 640 480" role="img" aria-label="Phase plane with x to the right and y up: both nullclines, arrows for the direction of change, and the equilibria listed in the table below."></svg>
+        <ul class="plot-key">
+          <li><svg viewBox="0 0 26 14" aria-hidden="true"><path class="x-still" d="M2 7H24"/></svg>x-nullcline</li>
+          <li><svg viewBox="0 0 26 14" aria-hidden="true"><path class="y-still" d="M2 7H24"/></svg>y-nullcline</li>
+          <li><svg viewBox="0 0 26 14" aria-hidden="true"><path class="walk" d="M2 7H24"/></svg>a path</li>
+          <li><svg viewBox="0 0 26 14" aria-hidden="true"><circle class="rest stable" cx="13" cy="7" r="5"/></svg>stable</li>
+          <li><svg viewBox="0 0 26 14" aria-hidden="true"><circle class="rest" cx="13" cy="7" r="5"/></svg>not stable, or undecided</li>
+        </ul>
+      </figure>
+    </div>
+    <div class="scroll"><table id="equilibria-table">
+      <caption>Equilibria in this window</caption>
+      <thead><tr><th scope="col">x</th><th scope="col">y</th><th scope="col">Type</th></tr></thead>
+      <tbody id="equilibria"></tbody>
+    </table></div>
+    <p id="no-equilibria" hidden></p>
+    <details>
+      <summary>What you can type, and what the plot misses</summary>
+      <p>Use x, y, numbers, <code>+ - * / ^</code>, brackets, <code>pi</code>, <code>e</code>, and <code>sin cos tan tanh exp ln sqrt abs</code>. <code>2x</code> and <code>x(1 - y)</code> work without a star, and <code>1/2x</code> means half of x. Everything is computed in your browser.</p>
+      <p>The plot finds a nullcline where a rate changes its sign. It misses a curve that the rate only touches, such as x = 0 for dx/dt = x². The type of an equilibrium comes from the linear part there, which cannot decide every case. The constants of the examples are illustrative.</p>
+    </details>
+  </section>
+
+  <section>
+    <h2>How to find nullclines: a worked example</h2>
+    <p>Two species compete for the same food. This is the first example in the plot:</p>
+    <pre><code>dx/dt = x(3 - x - 2y)
+dy/dt = y(2 - x - y)</code></pre>
+    <ol class="points">
+      <li><strong>Set dx/dt to zero.</strong> A product is zero when one factor is, so the x-nullcline is two lines: x = 0, and y = (3 − x)/2.</li>
+      <li><strong>Set dy/dt to zero.</strong> The y-nullcline is also two lines: y = 0, and y = 2 − x.</li>
+      <li><strong>Cross an x-nullcline with a y-nullcline.</strong> That gives four equilibria: (0, 0), (0, 2), (3, 0) and (1, 1).</li>
+      <li><strong>Test one point in each region</strong> between the curves. At (0.5, 0.5) both rates are positive, so both species grow there. The signs hold until you cross a nullcline.</li>
+    </ol>
+    <p>The table under the plot says the rest: (0, 0) is unstable, (0, 2) and (3, 0) are stable, and (1, 1) is a saddle. Almost every start ends with only one species left. Which one depends on where you start.</p>
+  </section>
+
+  <section>
+    <h2>How to read them</h2>
+    <ul class="points">
+      <li><strong>On the x-nullcline, paths run straight up or down,</strong> because only y changes. On the y-nullcline they run straight left or right.</li>
+      <li><strong>A nullcline is usually not a path.</strong> Paths cross it. It is one only when the flow happens to run along it, like the axes in the example.</li>
+      <li><strong>Only an x-nullcline and a y-nullcline make an equilibrium.</strong> Where two parts of the x-nullcline cross, y can still change.</li>
+      <li><strong>A crossing is not always stable.</strong> The picture shows where the equilibria are. The arrows give a hint about stability, and the linear part decides most cases.</li>
+      <li><strong>The curves can explain a rhythm.</strong> Choose the nerve cell: its only equilibrium is unstable, and every other path ends up circling around it.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Nullcline, isocline, separatrix</h2>
+    <div class="scroll"><table>
+      <thead><tr><th scope="col">Curve</th><th scope="col">What is the same along it</th></tr></thead>
+      <tbody>
+        <tr><td>Nullcline</td><td>One rate is zero, so paths cross it vertically or horizontally</td></tr>
+        <tr><td>Isocline</td><td>Paths cross it with one slope, dy/dx, which can have any value. Nullclines are the two special cases</td></tr>
+        <tr><td>Separatrix</td><td>It is made of paths, and parts starts that end in different places</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>Why this site is called Nullcline</h2>
+    <p>On a nullcline, the growth of one variable turns into decline or back, and pictures like the one above gave the site its name. <a href="/">Nullcline</a> began with <a href="/sim">phase maps</a> of evolution and ecology that volunteers compute and check together. Today it also splits other open problems into tasks that a computer can check exactly, and people let their coding agents work on them.</p>
+    <p><a class="button" href="/">See the open problems</a></p>
+  </section>
+</main>
+<footer>
+  <p>Nullcline is an independent open-source project hosted by <a href="https://taiwancapex.com/">TaiwanCapex</a>. The <a href="https://github.com/taiwancapex/nullcline/blob/main/worker/public/nullcline/system.js">code of the plotter</a> is MIT licensed. <a href="/privacy">Privacy</a></p>
+</footer>
+</html>

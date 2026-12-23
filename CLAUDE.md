@@ -41,6 +41,7 @@ Read `README.md` first for what the API and the scoring do.
 | `tests/test_life_verify.mjs` | That engine and verifier |
 | `worker/public/old-blue.html`, `worker/public/old-blue/`, `cli/old_blue.mjs` | Old Blue, a finished survival map: `engine.js` is the model, `map.json` the end of every run. Static, no Desk, no sign-in. `how-many-founders.html` is its article; a test compares its numbers with the map |
 | `tests/test_old_blue.mjs` | That model: published runs, inbreeding theory, page and guide |
+| `worker/public/nullcline.html`, `worker/public/nullcline/` | "What is a nullcline?", for people who search for the word: `system.js` reads formulas and finds curves and equilibria, `plot.js` draws them |
 | `worker/public/candidates.html`, `worker/public/candidates/`, `cli/candidates.mjs` | Candidate problems, no entries yet: `check.js` has four exact checks and the published numbers (`BEST`), `examples.js` the pictured answers and starts |
 | `tests/test_candidates.mjs` | Those checks against wrong answers, and the numbers on the page |
 | `worker/public/world/engine.js`, `innovations.js`, `chronicle.js`, `clock.js` | The open world: rules, the tree of 106 parts, the text of its history, and closing times. The Desk, the page, the CLI and the tests all import these files |
@@ -69,6 +70,7 @@ node --test tests/test_life_verify.mjs   # spaceships, about 15 s
 node --test tests/test_fair_division.mjs # fair division, about 14 s
 node --test tests/test_dialectic_verify.mjs # formal arguments, about 9 s
 node --test tests/test_old_blue.mjs      # Old Blue, some seconds
+node --test tests/test_nullcline_page.mjs # formulas and plotter of /nullcline, about 1 s
 node --test tests/test_candidates.mjs    # candidate problems, some seconds
 node --test tests/test_hutter_tracks.mjs # track rules and guides, under 1 s
 python tests/test_hutter_desk.py         # Hutter and schemes on the Desk, about 3 minutes; suites can run in parallel
