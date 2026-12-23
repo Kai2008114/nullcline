@@ -33,6 +33,8 @@ Read `README.md` first for what the API and the scoring do.
 | `worker/public/old-blue.html`, `worker/public/old-blue/`, `cli/old_blue.mjs` | Old Blue, a finished survival map: `engine.js` is the model, `map.json` the end of every run. Static, no Desk, no sign-in |
 | `tests/test_old_blue.mjs` | That model: published runs, inbreeding theory, page and guide |
 | `worker/public/world/engine.js`, `innovations.js`, `chronicle.js`, `clock.js` | The open world: rules, the tree of 106 parts, the text of its history, and closing times. The Desk, the page, the CLI and the tests all import these files |
+| `worker/public/world/scout.js` | Reads the world for a designer: the lists of `cli/world.mjs`, the prompt for AI chats, the design in a chat's answer, and possible futures |
+| `worker/public/world/play.js`, `trial.js` | "Design a species" on the page: prompt, trial (in a browser worker), GitHub sign-in and sending |
 | `worker/src/world.js`, `worker/start_world.mjs` | Its clock (the 10-minute cron), designs and public API; the script that prints the SQL to start a world |
 | `worker/public/world.html`, `worker/public/world/` | Its page, the replay that runs in a visitor's browser, and the agent guide `join.txt` |
 | `cli/world.mjs`, `cli/world_submit.py` | Look at the world and try designs without signing in; send one |
@@ -124,6 +126,8 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
 - **Open world.** While a world runs, never change `VERSION`, a rule in `engine.js`, or an existing line of `innovations.js`: the
   history could no longer be replayed. New parts may be added at the end with a `since` that lies in the future. Any other
   change needs a new `VERSION` and a new world. Contributors write no text there, and designs stay secret until their epoch closes.
+- The page's sign-in keeps its Desk token in `localStorage`, so `_headers` must go on allowing scripts from this site only, and
+  `play.js` may insert text only as text. It sends `parent`, `change` and `region`, and drops whatever else a chat wrote.
 - An epoch's random value is the drand round 30 seconds after closing (`worker/public/world/clock.js`). Never replace a missing one; the world waits.
 - The header is written in five places: `index`, `hutter`, `sim`, `worker/seed_hutter.mjs` and `worker/src/records.js`; a test compares them. Its links just fit a 320 px phone, so one more needs a new narrow layout.
 - `judge_seen_at` in a hosted cause's snapshot is as old as that file. Show the one from `hutter.json`, as `cause.js` does.
