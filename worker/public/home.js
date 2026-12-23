@@ -50,9 +50,10 @@ function saving(e) {
   if (e.saved_additions) return count(e.saved_additions, "addition");
   return e.credit_bytes ? count(e.credit_bytes, "byte") : "accepted";
 }
-function drawActivity() {
+function drawActivity(complete) {
   const recent = [...feeds.values()].flat().filter((e) => e.status === "verified")
     .sort((a, b) => b.judged_at - a.judged_at).slice(0, 5);
+  if (!recent.length && !complete) return; // the next file may have some
   $("activity").replaceChildren(...(recent.length ? recent.map((e) => el("li", {}, when(e.judged_at),
     el("a", { href: `/u/@${e.handle}`, textContent: `@${e.handle}` }),
     el("a", { href: `/entry/${e.entry_id}`, textContent: e.task_id }), el("span", { textContent: saving(e) })))
@@ -66,6 +67,7 @@ async function loadHutter(site) {
     loaded.hutter = true;
     judge = { seen: data.judge_seen_at, late: judgeLate(data) };
     feeds.set("hutter", data.entries);
+    drawActivity(false);
     $("hutter-unsolved").textContent = unsolved(data.tasks.filter((t) => t.warmup));
     if (task) {
       $("hutter-best").textContent = `${bytes(task.best_bytes)} bytes`;
@@ -138,14 +140,18 @@ async function loadCause(cell) {
     cell.textContent = toBeat(tasks);
     badge(state, causeState(cause));
     feeds.set(slug, entries);
+    drawActivity(false);
   } catch {
     badge(state, "Offline");
   }
 }
 everyMinute(async () => {
-  await Promise.all([loadHutter(site), loadSummary(), ...[...document.querySelectorAll("[data-to-beat]")].map(loadCause)]);
-  drawStatus();
-  drawActivity();
+  // Each part is drawn as it arrives, so that one slow file does not hold up the rest.
+  await Promise.all([
+    Promise.all([loadHutter(site), loadSummary()]).then(drawStatus),
+    ...[...document.querySelectorAll("[data-to-beat]")].map(loadCause),
+  ]);
+  drawActivity(true);
 });
 
 // Task tables on other pages link to /#labels: open the explanation they point at.
