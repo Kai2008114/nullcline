@@ -136,7 +136,6 @@ export function tabs(list, choose) {
 // The card that hands a guide to a coding agent. `box` is a .agent element that names the
 // guide in data-guide, and holds a plain link to it until this runs. `commands`, if given,
 // adds a first tab for people who run them without an agent.
-const NO_CHAT = " A plain chat window will not work.";
 const EMPTY_FOLDER = "Run this in a terminal, in an empty folder.";
 const AGENTS = [
   ["Claude Code", EMPTY_FOLDER, (prompt) => `claude "${prompt}"`, "your terminal"],
@@ -146,6 +145,7 @@ const AGENTS = [
 ];
 export function agentCard(box, commands) {
   const all = commands ? [["Terminal", "Run these in a terminal.", () => commands, "your terminal"], ...AGENTS] : AGENTS;
+  const chat = box.dataset.chat ?? "A plain chat window will not work.";
   let guide = box.dataset.guide, agent = all[0], timer;
   const list = el("div", { className: "tabs" }, ...all.map(([name]) => {
     const tab = el("button", { type: "button", textContent: name });
@@ -170,7 +170,7 @@ export function agentCard(box, commands) {
   };
   const draw = () => {
     const [before, after] = agent[2](`Read ${guide} and follow it.`).split(guide);
-    where.textContent = agent[1] + (AGENTS.includes(agent) ? NO_CHAT : "");
+    where.textContent = agent[1] + (AGENTS.includes(agent) ? ` ${chat}` : "");
     // The text of the link is the address itself, so the whole line can still be copied.
     code.replaceChildren(before, ...(after === undefined ? [] : [el("a", { href: new URL(guide).pathname, textContent: guide }), after]));
     reset();

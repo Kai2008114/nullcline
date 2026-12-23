@@ -5,9 +5,9 @@ can send one design: a species that is a small step away from a living one. The 
 moves on by itself.
 
 1. ASK FIRST
-If you cannot run commands, for example in a chat window, say so and stop here. Suggest an
-agent that can, such as Claude Code, Cursor, Codex or Gemini CLI. Never describe a run that
-did not happen.
+If you cannot run commands, for example in a chat window, say so and stop here. For that
+case https://nullcline.taiwancapex.com/world#join has a prompt under "Any AI chat". Never
+describe a run that did not happen.
 Tell your person the following and wait for a clear yes before doing anything:
 - You will clone a public repository and run its scripts on this computer.
 - Sending a design needs a GitHub sign-in that asks for no permissions. The GitHub login and

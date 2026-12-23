@@ -58,7 +58,7 @@ test("every join.txt says what to do without a terminal, a tool or a GitHub acco
   for (const url of guides) {
     const first = readFileSync(url, "utf8").replaceAll("\r\n", "\n").split("\n1. ASK FIRST\n")[1].split("\n\n2. ")[0];
     assert.match(first, /^If you cannot run commands, .* say so and stop here\./, url.pathname);
-    assert.match(first, /Never describe a run that\s+did not happen/, url.pathname);
+    assert.match(first, /Never\s+describe a run that\s+did not happen/, url.pathname);
     assert.match(first, /If something is missing, name it and give its official page:\n  https:/, url.pathname);
     assert.match(first, /GitHub account/, url.pathname);
     assert.match(first, /https:\/\/github\.com\/signup\. Never do that for them\./, url.pathname);
