@@ -1,0 +1,36 @@
+/* Old Blue. Loaded after style.css, whose colours it uses. Five shades of one hue: more is darker, in dark mode lighter. */
+:root { --s0: #e6eefc; --s1: #b9cffa; --s2: #7fa4f2; --s3: #3a69d8; --s4: #173fae; --t0: #0b2545; --t1: #0b2545; --t2: #0b2545; --t3: #ffffff; --t4: #ffffff; }
+@media (prefers-color-scheme: dark) {
+  :root { --s0: #17396a; --s1: #2f5c96; --s2: #5b93dc; --s3: #84b5f0; --s4: #b9d8fd; --t0: #ffffff; --t1: #ffffff; --t2: #0b2545; --t3: #0b2545; --t4: #0b2545; }
+}
+button.outline { box-shadow: inset 0 0 0 1px var(--ink); }
+.ob-map { margin-top: 1rem; }
+.ob-map svg, .runs svg, .ob-own-chart svg { display: block; width: 100%; overflow: visible; }
+.ob-map text, .runs text, .ob-own-chart text { fill: var(--soft); font-size: 13px; }
+.shade rect { stroke: none; }
+.shade { cursor: pointer; }
+.shade text { font-size: 14px; font-weight: 600; text-anchor: middle; }
+.shade:focus-visible { outline: none; }
+.shade:hover rect { stroke: var(--ink); stroke-width: 2; }
+.shade[aria-pressed=true] rect { stroke: var(--ink); stroke-width: 3; }
+.shade:focus-visible rect { stroke: var(--focus); stroke-width: 5; }
+.s0 rect { fill: var(--s0); } .s1 rect { fill: var(--s1); } .s2 rect { fill: var(--s2); } .s3 rect { fill: var(--s3); } .s4 rect { fill: var(--s4); }
+.ob-map .s0 text { fill: var(--t0); } .ob-map .s1 text { fill: var(--t1); } .ob-map .s2 text { fill: var(--t2); } .ob-map .s3 text { fill: var(--t3); } .ob-map .s4 text { fill: var(--t4); }
+i.s0 { background: var(--s0); } i.s1 { background: var(--s1); } i.s2 { background: var(--s2); } i.s3 { background: var(--s3); } i.s4 { background: var(--s4); }
+.endling { fill: none; stroke: var(--goal); stroke-width: 4; stroke-linecap: round; pointer-events: none; }
+.legend i.endling-key { height: 0; border-top: 4px solid var(--goal); border-radius: 2px; }
+.runs { margin: 1rem 0; }
+.runs figcaption { color: var(--soft); margin-bottom: .5rem; }
+.axis { stroke: var(--line); }
+.run { fill: none; stroke: var(--strip); stroke-width: 1.5; opacity: .7; }
+.run.gone { stroke: var(--goal); }
+.cross { stroke: var(--goal); stroke-width: 2; }
+#check-note { min-height: 3.2em; margin: .5rem 0 0; }
+.own { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1rem 2rem; margin: 1rem 0; }
+.own label { font-weight: 600; }
+.own output { font-weight: 400; }
+.own input { display: block; width: 100%; min-height: 2rem; accent-color: var(--strip); }
+.own-result { min-height: 1.6em; }
+.ob-own-chart { max-width: 40rem; }
+.findings { max-width: 70ch; margin: 0; padding-left: 1.25rem; }
+.findings li { margin-bottom: .6rem; }
