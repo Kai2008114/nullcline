@@ -254,10 +254,8 @@ test("the judge's own process gives the same verdict, and stops slow and large f
   assert.deepEqual(await verifyApart(task(), b), verify(task(), b));
   const code = (c) => (e) => e instanceof Rejected && e.code === c;
   await assert.rejects(verifyApart(task(), bytes({ ...strassen(), m: 6 })), code("bad_shape"));
-  let s = strassen(); // to the fourth power: 16x16x16, which takes seconds
-  for (let i = 0; i < 3; i++) s = product(s, strassen());
-  const slow = task({ n: s.n, baseline_rank: 4096 });
-  await assert.rejects(verifyApart(slow, bytes(s), { seconds: 0.5 }), code("timeout"));
+  // Shorter than starting a process takes, so that no computer is fast enough to finish.
+  await assert.rejects(verifyApart(task(), b, { seconds: 0.001 }), code("timeout"));
   const wide = Buffer.from(`[${"[],".repeat(3e6)}[]]`);
   await assert.rejects(verifyApart(task(), wide, { mib: 16 }), code("out_of_memory"));
   await assert.rejects(verifyApart({ ...task(), n: "x" }, b), /the verifier failed/); // our own fault, not the sender's
