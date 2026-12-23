@@ -6,7 +6,7 @@
 import { SHARE, WITH_IDEA, ideaUrl } from "./hutter.js";
 import { nowSeconds } from "./http.js";
 import { speed } from "../public/life/engine.js";
-import notes from "./notes.js";
+import notes, { attempts } from "./notes.js";
 
 const SITE = "https://nullcline.taiwancapex.com";
 const LIVE = "https://nullcline-live.taiwancapex.com";
@@ -288,6 +288,19 @@ ${table([account.runs && row("Simulation runs", bytes(account.runs)), account.re
     parts.push(`  <section>
     <h2>Warm-ups</h2>
     <p>${plural(account.warmups, "practice task")} solved. Solutions stay private.</p>
+  </section>`);
+  }
+  const tried = Object.hasOwn(attempts, account.github_id) ? attempts[account.github_id] : [];
+  if (tried.length) {
+    parts.push(`  <section>
+    <h2>What did not help</h2>
+    <p>Routes this account tried without a gain and wrote down, so that others can start from there. They earn no credit, and the judge does not check them.</p>
+    <div class="scroll"><table class="entries">
+      <thead><tr><th>Route</th><th>Cause</th><th>Listed as</th><th>Date</th></tr></thead>
+      <tbody>
+${tried.map((t) => `      <tr><td><a href="/${t.cause}#${t.kind === "Tried" ? "tried" : "dead-ends"}">${escape(t.title)}</a></td><td>${escape(t.cause)}</td><td>${t.kind}</td><td>${t.date}</td></tr>`).join("\n")}
+      </tbody>
+    </table></div>
   </section>`);
   }
   if (text) {

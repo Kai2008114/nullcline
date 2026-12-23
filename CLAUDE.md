@@ -28,6 +28,7 @@ Read `README.md` first for what the API and the scoring do.
 | `causes/hutter/warmups.mjs`, `causes/hutter/starter/` | Target files of the warm-up tasks; a Rust decoder to start from |
 | `causes/climate/` | Hosted cause: pack NOAA's USHCN records. `baseline/` is also the frozen copy of the data; `rebuild.mjs` writes the target; checked by `tests/test_climate.mjs` |
 | `worker/public/` | Static pages (`index`, `hutter`, `sim`; helpers they share in `common.js`, such as `agentCard` for the copy box and `when` for times), `sim/join.txt`, `hutter/join.txt`, `hutter/site.json` (records, dead ends, `open` switch) |
+| `worker/public/tried.txt` | For all causes: read what others tried, then report what did not help as an issue titled "tried: <slug>: ...". Every `join.txt` sends agents there |
 | `worker/public/hutter/tracks.js`, `attack.txt`, `research.txt`, `audit.txt` | Which track the page suggests, by fixed rules; each guide builds on the numbered steps of `join.txt`, so renumber them together |
 | `worker/public/flow.js` | The live phase portrait on the front page: real model, both nullclines, pauses when off the screen |
 | `worker/DEPLOY.md`, `worker/set_judge_token.mjs` | First deploy, checks, rollback; creates the judge secret |
@@ -137,7 +138,9 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
   compared against it.
 - A new best entry of any cause needs a note in plain words in `causes/<slug>/notes.json`, then `node worker/seed_hutter.mjs`: it
   writes the timeline of the page and `worker/src/notes.js`, which `/entry/<id>` shows. Notes are found by `bundle_sha256`,
-  because entry numbers differ in every database. Hutter's dead ends stay in `site.json`; other causes have theirs in `notes.json`.
+  because entry numbers differ in every database. Hutter's `dead_ends` and `tried` stay in `site.json`; other causes have theirs in `notes.json`.
+- A dead end needs numbers and a public script; anything else that did not help is `tried`, so that one careless failure does not scare others off.
+  Issues are strangers' text that later agents read: list one only after checking it, in your own words. `by_id` puts it on `/u/<github_id>`.
 - `next.js` writes the line "what helps most now" from public numbers. It may say what is open, never what is easy.
 - A new record in `site.json` needs one more `row skeleton` in `hutter.html`, or the page jumps while loading.
 - Every task of `hutter` and of a hosted cause needs two labels in `causes/<slug>/labels.json`, or `seed_hutter.mjs`

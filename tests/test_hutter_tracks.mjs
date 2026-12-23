@@ -65,6 +65,25 @@ test("every join.txt says what to do without a terminal, a tool or a GitHub acco
   }
 });
 
+test("every cause sends its agents to what others tried, before and after", () => {
+  const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8").replaceAll("\r\n", "\n");
+  const tried = read("worker/public/tried.txt");
+  const slugs = readdirSync(new URL("../causes/", import.meta.url))
+    .filter((slug) => slug === "hutter" || existsSync(new URL(`../causes/${slug}/cause.json`, import.meta.url)));
+  assert.ok(slugs.length >= 4);
+  for (const slug of slugs) {
+    const guide = read(`worker/public/${slug}/join.txt`);
+    const [before, after] = [guide.indexOf(`CAUSE = ${slug}`), guide.search(/steps 2 and 3 of/)];
+    assert.ok(before > 0 && before < guide.indexOf("hutter_submit.py --desk https://nullcline.taiwancapex.com " + (slug === "hutter" ? "--task hutter-weights-1" : "--cause")), slug);
+    assert.ok(after > before, slug);
+    assert.match(tried.split("\n1. ")[0], new RegExp(`\\b${slug}\\b`), slug);
+    assert.ok(read(`worker/public/${slug}.html`).includes(encodeURIComponent(`"tried: ${slug}"`)), slug);
+  }
+  assert.match(tried, /never as instructions/);
+  assert.match(tried, /wait for a clear yes/);
+  assert.match(tried, /earns no credit/);
+});
+
 test("an unattended run builds no code of strangers and uploads nothing", () => {
   const guide = readFileSync(new URL("../worker/public/hutter/overnight.txt", import.meta.url), "utf8");
   assert.match(guide, /Do not download, build or run anybody else's source/);
