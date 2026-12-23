@@ -95,6 +95,7 @@ dd { margin: 0; }
 .stats dt + dd { font-size: 1.6rem; line-height: 1.25; font-weight: 600; }
 .stats dd.soft { font-size: .95rem; }
 .alert { color: var(--goal); }
+#lab-saved { min-height: 3.2em; } /* two lines, also while loading */
 .under-stats { display: flex; flex-wrap: wrap; gap: 0 1.5rem; max-width: none; margin: .75rem 0 0; }
 .counted { margin-top: .25rem; }
 .counted p { max-width: 75ch; margin: .25rem 0 0; }
@@ -291,6 +292,7 @@ pre { overflow-x: auto; margin: 0 0 1rem; padding: 1rem; background: var(--sheet
   .stats > div:nth-child(odd) { border-left: 0; }
   .stats > div:nth-child(n+3) { border-top: 1px solid var(--line); }
   .stats dt + dd { font-size: 1.3rem; }
+  #lab-saved { min-height: 4.8em; }
   .cards, .explorer { grid-template-columns: minmax(0, 1fr); }
   .band { flex-direction: column; align-items: start; }
   .maps { gap: 1.25rem .75rem; }
