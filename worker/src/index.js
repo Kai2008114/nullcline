@@ -313,8 +313,59 @@ async function deskSubmit(request, env, ctx, session) {
 // Public read API. Hashes and results of open tasks are never exposed here:
 // anyone could copy one and "agree" with it without running the simulation.
 
+// Totals for the front page, as one row.
+// - Naming an idea saves its author's account too (saveAccount), so an account known only
+//   for that has not signed in and is no user.
+// - Tokens count for accepted entries only: a failed upload is sent again with the same number.
+// - Evidence verdicts are left out of the progress, because no machine checks them.
+const LAB_STATS = `
+  WITH done AS (SELECT github_id, judged_at AS at, credit_bytes FROM hutter_entries WHERE status = 'verified'),
+       cells AS (SELECT t.*, EXISTS (SELECT 1 FROM submissions s WHERE s.task_id = t.id) AS has_result
+                   FROM tasks t WHERE t.kind = 'compute')
+  SELECT
+    (SELECT COUNT(*) FROM accounts a
+      WHERE NOT EXISTS (SELECT 1 FROM hutter_idea_uses u WHERE u.github_id = a.github_id)
+         OR EXISTS (SELECT 1 FROM sessions s WHERE s.github_id = a.github_id)
+         OR EXISTS (SELECT 1 FROM hutter_entries e WHERE e.github_id = a.github_id)
+         OR EXISTS (SELECT 1 FROM submissions s WHERE s.github_id = a.github_id)) AS github_users,
+    (SELECT COUNT(*) FROM (SELECT github_id FROM done UNION
+       SELECT s.github_id FROM submissions s JOIN cells c ON c.id = s.task_id
+        WHERE c.status = 'verified' AND s.state_hash = c.verified_hash)) AS active_contributors,
+    COALESCE((SELECT value FROM lab_counters WHERE key = 'total_sessions'), 0) AS total_sessions,
+    (SELECT COUNT(*) FROM sessions WHERE expires_at > ?1) AS active_sessions,
+    (SELECT SUM(m.tokens_used) FROM hutter_entry_tools m JOIN hutter_entries e ON e.id = m.entry_id
+      WHERE e.status = 'verified') AS reported_tokens,
+    (SELECT COUNT(m.tokens_used) FROM hutter_entry_tools m JOIN hutter_entries e ON e.id = m.entry_id
+      WHERE e.status = 'verified') AS token_reports,
+    EXISTS (SELECT 1 FROM hutter_tasks t WHERE NOT EXISTS (SELECT 1 FROM cause_tasks c WHERE c.task_id = t.id))
+      + EXISTS (SELECT 1 FROM cells)
+      + (SELECT COUNT(*) FROM causes c WHERE COALESCE(c.starts_at, 0) <= ?1 AND COALESCE(c.ends_at, ?1 + 1) > ?1
+          AND EXISTS (SELECT 1 FROM cause_tasks t WHERE t.cause = c.slug)) AS active_causes,
+    (SELECT COUNT(*) FROM done) AS verified_entries,
+    (SELECT COUNT(*) FROM cells WHERE status = 'verified') AS verified_sim_cells,
+    (SELECT COUNT(*) FROM cells) AS total_sim_cells,
+    COALESCE((SELECT SUM(credit_bytes) FROM done), 0) AS bytes_saved_total,
+    (SELECT COUNT(*) FROM done WHERE at > ?1 - 86400)
+      + (SELECT COUNT(*) FROM cells WHERE status = 'verified' AND verified_at > ?1 - 86400) AS verified_24h,
+    (SELECT COUNT(*) FROM hutter_entries WHERE status = 'pending')
+      + (SELECT COUNT(*) FROM cells WHERE status = 'open' AND has_result) AS waiting_queue`;
+
+function labStats({ github_users, active_contributors, total_sessions, active_sessions,
+  reported_tokens, token_reports, ...progress }) {
+  return {
+    github_users,
+    active_contributors,
+    total_sessions,
+    active_sessions,
+    reported_tokens, // null until the first report
+    token_reports,
+    tokens_source: "self-reported",
+    progress,
+  };
+}
+
 async function apiSummary({ env }) {
-  const [progress, submissions, contributors, feed, leaderboard] = await env.DB.batch([
+  const [progress, submissions, contributors, feed, leaderboard, lab] = await env.DB.batch([
     env.DB.prepare(
       `SELECT scenario_id, kind, COUNT(*) AS total, SUM(status = 'verified') AS verified,
               SUM(discovered_by IS NOT NULL) AS discoveries,
@@ -334,6 +385,7 @@ async function apiSummary({ env }) {
       `SELECT a.handle, verified_compute_tasks, verified_evidence_tasks, discoveries, points, updated_at
          FROM leaderboard b JOIN accounts a ON a.github_id = b.github_id
         ORDER BY points DESC, updated_at, a.handle LIMIT 50`),
+    env.DB.prepare(LAB_STATS).bind(nowSeconds()),
   ]);
   const totals = { tasks: 0, verified: 0, discoveries: 0 };
   for (const r of progress.results) {
@@ -352,6 +404,7 @@ async function apiSummary({ env }) {
       ...r, matched: r.matched === null ? null : Boolean(r.matched),
     })),
     leaderboard: leaderboard.results,
+    lab: labStats(lab.results[0]),
   });
 }
 

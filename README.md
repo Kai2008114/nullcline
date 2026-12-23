@@ -98,7 +98,7 @@ checked for a match (403).
 | `GET /desk/next?kind=compute\|evidence` | Leases a task for 20 minutes, at most 3 per account (429). `task` is null when none is available |
 | `POST /desk/beat?lease=` | Renews for 20 minutes, up to 24 hours in total; 410 once expired |
 | `POST /desk/submit` | `{lease_id, state_hash, result_json, doi_citations}`. `result_json` is the canonical JSON **string** that was hashed |
-| `GET /api/summary` | Totals, progress, latest 30 submissions, top 50 contributors (cached 30 s) |
+| `GET /api/summary` | Totals, progress, latest 30 submissions, top 50 contributors, and in `lab` the front page's totals: users, sign-in sessions, self-reported tokens, verified work (cached 30 s) |
 | `GET /api/phase-map?scenario=` | Verified parameter points and their phase; for open ones only how many results arrived (cached 30 s) |
 | `POST /desk/hutter/submit?task=&decoder_bytes=&sha256=&source_url=` | Body: decoder, then blob. The decoder has at most 1 MiB. At most 3 open entries and 20 uploads a day per account |
 | `GET /desk/hutter/entry?id=` | State of your own entry; once verified, also `profile_url` and `badge_markdown` |

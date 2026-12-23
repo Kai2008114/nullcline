@@ -52,12 +52,18 @@ Deploy from a clean checkout of the commit you tested, for example a new `git wo
 `wrangler deploy` publishes every file in `public/`, committed or not.
 
 If `schema.sql` or a seed file changed, load it as in step 3 before `npx wrangler@4 deploy`.
-That never adds a column to a table that exists. A database from before 2026-12-22 needs this
+That never adds a column to a table that exists. An older database needs each of these
 once, before the deploy; "duplicate column name" means it already has it:
 
 ```sh
+# from before 2026-12-22
 npx wrangler@4 d1 execute nullcline --remote --command "ALTER TABLE hutter_entries ADD COLUMN judge_attempts INTEGER NOT NULL DEFAULT 0"
+# from before 2026-12-23
+npx wrangler@4 d1 execute nullcline --remote --command "ALTER TABLE hutter_entry_tools ADD COLUMN tokens_used INTEGER CHECK (tokens_used IS NULL OR (tokens_used >= 0 AND tokens_used <= 10000000000))"
 ```
+
+Deploy right after the second one. A Worker from before 2026-12-23 cannot write to the wider table: until the
+deploy, and after a rollback to such a version, uploads that name an agent or a model fail and must be sent again.
 
 Never load or deploy generated files as a pull request wrote them: run
 `node seed_hutter.mjs && git diff --exit-code` first, and read any change that a cause

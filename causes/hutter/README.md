@@ -113,6 +113,8 @@ Naming an idea is voluntary; the Desk cannot tell whether an entry really used o
 
 `--agent` and `--model` state what made an entry. Both are optional, are stored in
 `hutter_entry_tools` and are shown once the entry is accepted, always as self-reported. They never affect credit.
+`--tokens` (0 to 10,000,000,000) states the tokens spent on that entry alone. It is stored in the same row and
+only its sum over accepted entries is public, on the front page.
 
 An account gets 3 open entries at a time and, per day, 20 uploads and 2 timeouts. Failed uploads
 do not count towards the 20; with them the limit is 60. A decoder may have at most 1 MiB

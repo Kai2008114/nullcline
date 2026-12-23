@@ -94,7 +94,10 @@ dt { color: var(--soft); }
 dd { margin: 0; }
 .stats dt + dd { font-size: 1.6rem; line-height: 1.25; font-weight: 600; }
 .stats dd.soft { font-size: .95rem; }
-.stats dd.alert { color: var(--goal); }
+.alert { color: var(--goal); }
+.under-stats { display: flex; flex-wrap: wrap; gap: 0 1.5rem; max-width: none; margin: .75rem 0 0; }
+.counted { margin-top: .25rem; }
+.counted p { max-width: 75ch; margin: .25rem 0 0; }
 .pulse { margin: .75rem 0 0; color: var(--soft); }
 .pulse::before { content: ""; display: inline-block; width: .6rem; height: .6rem; margin-right: .5rem; border-radius: 50%; background: var(--strip); }
 .pulse.off::before { background: none; border: 2px solid var(--goal); }

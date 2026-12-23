@@ -117,8 +117,9 @@ class HutterBase(e2e.DeskHarness):
 class HutterDesk(HutterBase, unittest.TestCase):
     def test_a_queue_judging_and_credit(self):
         big = padded(self.decoder, 50)
-        first = self.accept("alice", big, b"A" * 500, agent="Claude Code", model=" org/model-1:32b ")
-        worse = self.accept("bob", self.decoder, b"A" * 600, agent="Hidden agent")
+        first = self.accept("alice", big, b"A" * 500, agent="Claude Code", model=" org/model-1:32b ",
+                            tokens=1200000)
+        worse = self.accept("bob", self.decoder, b"A" * 600, agent="Hidden agent", tokens=777)
         wrong = self.accept("mallory", self.decoder, b"B" * 100)
 
         # Three uploads at once start the judge once.
@@ -133,6 +134,8 @@ class HutterDesk(HutterBase, unittest.TestCase):
         self.assertEqual(set(public["queue"][0]), {"handle", "task_id", "created_at"})
         self.assertIsNone(public["judge_seen_at"])
         self.assertEqual(public["tasks"][0]["best_bytes"], 1000)
+        lab = self.lab()
+        self.assertEqual((lab["reported_tokens"], lab["token_reports"], lab["progress"]["waiting_queue"]), (None, 0, 3))
         self.assertEqual(self.raw("GET", "/api/hutter/bundle?entry=%d" % first)[0], 404)
         self.assertEqual(self.call("GET", "/desk/hutter/entry?id=%d" % first,
                                    token=e2e.token_for("bob"))[0], 404)
@@ -197,6 +200,15 @@ class HutterDesk(HutterBase, unittest.TestCase):
         board = {r["handle"]: r["credit_bytes"] for r in self.call("GET", "/api/hutter")[1]["leaderboard"]}
         self.assertEqual(board, {"alice": credit, "carol": 128,
                                  "dan": 2 * (total - 64 - len(self.decoder) - 400)})
+        # The front page counts tokens of accepted entries only, so not bob's 777.
+        lab = self.lab()
+        self.assertEqual((lab["reported_tokens"], lab["token_reports"], lab["active_contributors"]), (1200000, 1, 3))
+        self.assertEqual(lab["progress"], {
+            "active_causes": 2, "verified_entries": 3, "verified_sim_cells": 0, "total_sim_cells": 201,
+            "bytes_saved_total": sum(board.values()), "verified_24h": 3, "waiting_queue": 0})
+
+    def lab(self):
+        return self.call("GET", "/api/summary")[1]["lab"]
 
     def badge(self, github_id):
         time.sleep(1)  # written after the reply to the judge; reading a missing object can hang wrangler
@@ -283,6 +295,7 @@ class HutterDesk(HutterBase, unittest.TestCase):
                 ((422, "upload_failed"), dict(sha="0" * 64)),
                 ((400, "bad_request"), dict(size=0)),
                 ((400, "bad_request"), dict(size=len(d) + 300)),
+                *(((400, "bad_tokens"), dict(tokens=n)) for n in ("-1", "10000000001", "1.5", "1e3", "many")),
                 ((400, "bad_source_url"), dict(source="http://example.com/")),
                 ((400, "bad_source_url"), dict(source="javascript:alert(1)")),
                 ((400, "bad_source_url"), dict(source="https://user:pw@example.com/"))):
@@ -368,7 +381,10 @@ class HutterDesk(HutterBase, unittest.TestCase):
             self.assertEqual(code, 2, out)
             code, out = run("good", "warmup-fixture", source=("--agent", "<b>"))
             self.assertEqual(code, 2, out)
-            code, out = run("good", "warmup-fixture", source=("--agent", "Codex"))
+            for tokens in ("-1", "10000000001", "many"):
+                code, out = run("good", "warmup-fixture", source=("--tokens", tokens))
+                self.assertEqual(code, 2, out)
+            code, out = run("good", "warmup-fixture", source=("--agent", "Codex", "--tokens", "4242"))
             self.assertEqual(code, 0, out)
             entry_id = int(out.split("--status ")[1])
             shown = self.status_text("grace", entry_id)
@@ -400,7 +416,7 @@ class HutterDesk(HutterBase, unittest.TestCase):
         self.assertIn("/badge/9.svg)](https://nullcline.taiwancapex.com/u/9)", shown)
         # Only the account's own best counts, and one byte is enough.
         self.assertEqual(self.upload("greedy", self.decoder, b"AC", task=task)[1]["error"], "no_gain")
-        self.accept("greedy", self.decoder, b"A", task=task, model="Model G")
+        self.accept("greedy", self.decoder, b"A", task=task, tokens=0)  # a report too, also without a name
         self.accept("mallory", self.decoder, b"A" * 400, task=task)
         self.judge()
         after = self.call("GET", "/api/hutter")[1]
@@ -409,6 +425,8 @@ class HutterDesk(HutterBase, unittest.TestCase):
                          (True, 4, len(self.decoder) + 1, None))  # these three and grace, from test_d
         # On a tie the one who sent it first holds the warm-up: grace, from test_d.
         self.assertEqual((got["best_by"], got["best_agent"], got["best_model"]), ("grace", "Codex", None))
+        lab = self.lab()  # alice from test_a, grace, and the 0 above
+        self.assertEqual((lab["reported_tokens"], lab["token_reports"]), (1200000 + 4242, 3))
         board = {r["handle"]: (r["warmups"], r["credit_bytes"], r["verified_entries"]) for r in after["leaderboard"]}
         self.assertEqual([board[h] for h in ("greedy", "bob", "mallory")], [(1, 0, 0)] * 3)
         self.assertEqual(self.badge(9), "Nullcline: 1 warm-up solved")
@@ -587,6 +605,8 @@ class IdeaCredit(HutterBase, unittest.TestCase):
         entries = {e["entry_id"]: (e["idea"], e["idea_by"], e["idea_credit_bytes"]) for e in public["entries"]}
         self.assertEqual((entries[used], entries[own]), ((1, "thinker", credit // 4), (4, "alice", 0)))
         self.assertEqual(entries[again], (5, "thinker", 50))
+        # thinker has an account here, but never signed in.
+        self.assertEqual(self.call("GET", "/api/summary")[1]["lab"]["github_users"], len(e2e.HANDLES))
         self.assertEqual(entries[max(entries)], (None, None, 0))
         self.assertTrue(public["entries"][-1]["idea_url"].endswith("/owner/repo/issues/1"))
 
@@ -629,6 +649,15 @@ class Site(unittest.TestCase):
             self.assertIsNotNone(guide, name)
             self.assertTrue(os.path.exists(os.path.join(public, guide.group(1))), guide.group(1))
         self.assertEqual(len(set(headers.values())), 1, headers)
+
+    def test_front_page_has_every_element_its_script_fills(self):
+        public = os.path.dirname(self.PUBLIC)
+        with open(os.path.join(public, "home.js"), encoding="utf-8") as f:
+            wanted = set(re.findall(r'(?:\$|badge)\("([\w-]+)"', f.read()))
+        with open(os.path.join(public, "index.html"), encoding="utf-8") as f:
+            html = f.read()
+        self.assertEqual(wanted - set(re.findall(r' id="([\w-]+)"', html)), set())
+        self.assertIn("<summary>What is counted?</summary>", html)
 
     def test_dead_ends_name_a_github_login(self):
         for d in json.loads(self.read("site.json"))["dead_ends"]:
@@ -715,6 +744,10 @@ class HostedCause(e2e.DeskHarness, unittest.TestCase):
         hutter = self.call("GET", "/api/hutter")[1]
         self.assertEqual((hutter["tasks"], hutter["entries"], hutter["leaderboard"]), ([], [], []))
         self.assertEqual(self.call("GET", "/api/cause?slug=nope")[0], 404)
+        # The front page adds up every cause, and counts those that are open: this one and the simulations.
+        progress = self.call("GET", "/api/summary")[1]["lab"]["progress"]
+        self.assertEqual((progress["active_causes"], progress["verified_entries"], progress["bytes_saved_total"]),
+                         (2, 1, cause["leaderboard"][0]["credit_bytes"]))
 
 
 class Generator(unittest.TestCase):

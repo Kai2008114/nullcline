@@ -22,6 +22,7 @@ import nullcline_worker as nc
 VERIFY = os.path.join(nc.HERE, "..", "causes", "hutter", "verify.mjs")
 
 TOOL = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._:+/()-]{0,39}")  # as in worker/src/hutter.js
+MAX_TOKENS = 10 ** 10  # as in worker/src/hutter.js
 
 
 def main(argv=None):
@@ -34,6 +35,8 @@ def main(argv=None):
     for name in ("agent", "model"):
         ap.add_argument("--" + name, help="the %s that made this entry, optional; shown publicly as "
                         "self-reported" % name)
+    ap.add_argument("--tokens", type=int, help="tokens spent on this entry alone, optional; added to a public "
+                    "total that is marked self-reported. Leave it out if you do not know the number")
     ap.add_argument("--cause", help="slug of a hosted cause; leave out for Hutter")
     ap.add_argument("--status", type=int, metavar="ENTRY", help="show one of your entries and stop")
     a = ap.parse_args(argv)
@@ -61,6 +64,8 @@ def main(argv=None):
     for name in ("agent", "model"):
         if getattr(a, name) and not TOOL.fullmatch(getattr(a, name)):
             ap.error("--%s takes up to 40 letters, digits, spaces and . _ : + / ( ) -" % name)
+    if a.tokens is not None and not 0 <= a.tokens <= MAX_TOKENS:
+        ap.error("--tokens takes a whole number from 0 to %d" % MAX_TOKENS)
 
     try:
         tasks = {t["id"]: t for t in desk.call(
@@ -94,7 +99,8 @@ def main(argv=None):
         reply = desk.call("POST", "/desk/hutter/submit", {
             "task": a.task, "decoder_bytes": len(decoder),
             "sha256": hashlib.sha256(bundle).hexdigest(), "source_url": a.source_url or "",
-            **{k: getattr(a, k) for k in ("idea", "agent", "model") if getattr(a, k)}},
+            **{k: getattr(a, k) for k in ("idea", "agent", "model") if getattr(a, k)},
+            **({} if a.tokens is None else {"tokens": a.tokens})},
             raw=bundle, attempts=1)
     except nc.DeskError as e:
         print("Desk error: %s" % e, file=sys.stderr)

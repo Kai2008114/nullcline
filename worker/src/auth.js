@@ -117,6 +117,9 @@ async function createSession(env, githubId, handle) {
     env.DB.prepare(
       "INSERT INTO sessions (token_hash, github_id, expires_at, created_at) VALUES (?1, ?2, ?3, ?4)",
     ).bind(await sha256Hex(token), githubId, expiresAt, now),
+    env.DB.prepare(
+      `INSERT INTO lab_counters (key, value) VALUES ('total_sessions', 1)
+       ON CONFLICT (key) DO UPDATE SET value = value + 1`),
   ]);
   return { token, handle, expires_at: expiresAt };
 }

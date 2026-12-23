@@ -89,8 +89,10 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
 - Credit exists only for accepted entries. An idea's author gets a 25% share of an entry that names it
   (`hutter_idea_uses`); `hutter_entries.credit_bytes` is the whole credit, so boards must subtract the share.
   Audits and dead ends earn nothing, and no page may promise otherwise. A dead end only names its finder (`by`).
-- `agent` and `model` of an entry (`hutter_entry_tools`) are the submitter's words: label them self-reported, show
-  them only for accepted entries, and never let them touch credit.
+- `agent`, `model` and `tokens_used` of an entry (`hutter_entry_tools`) are the submitter's words: label them self-reported,
+  show them only for accepted entries, and never let them touch credit.
+- `lab` in `/api/summary` feeds the front page. A session is a GitHub sign-in, not an agent run, and pages must say so; ended ones are
+  deleted, so their total lives in `lab_counters`. `accounts` also holds idea authors who never signed in.
 - Dialectic results never say which side is right, and valid entries earn no credit: shallow arguments pass every check.
   A topic file's hash is in every collision id, so changing one breaks `examples/` and all deeper entries.
 - A published task file never changes; make a new id, then run `node worker/seed_hutter.mjs`.

@@ -13,6 +13,7 @@ import os
 import shutil
 import signal
 import socket
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -353,6 +354,9 @@ class Test3Desk(DeskHarness, unittest.TestCase):
             with e:
                 self.assertEqual(e.code, 404)
 
+    def lab(self):
+        return self.call("GET", "/api/summary")[1]["lab"]
+
     def board(self):
         return {r["handle"]: r for r in self.call("GET", "/api/summary")[1]["leaderboard"]}
 
@@ -397,6 +401,12 @@ class Test3Desk(DeskHarness, unittest.TestCase):
         self.assertNotIn(true_hash, json.dumps(summary))  # open results stay secret
         waiting = {p["scenario_id"]: p["waiting"] for p in summary["progress"]}
         self.assertEqual(waiting, {engine.MARS: 1, engine.OCEAN: 0})  # cells, not results
+        self.assertEqual(summary["lab"], {
+            "github_users": len(HANDLES), "active_contributors": 0, "total_sessions": 0,
+            "active_sessions": len(HANDLES), "reported_tokens": None, "token_reports": 0,
+            "tokens_source": "self-reported", "progress": {
+                "active_causes": 1, "verified_entries": 0, "verified_sim_cells": 0, "total_sim_cells": 201,
+                "bytes_saved_total": 0, "verified_24h": 0, "waiting_queue": 1}})
         phase_map = self.call("GET", "/api/phase-map?scenario=" + engine.MARS)[1]
         self.assertEqual(phase_map["points"], [])
         self.assertEqual(phase_map["waiting"], [{"task_id": self.TASK, "results": 2}])
@@ -440,6 +450,10 @@ class Test3Desk(DeskHarness, unittest.TestCase):
             self.assertEqual((status, r["consensus"]), (200, ["pending", "verified"][i]))
         self.assertEqual(self.board()["dan"]["verified_evidence_tasks"], 1)
         self.assertEqual(self.board()["dan"]["points"], 15)
+        # The cell of test_a, by alice and bob. No machine checks an evidence verdict, so it is not counted.
+        lab = self.lab()
+        self.assertEqual([lab["progress"][k] for k in ("verified_sim_cells", "verified_24h", "waiting_queue")], [1, 1, 0])
+        self.assertEqual(lab["active_contributors"], 2)
 
     def test_d_lease_rules(self):
         with cf.ThreadPoolExecutor(8) as pool:
@@ -529,6 +543,7 @@ class Test3Desk(DeskHarness, unittest.TestCase):
         for form in (f for _, f in FakeGitHub.seen):
             self.assertNotIn("scope", form)
 
+        before = self.lab()
         r = self.device_login(5001, "NewUser")
         self.assertEqual(set(r), {"status", "token", "handle", "expires_at"})
         self.assertEqual(r["handle"], "newuser")
@@ -538,6 +553,9 @@ class Test3Desk(DeskHarness, unittest.TestCase):
         self.assertEqual(self.call("POST", "/auth/logout", token=other)[0], 200)
         for token in (other, r["token"]):  # logout ends every session
             self.assertEqual(self.call("GET", "/auth/me", token=token)[0], 401)
+        # One user with two sign-ins. Ended sessions stay in the total.
+        after = self.lab()
+        self.assertEqual([after[k] - before[k] for k in ("github_users", "total_sessions", "active_sessions")], [1, 2, 0])
 
     def test_g_renames_keep_one_identity(self):
         # alice (id 1) renames to alice-new, then a stranger registers "alice".
@@ -618,6 +636,20 @@ class Test5CliHardening(unittest.TestCase):
 
 
 class Test4Seed(unittest.TestCase):
+    def test_schema_can_be_loaded_again(self):
+        """Every deploy loads it: the session count starts from the rows that exist, once."""
+        with open(os.path.join(WORKER, "schema.sql"), encoding="utf-8") as f:
+            schema = f.read()
+        db = sqlite3.connect(":memory:")
+        self.addCleanup(db.close)
+        db.executescript(schema)
+        db.executescript("DROP TABLE lab_counters; INSERT INTO accounts VALUES (1, 'a', 0);"
+                         "INSERT INTO sessions VALUES ('x', 1, 9, 0), ('y', 1, 9, 0);")
+        for change in ("", "UPDATE lab_counters SET value = 7; DELETE FROM sessions;"):
+            db.executescript(change + schema)
+            self.assertEqual(db.execute("SELECT value FROM lab_counters WHERE key = 'total_sessions'").fetchall(),
+                             [(7 if change else 2,)])
+
     def test_grid_matches_committed_sql(self):
         tasks = seed_tasks.build_tasks()
         self.assertEqual(len({engine.canonical_json([t["scenario_id"], t["params"]]) for t in tasks}), 200)

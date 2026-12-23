@@ -19,6 +19,14 @@ CREATE TABLE IF NOT EXISTS sessions (
 CREATE INDEX IF NOT EXISTS idx_sessions_github_id ON sessions (github_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions (expires_at);
 
+-- Totals that the rows alone cannot give: ended sessions are deleted. The first run
+-- starts total_sessions from the sessions that exist; later runs change nothing.
+CREATE TABLE IF NOT EXISTS lab_counters (
+  key   TEXT PRIMARY KEY,
+  value INTEGER NOT NULL DEFAULT 0
+);
+INSERT OR IGNORE INTO lab_counters SELECT 'total_sessions', COUNT(*) FROM sessions;
+
 CREATE TABLE IF NOT EXISTS tasks (
   id                   TEXT PRIMARY KEY,
   kind                 TEXT NOT NULL CHECK (kind IN ('compute', 'evidence')),
@@ -129,7 +137,9 @@ CREATE INDEX IF NOT EXISTS idx_hutter_idea_uses_github_id ON hutter_idea_uses (g
 CREATE TABLE IF NOT EXISTS hutter_entry_tools (
   entry_id INTEGER PRIMARY KEY REFERENCES hutter_entries (id),
   agent    TEXT,
-  model    TEXT
+  model    TEXT,
+  -- Tokens spent on this entry alone. Added 2026-12-23: older databases need the ALTER in DEPLOY.md
+  tokens_used INTEGER CHECK (tokens_used IS NULL OR (tokens_used >= 0 AND tokens_used <= 10000000000))
 );
 
 -- Hosted causes, from causes/<slug>/cause.json through worker/seed_hutter.mjs.

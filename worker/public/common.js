@@ -6,6 +6,7 @@ const HUTTER = location.hostname === "nullcline.taiwancapex.com"
 
 export const $ = (id) => document.getElementById(id);
 export const bytes = (n) => n.toLocaleString("en-US");
+export const compact = (n) => n.toLocaleString("en-US", { notation: "compact", maximumFractionDigits: 1 }); // 1.2M
 export const mb = (n) => `${(n / 1e6).toFixed(2)} MB`;
 export const now = () => Date.now() / 1000;
 export const utc = (seconds) => new Date(seconds * 1000).toISOString().slice(0, 16).replace("T", " ");

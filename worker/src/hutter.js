@@ -23,6 +23,7 @@ const UPLOAD_SECONDS = 15 * 60; // an upload still unfinished after this is dead
 const KEEP_BROKEN_SECONDS = 7 * 86400; // a judge_error may be the judge's fault: DEPLOY.md says how to queue it again
 const HASH_RE = /^[0-9a-f]{64}$/;
 const COUNT_RE = /^[1-9]\d{0,9}$/;
+const MAX_TOKENS = 1e10; // also in schema.sql and cli/hutter_submit.py
 const TOOL_RE = /^[A-Za-z0-9][A-Za-z0-9 ._:+\/()-]{0,39}$/; // also in cli/hutter_submit.py
 
 const objectKey = (id) => `hutter/${id}`;
@@ -77,6 +78,16 @@ function toolName(query, name) {
   return value;
 }
 
+// Tokens spent on the entry, as the submitter states them. 0 is a valid report.
+function tokenCount(query) {
+  const raw = query.get("tokens")?.trim() || null;
+  if (raw === null) return null;
+  if (!/^\d{1,11}$/.test(raw) || Number(raw) > MAX_TOKENS) {
+    throw new HttpError(400, "bad_tokens", `tokens must be a whole number from 0 to ${MAX_TOKENS}`);
+  }
+  return Number(raw);
+}
+
 // The author of an idea, as {id, handle}. An idea is an issue of the project titled
 // "idea: ...". GitHub names its author, so nobody can claim the idea of somebody else.
 async function ideaAuthor(env, idea) {
@@ -113,8 +124,8 @@ async function ideaAuthor(env, idea) {
 }
 
 // ---------------------------------------------------------------------------
-// POST /desk/hutter/submit?task=&decoder_bytes=&sha256=&source_url=&idea=&agent=&model=
-// The body is the decoder module followed by the blob. The last three are optional.
+// POST /desk/hutter/submit?task=&decoder_bytes=&sha256=&source_url=&idea=&agent=&model=&tokens=
+// The body is the decoder module followed by the blob. The last four are optional.
 
 async function receive(request, url, env, session) {
   const query = url.searchParams;
@@ -126,7 +137,7 @@ async function receive(request, url, env, session) {
   const taskId = query.get("task") ?? "";
   const sourceUrl = parseSourceUrl(query.get("source_url"), isWarmup(taskId));
   const idea = query.get("idea") ? count(query.get("idea"), "idea") : null;
-  const agent = toolName(query, "agent"), model = toolName(query, "model");
+  const agent = toolName(query, "agent"), model = toolName(query, "model"), tokens = tokenCount(query);
   const total = count(request.headers.get("content-length"), "content-length");
   if (decoderBytes >= total) {
     throw new HttpError(400, "bad_request", "the body must hold the decoder and then the blob");
@@ -187,9 +198,11 @@ async function receive(request, url, env, session) {
         + `${MAX_TIMEOUTS_PER_DAY} timeouts or judge errors and ${MAX_TRIES_PER_DAY} tries a day`);
   }
 
-  if (agent || model) {
+  if (agent || model || tokens !== null) {
     try {
-      await env.DB.prepare("INSERT INTO hutter_entry_tools VALUES (?1, ?2, ?3)").bind(id, agent, model).run();
+      await env.DB.prepare(
+        "INSERT INTO hutter_entry_tools (entry_id, agent, model, tokens_used) VALUES (?1, ?2, ?3, ?4)",
+      ).bind(id, agent, model, tokens).run();
     } catch (err) {
       // Or the reservation would block a second try until it expires.
       await env.DB.prepare(
