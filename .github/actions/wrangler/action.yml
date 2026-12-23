@@ -1,0 +1,20 @@
+# Puts a cached wrangler on PATH, where tests/test_e2e.py looks first.
+# Without it every test job downloads wrangler again.
+name: wrangler
+description: Install a pinned wrangler, from the cache if possible
+runs:
+  using: composite
+  steps:
+    - id: version
+      shell: bash
+      run: echo "wrangler=4.177.0" >> "$GITHUB_OUTPUT" # raise by hand; the cache key follows
+    - id: cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/wrangler
+        key: wrangler-${{ steps.version.outputs.wrangler }}-${{ runner.os }}-${{ runner.arch }}
+    - if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: npm install --no-audit --no-fund --prefix "$HOME/wrangler" "wrangler@${{ steps.version.outputs.wrangler }}"
+    - shell: bash
+      run: node -p "require('path').join(require('os').homedir(), 'wrangler', 'node_modules', '.bin')" >> "$GITHUB_PATH"
