@@ -186,6 +186,7 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
 - The header is written in five places: `index`, `hutter`, `sim`, `worker/seed_hutter.mjs` and `worker/src/records.js`; a test compares them. Its links just fit a 320 px phone, so one more needs a new narrow layout.
 - `judge_seen_at` in a hosted cause's snapshot is as old as that file. Show the one from `hutter.json`, as `cause.js` does.
 - A snapshot's age is `written_at` in its text. `Last-Modified` is wrong when the text did not change: Cloudflare's 304 carries an old one.
+- Text that loads replaces a placeholder of about the same length, in the same elements, so nothing below it moves. The room for the maps of `/sim` is `.maps:empty::before`.
 - Every animation sits in a `prefers-reduced-motion: no-preference` block, or asks `calm()` in `common.js`; one that never ends needs a Pause button.
 - A `<label>` that holds an `<output>` before its `<input>` needs `for`: it names the first of the two, so a screen reader finds no name for the slider.
 - A page names every module it imports, also indirectly, as `modulepreload` (a test compares them). A prerendered page has `document.hidden`, so live

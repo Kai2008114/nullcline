@@ -147,7 +147,7 @@ function drawLegend() {
   const item = (className, mark, text) => el("li", {}, el("i", { className, textContent: mark }), text);
   $("legend").replaceChildren(
     ...Object.entries(SCENARIOS[current].phases).map(([id, name], i) => item(`phase-${i}`, MARKS[i],
-      `${name}${verified[current] ? ` (${points.filter((p) => p.phase_label === id).length})` : ""}`)),
+      `${name} (${verified[current] ? points.filter((p) => p.phase_label === id).length : "\u2013"})`)),
     item("received", HALF, "First result is in, waiting for a second"), item("none", "", "Not verified yet"));
 }
 
@@ -239,6 +239,7 @@ try {
   if (location.hash === "#run") $("run").scrollIntoView(); // the maps have just pushed it down
   everyMinute(load);
 } catch {
+  $("maps").hidden = true; // with the room kept for them
   $("status").className = "pulse off";
   $("status").textContent = "The map could not be loaded. Reload the page to try again.";
 }
