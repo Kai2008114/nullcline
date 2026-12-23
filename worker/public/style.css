@@ -136,7 +136,7 @@ dd { margin: 0; }
 .stats + h2 { margin-top: 2rem; }
 .activity { margin-top: 2rem; }
 .activity h2 { font-size: 1.15rem; margin: 0 0 .5rem; }
-.activity ol { display: grid; grid-template-columns: max-content max-content 1fr max-content; min-height: 6.6rem; align-content: start; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.activity ol { display: grid; grid-template-columns: max-content max-content 1fr max-content; min-height: 7.9rem; align-content: start; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
 .activity li { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; column-gap: 1.5rem; padding: .3rem 0; border-bottom: 1px solid var(--line); }
 .activity li.soft { display: block; }
 .activity time { color: var(--soft); }
@@ -160,6 +160,7 @@ dd { margin: 0; }
   .arrives:nth-child(3) { animation-delay: 120ms; }
   .arrives:nth-child(4) { animation-delay: 180ms; }
   .arrives:nth-child(5) { animation-delay: 240ms; }
+  .arrives:nth-child(6) { animation-delay: 300ms; }
   .copy.done { animation: pop .35s cubic-bezier(.2, .8, .2, 1); }
   .wave :is(.cell, .shade) { animation: cell .4s cubic-bezier(.2, .8, .2, 1) calc(var(--i) * 35ms) backwards; transform-box: fill-box; transform-origin: center; }
   /* One result is there and the cell waits for a second person: three slow beats, then still */
@@ -466,10 +467,10 @@ pre { overflow-x: auto; margin: 0 0 1rem; padding: 1rem; background: var(--sheet
   .stats > div:nth-child(n+3) { border-top: 1px solid var(--line); }
   .stats dt + dd { font-size: 1.3rem; }
   #lab-saved { min-height: 4.8em; }
-  .activity ol { display: block; min-height: 11.6rem; }
+  .activity ol { display: block; min-height: 13.9rem; }
   .activity li { grid-template-columns: auto auto; justify-content: space-between; }
   .activity li span { grid-area: 1 / 2; }
-  .activity li a:last-of-type { justify-self: end; }
+  .activity li a:last-of-type { justify-self: end; text-align: right; }
   .cards, .explorer, .glossary { grid-template-columns: minmax(0, 1fr); }
   .glossary dd { margin-bottom: .4rem; }
   .band { flex-direction: column; align-items: start; }

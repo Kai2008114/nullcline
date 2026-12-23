@@ -3,12 +3,12 @@
 // Only numbers and handles that are already public appear here. Addresses use the GitHub
 // id, because a login can be renamed and then registered by someone else.
 
-import { MIN_GAIN, SHARE, WITH_IDEA, ideaUrl, inCause, warmup } from "./hutter.js";
+import { MIN_GAIN, SHARE, WITH_IDEA, ideaUrl, inCause, solvedWarmups, warmup } from "./hutter.js";
 import { nowSeconds } from "./http.js";
 import { CARD, card } from "./card.js";
 import { speed } from "../public/life/engine.js";
 import { ROUNDS_MIN_GAIN } from "./rounds.js";
-import notes, { attempts } from "./notes.js";
+import notes, { attempts, hosts } from "./notes.js";
 
 const SITE = "https://nullcline.taiwancapex.com";
 const LIVE = "https://nullcline-live.taiwancapex.com";
@@ -245,7 +245,8 @@ export async function profilePage({ url, env }) {
     id = account.github_id;
   }
   const [account] = await achievements(env, [id]);
-  if (!account || !(badgeText(account) || account.reviews)) return none();
+  const hosted = Object.hasOwn(hosts, id) ? hosts[id] : [];
+  if (!account || !(badgeText(account) || account.reviews || hosted.length)) return none();
   // Only now, or the redirect would tell who has signed in.
   if (String(id) !== key) {
     return new Response(null, { status: 302, headers: { location: `/u/${id}`, "cache-control": "no-store" } });
@@ -255,16 +256,41 @@ export async function profilePage({ url, env }) {
             LEFT JOIN life_results s ON s.entry_id = e.id LEFT JOIN rounds_results p ON p.entry_id = e.id
       WHERE e.github_id = ?1 AND e.status = 'verified' AND e.task_id NOT LIKE 'warmup-%' AND ${only}
       ORDER BY e.id DESC LIMIT 100`).bind(account.github_id);
-  const [{ results: entries }, { results: schemes }, { results: ships }, { results: plans }] = await env.DB.batch([
+  const [{ results: entries }, { results: schemes }, { results: ships }, { results: plans }, { results: solved }, { results: open }, { results: guests }] = await env.DB.batch([
     accepted("e.total_bytes, e.credit_bytes", "r.entry_id IS NULL AND s.entry_id IS NULL AND p.entry_id IS NULL"),
     accepted("r.rank, r.additions, r.saved_multiplications, r.saved_additions", "r.entry_id IS NOT NULL"),
     accepted("s.cells, s.saved_cells", "s.entry_id IS NOT NULL"),
     accepted("p.metres, p.saved_metres", "p.entry_id IS NOT NULL"),
+    env.DB.prepare(solvedWarmups("w.github_id = ?1")).bind(account.github_id),
+    // Runs that nobody has confirmed yet. Only how many: a result could be copied.
+    env.DB.prepare(
+      `SELECT COUNT(*) AS n FROM submissions s JOIN tasks t ON t.id = s.task_id
+        WHERE s.github_id = ?1 AND t.kind = 'compute' AND t.status = 'open'`).bind(account.github_id),
+    env.DB.prepare(
+      `SELECT ct.cause, COUNT(*) AS entries, COUNT(DISTINCT e.github_id) AS accounts
+         FROM hutter_entries e JOIN cause_tasks ct ON ct.task_id = e.task_id
+        WHERE e.status = 'verified' AND ct.cause IN (SELECT value FROM json_each(?1)) GROUP BY ct.cause`,
+    ).bind(JSON.stringify(hosted.map((c) => c.slug))),
   ]);
+  const waiting = open[0].n, firsts = solved.filter((w) => w.first).length;
 
   const who = person(account);
   const text = badgeText(account);
   const parts = [];
+  // The whole account at a glance. Different kinds of work are never added up.
+  const best = [[account.records, "record"], [account.schemes, "matrix scheme"], [account.ships, "spaceship"], [account.plans, "service plan"]].filter(([n]) => n);
+  const tiles = [
+    ...best.map(([n, name]) => [name === "record" ? "Records" : `${name[0].toUpperCase()}${name.slice(1)}s`, n,
+      name === "record" ? `${plural(account.saved_bytes, "byte")} saved` : "best when checked"]),
+    account.warmups && ["Warm-ups solved", account.warmups, firsts ? `first to solve ${bytes(firsts)}` : "practice tasks"],
+    (account.runs || waiting) && ["Runs confirmed", account.runs, waiting ? `${bytes(waiting)} waiting for a match` : "by a second account"],
+    hosted.length && ["Causes hosted", hosted.length, plural(guests.reduce((n, g) => n + g.entries, 0), "accepted entry", "accepted entries")],
+  ].filter(Boolean);
+  if (tiles.length) {
+    parts.push(`  <dl class="stats" aria-label="Accepted work">
+${tiles.map(([name, n, note]) => `    <div><dt>${name}</dt><dd>${bytes(n)}</dd><dd class="soft">${note}</dd></div>`).join("\n")}
+  </dl>`);
+  }
   if (account.records) {
     parts.push(`  <section>
     <h2>Algorithmic improvements</h2>
@@ -329,7 +355,26 @@ ${table([account.runs && row("Simulation runs", bytes(account.runs)), account.re
   if (account.warmups) {
     parts.push(`  <section>
     <h2>Warm-ups</h2>
-    <p>${plural(account.warmups, "practice task")} solved. Solutions stay private.</p>
+    <p>${plural(account.warmups, "practice task")} solved. Solutions stay private, so everybody can still solve them.</p>
+    <div class="scroll"><table class="entries warmups">
+      <thead><tr><th>Task</th><th>Place</th><th>Checked</th><th class="num">Result</th></tr></thead>
+      <tbody>
+${solved.map((w) => `      <tr><td><a href="${w.cause ? `/${w.cause}#tasks` : "/hutter#warmups"}">${escape(w.task_id)}</a></td><td>${placeText(w)}</td><td>${day(w.judged_at)}</td><td class="num">${plural(w.score, w.unit)}</td></tr>`).join("\n")}
+      </tbody>
+    </table></div>
+  </section>`);
+  }
+  if (hosted.length) {
+    const of = new Map(guests.map((g) => [g.cause, g]));
+    parts.push(`  <section>
+    <h2>Causes hosted</h2>
+    <p>Problems this account has opened for everybody, and what has been accepted there so far, warm-ups included.</p>
+    <div class="scroll"><table class="entries hosted">
+      <thead><tr><th>Cause</th><th class="num">Accounts</th><th class="num">Accepted</th></tr></thead>
+      <tbody>
+${hosted.map((c) => `      <tr><td><a href="/${c.slug}">${escape(c.title)}</a></td><td class="num">${bytes(of.get(c.slug)?.accounts ?? 0)}</td><td class="num">${bytes(of.get(c.slug)?.entries ?? 0)}</td></tr>`).join("\n")}
+      </tbody>
+    </table></div>
   </section>`);
   }
   const tried = Object.hasOwn(attempts, account.github_id) ? attempts[account.github_id] : [];
@@ -355,7 +400,7 @@ ${tried.map((t) => `      <tr><td><a href="/${t.cause}#${t.kind === "Tried" ? "t
   }
   const github = isLogin(account.handle)
     ? `<a href="https://github.com/${escape(account.handle)}" rel="nofollow noopener">github.com/${escape(account.handle)}</a>, ` : "";
-  return page(who, `${text ?? plural(account.reviews, "literature review")}, checked by Nullcline.`, `/u/${account.github_id}`,
+  return page(who, `${text ?? (account.reviews ? plural(account.reviews, "literature review") : `${plural(hosted.length, "cause")} hosted`)}, ${text || account.reviews ? "checked by" : "on"} Nullcline.`, `/u/${account.github_id}`,
     `  <h1>${escape(who)}</h1>
   <p class="lead">Work that Nullcline has checked and accepted.</p>
   <p class="soft">${github}permanent GitHub id ${account.github_id}</p>
@@ -457,10 +502,22 @@ async function target(env, e) {
   return `at most ${plural(total - MIN_GAIN, "byte")}`;
 }
 
-// For the submit script: what the entry achieved, once it is accepted. Warm-ups have none.
+// A warm-up in one line. Its place is among the accounts here, so it is never called a record.
+const better = { byte: "smallest", metre: "shortest" };
+const placeText = ({ first, holds, unit }) => {
+  const best = `${better[unit] ?? "fewest"} so far`;
+  if (first) return holds ? `First to solve it, ${best}` : "First to solve it";
+  return holds ? best[0].toUpperCase() + best.slice(1) : "Solved";
+};
+
+// For the submit script: what the entry achieved, once it is accepted. A warm-up has a place, but no page.
 export async function placeOf(env, id) {
   const e = await acceptedEntry(env, id);
-  return e && {
+  if (!e) {
+    const w = await env.DB.prepare(solvedWarmups("w.entry_id = ?1")).bind(id).first();
+    return w && { warmup_place: `${placeText(w)}, with ${plural(w.score, w.unit)}` };
+  }
+  return {
     entry_url: `${SITE}/entry/${e.id}`, gain: e.what, overtook: overtook(e), first_place: e.best_id === e.id, next: await target(env, e),
   };
 }

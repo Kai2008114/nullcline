@@ -34,7 +34,10 @@
   .record .scale { grid-template-columns: 1fr auto; gap: .1rem 1rem; }
   .record .scale dd:last-child { grid-column: 1 / -1; margin-bottom: .5rem; }
   .record th[scope="row"] { width: 8rem; }
-  .record .entries :is(th, td):nth-child(4) { display: none; } /* the entry page has the file size */
+  .record .entries:not(.warmups) :is(th, td):nth-child(4) { display: none; } /* the entry page has the file size */
+  .record .warmups :is(th, td):nth-child(3) { display: none; }
+  .record :is(.warmups, .hosted) td:first-child { white-space: normal; overflow-wrap: break-word; }
+  .record :is(.warmups, .hosted) :is(th, td):not(:last-child) { padding-right: .75rem; }
 }
 @media print {
   :root { --page: #fff; --sheet: #f1f5fb; --ink: #0b2545; --soft: #475569; --line: #c3cedd; --strip: #1d4ed8; }

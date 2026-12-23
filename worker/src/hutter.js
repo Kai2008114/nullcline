@@ -469,6 +469,32 @@ export const queueQueries = (env, slug) => [
   env.DB.prepare("SELECT last_seen_at FROM hutter_judge"),
 ];
 
+// Accepted warm-ups: the best entry of each account on each task. `only` (SQL on w) picks the rows, and
+// the places are counted before that, among everybody. `score` is what the task counts, in `unit`s.
+// Solutions stay private, but that somebody solved one is public, like the board.
+export const solvedWarmups = (only) => `
+  SELECT w.entry_id, w.task_id, a.handle, w.judged_at, w.score, w.unit, w.first, w.holds, w.cause
+    FROM (SELECT s.*, ct.cause, s.github_id = FIRST_VALUE(s.github_id) OVER (PARTITION BY s.task_id ORDER BY s.queue_no) AS first,
+                 ROW_NUMBER() OVER (PARTITION BY s.task_id ORDER BY s.score, s.queue_no) = 1 AS holds,
+                 ROW_NUMBER() OVER (PARTITION BY s.task_id, s.github_id ORDER BY s.score, s.queue_no) AS own
+            FROM (SELECT e.id AS entry_id, e.task_id, e.github_id, e.judged_at, e.queue_no,
+                         COALESCE(r.rank, l.cells, p.metres, e.total_bytes) AS score,
+                         CASE WHEN r.entry_id IS NOT NULL THEN 'multiplication' WHEN l.entry_id IS NOT NULL THEN 'cell'
+                              WHEN p.entry_id IS NOT NULL THEN 'metre' ELSE 'byte' END AS unit
+                    FROM hutter_entries e LEFT JOIN scheme_results r ON r.entry_id = e.id
+                         LEFT JOIN life_results l ON l.entry_id = e.id LEFT JOIN rounds_results p ON p.entry_id = e.id
+                   WHERE e.status = 'verified' AND ${warmup("e.task_id")}) s
+                 LEFT JOIN cause_tasks ct ON ct.task_id = s.task_id) w
+         JOIN accounts a ON a.github_id = w.github_id
+   WHERE w.own = 1 AND ${only} ORDER BY w.judged_at DESC, w.entry_id DESC`;
+
+// The latest few for the front page. They have a list of their own, so that a busy day of them
+// cannot push the entries of the main tasks off theirs.
+async function recentWarmups(env, slug) {
+  const { results } = await env.DB.prepare(`${solvedWarmups("COALESCE(w.cause, 'hutter') = ?1")} LIMIT 10`).bind(slug).all();
+  return results.map(({ task_id, handle, judged_at, first, holds }) => ({ task_id, handle, judged_at, first: first === 1, holds: holds === 1 }));
+}
+
 async function summary(env, slug) {
   const [tasks, entries, leaderboard, history, queue, judge] = await env.DB.batch([
     env.DB.prepare(
@@ -533,14 +559,16 @@ async function summary(env, slug) {
   };
 }
 
-export const hutterSummary = ({ env }) => summary(env, "hutter");
+const hutterData = async (env) => ({ ...await summary(env, "hutter"), warmups: await recentWarmups(env, "hutter") });
+export const hutterSummary = ({ env }) => hutterData(env);
 
 // A hosted cause with its numbers, or null. All tasks of a cause are of one kind.
 async function hostedCause(env, slug) {
   const cause = await env.DB.prepare(
     `SELECT c.*, ${kindOf("(SELECT ct.task_id FROM cause_tasks ct WHERE ct.cause = c.slug LIMIT 1)")} AS kind
        FROM causes c WHERE c.slug = ?1`).bind(slug).first();
-  return cause && { cause, ...await (SCORED[cause.kind]?.summary ?? summary)(env, cause.slug) };
+  return cause && { cause, ...await (SCORED[cause.kind]?.summary ?? summary)(env, cause.slug),
+    warmups: await recentWarmups(env, cause.slug) };
 }
 
 // GET /api/cause?slug=  (a hosted cause; Hutter keeps /api/hutter)
@@ -556,7 +584,7 @@ export async function causeSummary({ url, env }) {
 // header Last-Modified can be too old: with the same text, Cloudflare answers with an earlier one.
 export async function publishSnapshot(env, slug = "hutter") {
   try {
-    const data = slug === "hutter" ? await summary(env, slug) : await hostedCause(env, slug);
+    const data = slug === "hutter" ? await hutterData(env) : await hostedCause(env, slug);
     await env.PUBLIC.put(`${slug}.json`, JSON.stringify({ ...data, written_at: nowSeconds() }), {
       httpMetadata: { contentType: "application/json; charset=utf-8", cacheControl: "public, max-age=30" },
     });

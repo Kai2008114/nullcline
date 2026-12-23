@@ -40,9 +40,19 @@ function drawStatus() {
     : ["Judge last ran: ", judge?.seen ? when(judge.seen) : state, judge?.late ? ", late" : ""]));
 }
 
-// Accepted entries of every cause, newest first.
-const feeds = new Map(); // slug -> entries
-const shown = new Set(); // entries already in the list, which do not slide in again
+// Accepted entries of every cause, newest first, with at most three warm-ups among them.
+const feeds = new Map(); // slug -> rows
+const shown = new Set(); // rows already in the list, which do not slide in again
+const ROWS = 6, WARMUPS = 3;
+function feed(slug, { entries, warmups = [] }) { // a copy from before the last deploy may lack them
+  feeds.set(slug, [
+    ...entries.filter((e) => e.status === "verified")
+      .map((e) => ({ ...e, key: String(e.entry_id), link: `/entry/${e.entry_id}`, said: saving(e) })),
+    ...warmups.map((w) => ({ ...w, warmup: true, key: `${w.task_id} ${w.handle} ${w.judged_at}`,
+      link: slug === "hutter" ? "/hutter#warmups" : `/${slug}#tasks`,
+      said: w.first ? "first to solve it" : w.holds ? "best so far" : "solved" })),
+  ]);
+}
 function saving(e) {
   const count = (n, unit) => `saved ${bytes(n)} ${unit}${n === 1 ? "" : "s"}`;
   if (e.saved_multiplications) return count(e.saved_multiplications, "multiplication");
@@ -52,17 +62,18 @@ function saving(e) {
   return e.credit_bytes ? count(e.credit_bytes, "byte") : "accepted";
 }
 function drawActivity(complete) {
-  const recent = [...feeds.values()].flat().filter((e) => e.status === "verified")
-    .sort((a, b) => b.judged_at - a.judged_at).slice(0, 5);
+  let warmups = 0;
+  const recent = [...feeds.values()].flat().sort((a, b) => b.judged_at - a.judged_at)
+    .filter((e) => !e.warmup || ++warmups <= WARMUPS).slice(0, ROWS);
   if (!recent.length && !complete) return; // the next file may have some
   const arrives = (e) => {
-    const known = shown.has(e.entry_id);
-    shown.add(e.entry_id);
+    const known = shown.has(e.key);
+    shown.add(e.key);
     return known ? "" : "arrives";
   };
   $("activity").replaceChildren(...(recent.length ? recent.map((e) => el("li", { className: arrives(e) }, when(e.judged_at),
     el("a", { href: `/u/@${e.handle}`, textContent: `@${e.handle}` }),
-    el("a", { href: `/entry/${e.entry_id}`, textContent: e.task_id }), el("span", { textContent: saving(e) })))
+    el("a", { href: e.link, textContent: e.task_id }), el("span", { textContent: e.said })))
     : [el("li", { className: "soft", textContent: feeds.size ? "No entry has been accepted yet." : "Entries could not be loaded. The page tries again every minute." })]));
 }
 
@@ -72,7 +83,7 @@ async function loadHutter(site) {
     const task = mainTask(data);
     loaded.hutter = true;
     judge = { seen: data.judge_seen_at, late: judgeLate(data) };
-    feeds.set("hutter", data.entries);
+    feed("hutter", data);
     drawActivity(false);
     $("hutter-unsolved").textContent = unsolved(data.tasks.filter((t) => t.warmup));
     if (task) {
@@ -171,11 +182,11 @@ async function loadCause(cell) {
   if (feeds.has(slug)) return;
   const state = document.querySelector(`[data-state="${slug}"]`);
   try {
-    const { cause, tasks, entries } = await getCause(slug);
+    const data = await getCause(slug), { cause, tasks } = data;
     cell.textContent = toBeat(tasks);
     badge(state, causeState(cause));
     if (slug === "fmm") showMove($("next-fmm"), causeState(cause) === "Live" ? causeMove(tasks) : "");
-    feeds.set(slug, entries);
+    feed(slug, data);
     drawActivity(false);
   } catch {
     badge(state, "Offline");

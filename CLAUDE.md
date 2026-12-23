@@ -138,6 +138,8 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
   Audits and dead ends earn nothing, and no page may promise otherwise. A dead end only names its finder (`by`).
 - `agent`, `model` and `tokens_used` of an entry (`hutter_entry_tools`) are the submitter's words: label them self-reported,
   show them only for accepted entries, and never let them touch credit.
+- Whoever solves a warm-up has to see it: `warmups` in every cause's summary feeds the front page (at most 3 of 6 rows), `/u/` has
+  the places, and the submit script prints one. Show who, when, place and size, never the solution, and never call it a record.
 - `lab` in `/api/summary` feeds the front page. A session is a GitHub or Google sign-in, not an agent run, and pages must say so; ended ones are
   deleted, so their total lives in `lab_counters`. `accounts` also holds idea authors who never signed in.
 - Dialectic results never say which side is right, and valid entries earn no credit: shallow arguments pass every check.
