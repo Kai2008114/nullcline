@@ -687,8 +687,10 @@ class Test3Desk(DeskHarness, unittest.TestCase):
         self.assertIn(b"refusing to send credentials", r.stdout)
 
     def test_i_login_rate_limit(self):  # last: uses up this address's allowance
-        statuses = [self.call("POST", "/auth/token", {"device_code": "!"})[0] for _ in range(40)]
-        self.assertEqual(statuses[-1], 429)
+        # The local limiter starts again at every full minute, so one may pass in between. Of 61 calls,
+        # at least 31 then fall on one side of it, one more than the 30 that are allowed.
+        statuses = [self.call("POST", "/auth/token", {"device_code": "!"})[0] for _ in range(61)]
+        self.assertIn(429, statuses)
         self.assertEqual(self.call("GET", "/api/summary")[0], 200)  # separate budget
 
 
