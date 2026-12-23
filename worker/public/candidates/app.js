@@ -1,7 +1,7 @@
 // Draws an answer to each candidate problem and checks it with the code that would judge a real one.
 import { $, agentCard, bytes, el, onEnter, svg } from "/common.js";
 import { CHECKS, primes } from "./check.js";
-import { EXAMPLES, HUNDRED, POINTS, THIRTEEN } from "./examples.js";
+import { EXAMPLES, HUNDRED, K4, POINTS, THIRTEEN } from "./examples.js";
 
 const SIZE = 400; // of every picture, in its own units
 const TILT = 5.2, LOW = -58, HIGH = 26; // of the primes' picture
@@ -83,6 +83,27 @@ const draw = {
       plate.append(nth(svg("circle", { class: "ring grows", cx: at(a), cy: at(b), r: side * r }), n));
     }
   },
+  magic(plate) {
+    // Bremner's square: the seven squares are filled and written as squares.
+    const { rows } = EXAMPLES.magic(), a = SIZE / 3, root = (x) => Math.round(Math.sqrt(x));
+    rows.flat().forEach((x, k) => {
+      const square = root(x) ** 2 === x, cx = (k % 3) * a, cy = Math.floor(k / 3) * a;
+      const cell = svg("g", { class: square ? "cell square appears" : "cell appears" });
+      cell.append(svg("rect", { x: cx + 3, y: cy + 3, width: a - 6, height: a - 6 }));
+      const text = svg("text", { x: cx + a / 2, y: cy + a / 2, "text-anchor": "middle", "dominant-baseline": "central" });
+      text.textContent = square ? `${root(x)}²` : String(x);
+      cell.append(text);
+      plate.append(nth(cell, k));
+    });
+  },
+  krenn(plate) {
+    // K4 with one colour for each of its three perfect matchings: solid, dark and dashed.
+    const at = [[60, 60], [340, 60], [340, 340], [60, 340]], style = ["one", "two", "three"];
+    for (const [n, [u, v, colour]] of K4.entries()) {
+      plate.append(nth(svg("path", { class: `edge-${style[colour]} appears`, d: `M${at[u]}L${at[v]}` }), n));
+    }
+    for (const [x, y] of at) plate.append(svg("circle", { class: "vertex", cx: x, cy: y, r: 14 }));
+  },
 };
 
 const say = {
@@ -90,6 +111,8 @@ const say = {
   primes: (r) => `All ${r.n} dots lie on ${r.lines} lines.`,
   sorting: (r) => `${r.size} bars sort all ${bytes(r.inputs)} rows of 0 and 1.`,
   circles: (r) => `${r.n} circles of radius ${(Math.floor(r.radius / 1000) / 1e12).toFixed(12)}, none overlapping.`,
+  magic: (r) => `all ${r.of} lines have one sum, and ${r.squares} of the 9 numbers are squares. It is Bremner's square, so it wins nothing.`,
+  krenn: (r) => `every one of the ${r.colourings} colourings has one colour, so ${r.n} vertices give dimension ${r.d}.`,
 };
 
 for (const key of Object.keys(CHECKS)) {
