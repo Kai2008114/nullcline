@@ -79,6 +79,33 @@ test("stops an endless loop", async () => {
   assert.ok(Date.now() - started < 10_000);
 });
 
+test("command line: --max-seconds replaces the limit and leaves the hash alone", () => {
+  const dir = mkdtempSync(join(tmpdir(), "nc-hutter-"));
+  try {
+    const run = (t, wasm, ...more) => {
+      writeFileSync(join(dir, "t.json"), JSON.stringify(t));
+      writeFileSync(join(dir, "d.wasm"), wasm);
+      writeFileSync(join(dir, "b.bin"), blob);
+      return spawnSync(process.execPath, [VERIFY, "--task", join(dir, "t.json"),
+        "--decoder", join(dir, "d.wasm"), "--blob", join(dir, "b.bin"), ...more], { encoding: "utf8" });
+    };
+    const plain = run(task, decoder()), longer = run(task, decoder(), "--max-seconds", "900");
+    assert.equal(longer.status, 0);
+    assert.equal(longer.stdout, plain.stdout);
+
+    // A limit under the task's own shows that the option is the one that counts.
+    const started = Date.now();
+    const stopped = run(task, decoder({ code: [0x03, 0x40, 0x0c, 0, 0x0b, ...PTR] }), "--max-seconds", "1");
+    assert.ok(Date.now() - started < 10_000);
+    assert.deepEqual(JSON.parse(stopped.stdout), { verdict: "rejected", reason: "timeout" });
+    assert.match(stopped.stderr, /Stopped after 1 s.*--max-seconds/);
+
+    for (const bad of ["0", "1.5", "soon", "3601"]) assert.equal(run(task, decoder(), "--max-seconds", bad).status, 2, bad);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("reports traps and pointers outside memory", async () => {
   await rejects(verify(task, decoder({ code: [0x00] }), blob), "decoder_trap");
   await rejects(verify(task, decoder({ code: [0x41, 0x7f] }), blob), "bad_pointer");

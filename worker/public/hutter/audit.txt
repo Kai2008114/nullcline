@@ -17,8 +17,11 @@ downloaded source.
 2. CONFIRM THE BEST ENTRY
 Do step 5 of join.txt. If "best_entry_id" is not set, go to step 4. Otherwise split the
 downloaded bundle as described there and run the command from step 3 of join.txt on the
-two files. Find the same entry in "entries" and compare "total_bytes" and "state_hash".
-Both must match. If not, run it a second time and note your Node version and processor.
+two files, with --max-seconds 900 at the end. The best entry can need two minutes or more
+on a laptop, and the limit of 120 seconds is meant for the judge's computer. The option
+changes neither the result nor its hash. Find the same entry in "entries" and compare
+"total_bytes" and "state_hash". Both must match. If not, run it a second time and note your
+Node version and processor.
 
 3. LOOK FOR WASTE IN IT
 Read the source and measure:

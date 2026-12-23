@@ -5,6 +5,8 @@
 //
 // Sizes and hashes are always computed from the submitted bytes, never taken
 // from the submitter. Exit code: 0 improves, 1 rejected or no gain, 2 usage.
+// --max-seconds N gives a slow computer more time than the task allows. It changes neither the
+// result nor its hash, and the judge never uses it.
 import { createHash } from "node:crypto";
 import { spawn } from "node:child_process";
 import { readFileSync, statSync } from "node:fs";
@@ -96,7 +98,7 @@ export function checkLimits(bytes, maxPages) {
   if (memories !== 1) throw new Rejected("memory_limit");
 }
 
-function runDecoder(task, decoder, blob) {
+function runDecoder(task, decoder, blob, seconds) {
   const header = Buffer.alloc(12);
   header.writeUInt32LE(decoder.length, 0);
   header.writeUInt32LE(blob.length, 4);
@@ -114,7 +116,7 @@ function runDecoder(task, decoder, blob) {
     const timer = setTimeout(() => {
       timedOut = true;
       child.kill("SIGKILL");
-    }, task.max_seconds * 1000);
+    }, seconds * 1000);
 
     child.stdout.on("data", (chunk) => {
       received += chunk.length;
@@ -140,12 +142,12 @@ function runDecoder(task, decoder, blob) {
 
 // Resolves to { result, result_json, state_hash }, the form the Desk hashes.
 // Throws Rejected when the submission does not reproduce the target.
-export async function verify(task, decoder, blob) {
+export async function verify(task, decoder, blob, seconds = task.max_seconds) {
   checkTask(task);
   // Nothing larger than the target can be an improvement worth running.
   if (decoder.length + blob.length > task.target_bytes + 2 ** 20) throw new Rejected("too_large");
   checkLimits(decoder, Math.floor((task.max_memory_mib * 2 ** 20) / PAGE));
-  if (await runDecoder(task, decoder, blob) !== task.target_sha256) {
+  if (await runDecoder(task, decoder, blob, seconds) !== task.target_sha256) {
     throw new Rejected("wrong_output");
   }
   const total = decoder.length + blob.length;
@@ -170,16 +172,19 @@ async function main() {
     console.error(`Node 22.13 or later is needed to run a decoder safely; this is ${process.version}`);
     return 2;
   }
-  let task, decoder, blob;
+  let task, decoder, blob, seconds;
   try {
     const { values } = parseArgs({
-      options: { task: { type: "string" }, decoder: { type: "string" }, blob: { type: "string" } },
+      options: { task: { type: "string" }, decoder: { type: "string" }, blob: { type: "string" },
+        "max-seconds": { type: "string" } },
     });
     if (!values.task || !values.decoder || !values.blob) {
-      throw new TypeError("usage: verify.mjs --task task.json --decoder d.wasm --blob b.bin");
+      throw new TypeError("usage: verify.mjs --task task.json --decoder d.wasm --blob b.bin [--max-seconds N]");
     }
     task = JSON.parse(readFileSync(values.task, "utf8"));
     checkTask(task);
+    seconds = Number(values["max-seconds"] ?? task.max_seconds);
+    if (!Number.isInteger(seconds) || seconds < 1 || seconds > 3600) throw new TypeError("--max-seconds must be 1 to 3600");
     for (const path of [values.decoder, values.blob]) {
       if (statSync(path).size > task.target_bytes + 2 ** 20) throw new Rejected("too_large");
     }
@@ -193,14 +198,22 @@ async function main() {
     console.error(err.message);
     return 2;
   }
+  const started = performance.now();
   try {
-    const verified = await verify(task, decoder, blob);
+    const verified = await verify(task, decoder, blob, seconds);
+    const took = Math.ceil((performance.now() - started) / 1000);
+    if (took > task.max_seconds) {
+      console.error(`This took ${took} s here. The judge allows ${task.max_seconds} s on its own computer.`);
+    }
     const improves = verified.result.saved_bytes > 0;
     console.log(JSON.stringify({ verdict: improves ? "improves" : "no_gain", ...verified }, null, 2));
     return improves ? 0 : 1;
   } catch (err) {
     if (!(err instanceof Rejected)) throw err;
     console.log(JSON.stringify({ verdict: "rejected", reason: err.code }));
+    if (err.code === "timeout") {
+      console.error(`Stopped after ${seconds} s. This computer may only be slow or busy: to check the bytes anyway, run verify.mjs with --max-seconds 900.`);
+    }
     return 1;
   }
 }

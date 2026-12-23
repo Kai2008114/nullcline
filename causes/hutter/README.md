@@ -45,7 +45,7 @@ Task file:
 | `target_sha256`, `target_bytes` | The exact output |
 | `baseline_bytes` | Blob + decoder of the best verified submission, measured the same way |
 | `copies` | How often the part counts in S (1 or 2) |
-| `max_memory_mib`, `max_seconds` | Limits for one run |
+| `max_memory_mib`, `max_seconds` | Limits for one run. The time is measured on the judge's computer; `verify.mjs --max-seconds N` gives a slower one more time and leaves the result and its hash as they are |
 
 `saved_bytes` = (`baseline_bytes` - blob - decoder) x `copies`.
 
