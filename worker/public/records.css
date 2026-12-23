@@ -10,9 +10,24 @@
 .record td.num, .record thead th { overflow-wrap: normal; white-space: nowrap; }
 .record code { font: .9375rem/1.6 ui-monospace, Consolas, monospace; }
 .record pre { background: var(--sheet); padding: 1rem; margin: 0 0 1rem; overflow-x: auto; }
+.record pre.wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
 .record svg { display: block; }
 
+/* Before and after, drawn to scale from zero: the file is a strip, and progress makes it shorter. */
+.record .scale { display: grid; grid-template-columns: max-content max-content minmax(0, 1fr); gap: .5rem 1rem; align-items: center; margin: 1.5rem 0 0; }
+.record .scale > div { display: contents; }
+.record .scale dt, .record .scale .bar { grid-column: auto; }
+.record .scale dd:nth-child(2) { text-align: right; }
+.record .scale .bar { width: 100%; height: 1.25rem; }
+.record .scale + p { margin-top: .75rem; }
+.bar .was { fill: var(--strip); opacity: .45; }
+.bar .now { fill: var(--strip); }
+.bar .gone { fill: none; stroke: var(--goal); stroke-width: 2; }
+.record .share { display: flex; flex-wrap: wrap; gap: .75rem; margin: 0 0 1rem; }
+
 @media (max-width: 44rem) {
+  .record .scale { grid-template-columns: 1fr auto; gap: .1rem 1rem; }
+  .record .scale dd:last-child { grid-column: 1 / -1; margin-bottom: .5rem; }
   .record th[scope="row"] { width: 8rem; }
   .record .entries :is(th, td):nth-child(4) { display: none; } /* the entry page has the file size */
 }

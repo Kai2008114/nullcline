@@ -5,6 +5,7 @@
 
 import { SHARE, WITH_IDEA, ideaUrl } from "./hutter.js";
 import { nowSeconds } from "./http.js";
+import notes from "./notes.js";
 
 const SITE = "https://nullcline.taiwancapex.com";
 const LIVE = "https://nullcline-live.taiwancapex.com";
@@ -287,6 +288,46 @@ ${table([account.runs && row("Simulation runs", bytes(account.runs)), account.re
 ${parts.join("\n")}`);
 }
 
+// Rows of [name, amount], drawn from zero; the last one is the entry. No inline style: the page's
+// policy forbids it, so the lengths are attributes of the SVG.
+function scale(rows, unit) {
+  const widest = Math.max(...rows.map(([, n]) => n));
+  const share = (n) => `${((n / widest) * 100).toFixed(3)}%`;
+  const [before, after] = rows.slice(-2).map(([, n]) => n);
+  return `  <dl class="scale">
+${rows.map(([name, n], i) => {
+    const last = i === rows.length - 1;
+    return `    <div><dt>${name}</dt><dd>${plural(n, unit)}</dd><dd><svg class="bar" aria-hidden="true"><rect class="${last ? "now" : "was"}" width="${share(n)}" height="100%"/>${
+      last ? `<rect class="gone" x="${share(after)}" width="${share(before - after)}" height="100%"/>` : ""}</svg></dd></div>`;
+  }).join("\n")}
+  </dl>
+  <p class="soft">${((1 - after / before) * 100).toFixed(2)}% fewer ${unit}s in this step, outlined at the end of the last bar. Drawn to scale from zero.</p>`;
+}
+
+// What the entry changed, in plain words, if the host has written it down (causes/*/notes.json).
+const changed = (e) => (Object.hasOwn(notes, e.bundle_sha256) ? `  <section>
+    <h2>What changed</h2>
+${notes[e.bundle_sha256].map((text) => `    <p>${escape(text)}</p>`).join("\n")}
+  </section>
+` : "");
+
+// Plain links, because the page runs no script. The name is written without an @, which on X
+// would point at somebody else's account.
+function share(e, what) {
+  const by = isLogin(e.handle) ? `GitHub user ${e.handle}` : `GitHub user ${e.github_id}`;
+  const title = `${what}: ${e.task_id}`;
+  const text = `${title}, by ${by}. Checked by Nullcline, and anyone can run the check again.`;
+  const link = `${SITE}/entry/${e.id}`;
+  const to = (base, values) => escape(`${base}?${new URLSearchParams(values)}`);
+  return `  <section class="no-print">
+    <h2>Share</h2>
+    <p class="share"><a class="button quiet" href="${to("https://x.com/intent/post", { text, url: link })}" rel="nofollow noopener">Post on X</a><a class="button quiet" href="${
+    to("https://news.ycombinator.com/submitlink", { u: link, t: title })}" rel="nofollow noopener">Submit to Hacker News</a></p>
+    <p class="soft">Or copy this:</p>
+    <pre class="wrap"><code>${escape(text)} ${link}</code></pre>
+  </section>`;
+}
+
 // GET /entry/<id>  (an accepted entry; warm-ups stay private)
 export async function entryPage({ url, env }) {
   const path = url.pathname;
@@ -313,7 +354,8 @@ export async function entryPage({ url, env }) {
     `  <p class="kind">Algorithmic improvement</p>
   <h1>${plural(saved, "byte")} smaller</h1>
   <p class="lead"><a href="/u/${e.github_id}">${escape(who)}</a> reduced the task ${escape(e.task_id)} from ${bytes(before)} to ${bytes(e.total_bytes)} bytes. The output is identical, byte for byte.</p>
-  <section>
+${scale([...(before < e.baseline_bytes ? [["Start of the task", e.baseline_bytes]] : []), ["Before", before], ["This entry", e.total_bytes]], "byte")}
+${changed(e)}  <section>
     <h2>Record</h2>
 ${table([
     row("Entry", e.id),
@@ -340,7 +382,8 @@ head -c ${e.decoder_bytes} entry.bundle &gt; decoder.wasm
 tail -c +${e.decoder_bytes + 1} entry.bundle &gt; blob.bin
 node causes/hutter/verify.mjs --task causes/*/tasks/${escape(e.task_id)}.json --decoder decoder.wasm --blob blob.bin</code></pre>
     <p class="soft">The hashes identify the file and the result, not a person. That this account sent the entry is stated only by this page: ${SITE}/entry/${e.id}</p>
-  </section>`);
+  </section>
+${share(e, `${plural(saved, "byte")} smaller`)}`);
 }
 
 const RINGS = { ZT: "-1, 0 and 1", Z: "integers", Q: "rational numbers", Z2: "integers modulo 2" };
@@ -365,7 +408,9 @@ async function schemePage(env, e) {
     `  <p class="kind">Matrix multiplication scheme</p>
   <h1>${what} fewer</h1>
   <p class="lead"><a href="/u/${e.github_id}">${escape(who)}</a> took the task ${escape(e.task_id)} ${change}. The scheme computes the ${format} matrix product exactly.</p>
-  <section>
+${e.rank < e.best_rank ? scale([["Before", e.best_rank], ["This entry", e.rank]], "multiplication")
+    : scale([["Before", e.best_additions], ["This entry", e.additions]], "addition")}
+${changed(e)}  <section>
     <h2>Record</h2>
 ${table([
     row("Entry", e.id),
@@ -390,5 +435,6 @@ ${table([
     <pre><code>curl -o scheme.json "${SITE}/api/hutter/bundle?entry=${e.id}"
 node causes/fmm/verify.mjs --task causes/fmm/tasks/${escape(e.task_id)}.json --scheme scheme.json</code></pre>
     <p class="soft">The hashes identify the file and the result, not a person. That this account sent the entry is stated only by this page: ${SITE}/entry/${e.id}</p>
-  </section>`);
+  </section>
+${share(e, `${what} fewer`)}`);
 }

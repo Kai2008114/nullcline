@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { MAX_EXPAND, MAX_WORK, Rejected, canonicalJson, checkTask, measure, verdictOf, verify } from "../causes/fmm/verify.mjs";
 import { verifyApart } from "../causes/fmm/run-verify.mjs";
 import { naive, perminovFull222, perminovReduced222, perminovReduced223, product, strassen } from "./fmm_fixture.mjs";
+import { FIGURES, STRASSEN } from "../worker/figures.mjs";
 
 const VERIFY = fileURLToPath(new URL("../causes/fmm/verify.mjs", import.meta.url));
 const TASKS = fileURLToPath(new URL("../causes/fmm/tasks/", import.meta.url));
@@ -19,6 +20,12 @@ const task = (over = {}) => ({
 });
 const rejects = (fn, code) => assert.throws(fn, (e) => e instanceof Rejected && e.code === code);
 const clone = (x) => structuredClone(x);
+
+test("the picture on the page shows a correct scheme with 7 multiplications", () => {
+  assert.deepEqual(measure(STRASSEN, "ZT"), measure(strassen(), "ZT"));
+  assert.match(FIGURES.fmm, /M1 = \(A11 \+ A22\) \u00d7 \(B11 \+ B22\)/);
+  assert.match(FIGURES.fmm, /C12 = M3 \+ M5\nC21 = M2 \+ M4\n/);
+});
 
 test("accepts Strassen and counts its 18 additions", () => {
   assert.deepEqual(measure(strassen(), "ZT"),

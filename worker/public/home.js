@@ -1,6 +1,8 @@
 import {
-  $, badge, bytes, causeState, compact, el, everyMinute, getCause, getHutter, getJson, judgeLate, mainTask, mb, savedBytes, when,
+  $, badge, bytes, causeState, compact, el, everyMinute, getCause, getHutter, getJson, judgeLate, mainTask, mb, now, savedBytes, when,
 } from "/common.js";
+import { causeMove, hutterMove, showMove, simMove } from "/next.js";
+import { recommend } from "/hutter/tracks.js";
 
 const loaded = { hutter: false, summary: false };
 
@@ -68,7 +70,12 @@ async function loadHutter(site) {
       $("hutter-best").textContent = `${bytes(task.best_bytes)} bytes`;
       $("hutter-saved").textContent = `${bytes(savedBytes(task))} bytes`;
     }
-    badge($("hutter-badge"), (await site)?.open ? "Live" : "Staging");
+    const about = await site;
+    badge($("hutter-badge"), about?.open ? "Live" : "Staging");
+    if (task && about) {
+      const history = data.history.filter((h) => h.task_id === task.id);
+      showMove($("next-hutter"), hutterMove(recommend(task, history, Date.parse(about.opened) / 1000, now()), about.open));
+    }
   } catch {
     if (!loaded.hutter) badge($("hutter-badge"), "Offline");
   }
@@ -99,6 +106,7 @@ async function loadSummary() {
     const sum = (name) => grid.reduce((n, p) => n + p[name], 0);
     const verified = sum("verified"), total = sum("total"), waiting = sum("waiting");
     loaded.summary = true;
+    showMove($("next-sim"), simMove(summary.progress));
     $("sim-cells").textContent = `${bytes(verified)} / ${bytes(total)} cells verified`
       + (waiting ? `, ${bytes(waiting)} waiting for a match` : "");
     $("sim-fill").style.width = `${total ? (verified / total) * 100 : 0}%`;
@@ -134,6 +142,7 @@ async function loadCause(cell) {
     const { cause, tasks, entries } = await getCause(slug);
     cell.textContent = toBeat(tasks);
     badge(state, causeState(cause));
+    if (slug === "fmm") showMove($("next-fmm"), causeState(cause) === "Live" ? causeMove(tasks) : "");
     feeds.set(slug, entries);
     drawActivity(false);
   } catch {

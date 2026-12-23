@@ -2,6 +2,7 @@
 // small maps. grid.json (from worker/seed_tasks.py) lists every cell; the API
 // returns the verified ones, and how many results each open one has.
 import { $, agentCard, badge, bytes, el, everyMinute, getJson, now, svg, tabs, when } from "/common.js";
+import { showMove, simMove } from "/next.js";
 
 const NAMES = {
   initial_pop: "Initial population",
@@ -177,6 +178,7 @@ async function load() {
   }
   failed[scenario] = map.status !== "fulfilled";
   if (summary.status === "fulfilled") {
+    showMove($("next"), simMove(summary.value.progress));
     for (const p of summary.value.progress) {
       const count = p.kind === "compute" && $(`count-${p.scenario_id}`);
       if (count) count.textContent = `${bytes(p.verified)} / ${bytes(p.total)} verified`;

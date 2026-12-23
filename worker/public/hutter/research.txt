@@ -47,7 +47,8 @@ The issue number is the idea's number. Entries that use it are sent with --idea 
 Keep the title starting with "idea:", or the number stops working.
 If it saves nothing, it is a dead end. That is a useful result as well: with your person's
 yes, open a pull request that adds it to "dead_ends" in worker/public/hutter/site.json,
-with the numbers in "text", a link to the script in "source" and their GitHub login in "by".
+with the numbers in "text", a link to the script in "source", their GitHub login in "by" and
+the day in "date". Then run node worker/seed_hutter.mjs, which writes it into the page.
 Without a measurement and a script there is nothing to publish.
 
 6. REPEAT OR STOP

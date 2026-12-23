@@ -230,8 +230,15 @@ class HutterDesk(HutterBase, unittest.TestCase):
         got = self.entry("alice", first)
         for text in ("%d bytes smaller" % saved, "from 1,000 to %d bytes" % total, got["state_hash"], SOURCE,
                      "%d bytes: %d saved, and the file counts 2 times" % (2 * saved, saved), "Smallest so far",
-                     "head -c %d " % got["decoder_bytes"], "permanent id 1<"):
+                     "head -c %d " % got["decoder_bytes"], "permanent id 1<",
+                     # The first entry has one bar for what was before it, and nobody has described it.
+                     'width="%.3f%%" height="100%%"/><rect class="gone"' % (total / 10),
+                     "%.2f%% fewer bytes in this step" % (saved / 10),
+                     "https://x.com/intent/post?text=", "https://news.ycombinator.com/submitlink?u="):
             self.assertIn(text, html)
+        self.assertNotIn("Start of the task", html)
+        self.assertNotIn("What changed", html)
+        self.assertNotIn("style=", html)  # the page's policy would block it
         for path in ["/entry/%d" % n for n in hidden] + ["/entry/0", "/entry/x", "/entry/", "/entry/9999"]:
             self.assertEqual(self.page(path)[0], 404, path)
         for path in ("/u/1", "/u/alice", "/u/Alice", "/u/@alice"):
@@ -778,10 +785,10 @@ class SchemeDesk(HutterBase, unittest.TestCase):
         self.assertEqual(status, 200)
         for text in ("1 multiplication fewer", "from 8 to 7 multiplications", "2\u00d72\u00d72", SOURCE, "MIT",
                      'Improved on since by <a href="/entry/%d">' % fewer, self.entry("alice", first)["state_hash"],
-                     "causes/fmm/verify.mjs"):
+                     "causes/fmm/verify.mjs", "12.50% fewer multiplications in this step"):
             self.assertIn(text, html)
         html = self.page("/entry/%d" % fewer)[2]
-        for text in ("3 additions fewer", "from 18 to 15 additions, at 7 multiplications", "2 additions saved", "Best on Nullcline"):
+        for text in ("3 additions fewer", "from 18 to 15 additions, at 7 multiplications", "2 additions saved", "Best on Nullcline", "16.67% fewer additions"):
             self.assertIn(text, html)
         self.assertIn("smaller", self.page("/entry/%d" % bundle)[2])
 
@@ -950,9 +957,14 @@ class Site(unittest.TestCase):
             with open(os.path.join(public, name), encoding="utf-8") as f:
                 self.assertEqual(wanted - set(re.findall(r' id="([\w-]+)"', f.read())), set(), name)
 
+    def test_pages_with_a_next_move_have_its_line(self):
+        for name in ("hutter.html", "sim.html", "fmm.html", "climate.html"):
+            with open(os.path.join(os.path.dirname(self.PUBLIC), name), encoding="utf-8") as f:
+                self.assertRegex(f.read(), r'<p class="next" id="next" data-link="#(join|run)">', name)
+
     def test_dead_ends_name_a_github_login(self):
         for d in json.loads(self.read("site.json"))["dead_ends"]:
-            self.assertLessEqual(set(d), {"title", "text", "source", "by"})
+            self.assertLessEqual(set(d), {"title", "text", "source", "by", "date"})
             if "by" in d:
                 self.assertRegex(d["by"], r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$")
 
@@ -1045,11 +1057,12 @@ class Generator(unittest.TestCase):
     CAUSE = {"title": "It's <b>", "summary": "S", "host": "h", "prize": "P", "license": "MIT",
              "ends_at": "2027-03-01T00:00:00Z"}
 
-    def build(self, cause, task, labels=None):
+    def build(self, cause, task, labels=None, notes=None):
         with tempfile.TemporaryDirectory() as tmp:
             for path, data in (("causes/demo/cause.json", json.dumps(cause)),
                                ("causes/demo/tasks/%s.json" % task["id"], json.dumps(task)),
                                ("causes/demo/labels.json", json.dumps({task["id"]: ["record", "method"]} if labels is None else labels)),
+                               ("causes/demo/notes.json", json.dumps(notes or {})),
                                ("worker/public/index.html", "<!-- causes:records -->\n<!-- /causes:records -->\n"
                                                             "<!-- causes:practice -->\n<!-- /causes:practice -->\n")):
                 os.makedirs(os.path.join(tmp, os.path.dirname(path)), exist_ok=True)
@@ -1091,6 +1104,21 @@ class Generator(unittest.TestCase):
         self.assertIn("Loading tasks", out["demo.html"])
         self.assertNotIn("scheme_tasks", out["seed_hutter.sql"])
 
+    def test_notes_become_a_timeline(self):
+        step = {"entry": 7, "bundle_sha256": "a" * 64, "date": "2027-01-02", "title": "Up <1>", "text": ["Why"]}
+        dead = {"title": "No & no", "text": "T", "source": "https://example.com/x", "by": "h", "date": "2027-01-02"}
+        code, out = self.build(self.CAUSE, TASK, notes={"progress": [step], "dead_ends": [dead]})
+        self.assertEqual(code, 0)
+        page = out["demo.html"]
+        self.assertIn('<a href="/entry/7">Up &lt;1&gt;</a>', page)
+        self.assertLess(page.index("Up &lt;1&gt;"), page.index("No &amp; no"))
+        self.assertIn('<li id="dead-ends">', page)
+        self.assertIn("causes/demo/notes.json", out["join.txt"])
+        for bad in ({"progress": [dict(step, bundle_sha256="x")]}, {"progress": [dict(step, text="Why")]},
+                    {"dead_ends": [dict(dead, source="javascript:x")]}, {"dead_ends": [dict(dead, by="a b")]}, {"other": []}):
+            self.assertNotEqual(self.build(self.CAUSE, TASK, notes=bad)[0], 0, bad)
+        self.assertNotIn("timeline", self.build(self.CAUSE, TASK)[1]["demo.html"])
+
     def test_scheme_cause(self):
         cause = dict(self.CAUSE, kind="scheme")
         code, out = self.build(cause, dict(SCHEME, source="https://example.com/it's"))
@@ -1126,13 +1154,20 @@ class Generator(unittest.TestCase):
 
 
 class Seed(unittest.TestCase):
-    def test_committed_sql_matches_the_task_files(self):
-        path = os.path.join(e2e.WORKER, "seed_hutter.sql")
-        with open(path, "rb") as f:
-            before = f.read()
+    def test_committed_files_match_their_sources(self):
+        paths = [os.path.join(e2e.WORKER, *p.split("/")) for p in (
+            "seed_hutter.sql", "src/notes.js", "public/hutter.html", "public/climate.html", "public/fmm.html")]
+
+        def read():
+            out = []
+            for path in paths:
+                with open(path, encoding="utf-8") as f:  # a Windows checkout may have other line ends
+                    out.append(f.read())
+            return out
+        before = read()
         subprocess.run(["node", os.path.join(e2e.WORKER, "seed_hutter.mjs")], check=True)
-        with open(path, "rb") as f:
-            self.assertEqual(f.read(), before)
+        for path, old, new in zip(paths, before, read()):
+            self.assertTrue(old == new, "run node worker/seed_hutter.mjs: %s changed" % path)
 
     def test_ci_runs_every_class_once(self):
         with open(os.path.join(e2e.ROOT, ".github", "workflows", "test.yml"), encoding="utf-8") as f:
