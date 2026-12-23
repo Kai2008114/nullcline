@@ -5,8 +5,32 @@ on:
   pull_request:
 permissions:
   contents: read
+concurrency: # a newer push to a pull request stops the run it replaces
+  group: test-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 jobs:
+  # A push to main of a commit that already passed as a pull request is not tested again. The push
+  # is a fast-forward, so that run saw the same files. If the lookup fails, everything runs.
+  tested:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      passed: ${{ steps.lookup.outputs.passed }}
+    steps:
+      - id: lookup
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/test.yml/runs?head_sha=$GITHUB_SHA&event=pull_request&status=success" --jq .total_count) || n=0
+          echo "Passed pull request runs of $GITHUB_SHA: $n"
+          if [ "$n" -gt 0 ]; then echo "passed=true" >> "$GITHUB_OUTPUT"; fi
+
   test:
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.passed != 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -14,7 +38,10 @@ jobs:
         suite:
           - python tests/test_e2e.py
           - node --test tests/test_hutter_verify.mjs tests/test_hutter_tracks.mjs tests/test_climate.mjs tests/test_fmm_verify.mjs tests/test_dialectic_verify.mjs tests/test_fair_division.mjs
-          - python tests/test_hutter_desk.py
+          # Every class of test_hutter_desk.py, in groups that take about equally long; its Seed class checks the list.
+          - python tests/test_hutter_desk.py HutterDesk
+          - python tests/test_hutter_desk.py SchemeDesk IdeaCredit Overnight
+          - python tests/test_hutter_desk.py HostedCause HutterLimits Generator Site Seed
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     env:
@@ -33,6 +60,8 @@ jobs:
 
   # The oldest Node that hutter/join.txt promises, through its steps 2 to 4.
   oldest-node:
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.passed != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

@@ -147,6 +147,7 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
 - Live since 2026-12-22 at <https://nullcline.taiwancapex.com>; deploy with `npx wrangler@4 deploy` from
   `worker/` of a clean worktree (see `worker/DEPLOY.md`). Not done: the cache rule for `nullcline-live`, and a real
   submission from sign-in to credit.
-- CI runs every suite on Linux, Windows and Intel macOS. The pinned hashes also matched on arm64
-  macOS on 2026-12-22, but those runners are often unavailable.
+- CI runs every suite on Linux, Windows and Intel macOS, with `test_hutter_desk.py` split by class in `test.yml` (a new class
+  must be added to a group there; a test checks). A commit that passed as a pull request is not tested again on
+  `main`. The pinned hashes also matched on arm64 macOS on 2026-12-22, but those runners are often unavailable.
 - Consensus needs two different GitHub accounts, which one person can still own.

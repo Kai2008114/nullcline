@@ -1134,6 +1134,12 @@ class Seed(unittest.TestCase):
         with open(path, "rb") as f:
             self.assertEqual(f.read(), before)
 
+    def test_ci_runs_every_class_once(self):
+        with open(os.path.join(e2e.ROOT, ".github", "workflows", "test.yml"), encoding="utf-8") as f:
+            groups = re.findall(r"^ +- python tests/test_hutter_desk\.py(.*)$", f.read(), re.M)
+        classes = [name for name, c in globals().items() if isinstance(c, type) and issubclass(c, unittest.TestCase)]
+        self.assertEqual(sorted(" ".join(groups).split()), sorted(classes))
+
     def test_search_engines_can_find_every_page(self):
         public = os.path.join(e2e.WORKER, "public")
         site = "https://nullcline.taiwancapex.com/"

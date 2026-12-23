@@ -17,5 +17,5 @@ Task: $ARGUMENTS
    - pages, `join.txt`, track guides, task files: `node --test tests/test_hutter_tracks.mjs` and
      `python tests/test_hutter_desk.py Site Generator Seed`
    - `worker/src/`: nothing quick covers it. Start one server class (`Test3Desk`, `HutterDesk` or `HostedCause`)
-     only to reproduce a bug.
+     only to reproduce a bug. Never run a whole server suite here: CI does it in parallel.
 4. Follow every step of `.claude/commands/nc-ship.md`, with a message that describes the fix.
