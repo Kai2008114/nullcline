@@ -30,6 +30,7 @@ not forecasts about Mars settlers or real oceans.**
 | `causes/hutter/` | Hutter Prize cause: verifier, judge and tasks for lossless repacking |
 | `causes/fmm/` | Fast matrix multiplication cause: verifier and tasks |
 | `worker/public/old-blue/engine.js`, `cli/old_blue.mjs` | Old Blue: how often a population with few founders lasts. A finished map that anyone can compute again |
+| `worker/public/candidates/check.js`, `cli/candidates.mjs` | Five candidate problems with exact checks. They take no entries yet |
 | `worker/public/world/engine.js`, `cli/world.mjs` | The open world: a fictional planet that goes on by one epoch at a time, and the tool to try a design for it. A trial. `/world` can also be played without a terminal: copy a prompt into any AI chat, paste the answer, try it in the browser and send it |
 | `tests/test_e2e.py` | End-to-end tests against a local Worker |
 
