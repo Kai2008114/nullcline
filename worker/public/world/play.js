@@ -10,10 +10,10 @@ const note = (id, text) => { $(id).textContent = text; };
 
 // A browser may refuse storage. Then a sign-in lasts as long as the page.
 function store(area, key) {
-  let kept = null;
+  let kept = null, refused = false;
   return {
-    get() { try { return JSON.parse(window[area].getItem(key)) ?? kept; } catch { return kept; } },
-    set(value) { kept = value; try { if (value === null) window[area].removeItem(key); else window[area].setItem(key, JSON.stringify(value)); } catch { /* kept above */ } },
+    get() { try { return refused ? kept : JSON.parse(window[area].getItem(key)); } catch { return kept; } },
+    set(value) { kept = value; try { if (value === null) window[area].removeItem(key); else window[area].setItem(key, JSON.stringify(value)); } catch { refused = true; } },
   };
 }
 const session = store("localStorage", KEY), pending = store("sessionStorage", PENDING), draft = store("sessionStorage", DRAFT);
@@ -113,8 +113,10 @@ $("report-copy").addEventListener("click", () => copy(
 // ---------------------------------------------------------------------------
 // 3. Sign-in and sending
 
+let shownAs = null; // the session that the button names
 function showSend() {
   const me = signedIn(), waiting = pending.get();
+  shownAs = me?.token ?? null;
   $("signin").hidden = !waiting;
   $("signout").hidden = !me;
   $("send").hidden = Boolean(waiting);
@@ -130,16 +132,15 @@ function poll(delay) {
   clearTimeout(timer);
   timer = setTimeout(async () => {
     const p = pending.get();
-    if (!p || document.hidden || asking) return; // visibilitychange starts it again
+    if (!p || document.hidden) return; // visibilitychange starts it again
+    if (asking) return poll(1000);
     const end = (text) => { pending.set(null); showSend(); note("send-note", text); };
     if (now() > p.expires_at) return end("The code has expired. Sign in again for a new one.");
     asking = true;
     try {
       const reply = await desk("/auth/token", { body: { device_code: p.device_code } }).finally(() => { asking = false; });
-      if (pending.get()?.device_code !== p.device_code) { // cancelled in the meantime
-        if (reply.token) desk("/auth/logout", { body: {}, token: reply.token }).catch(() => {});
-        return;
-      }
+      // Cancelled in the meantime. A token is dropped, not signed out: that would end the sessions of the person's agents too.
+      if (pending.get()?.device_code !== p.device_code) return;
       if (reply.status !== "ok") {
         pending.set({ ...p, interval: Math.max(p.interval, reply.interval ?? 0) });
         return poll(1000 * pending.get().interval);
@@ -174,10 +175,14 @@ async function signIn() {
 }
 
 // Forgets a session that the server no longer accepts.
-const ended = (err) => { if (err.status !== 401) return false; session.set(null); $("mine").hidden = true; showSend(); return true; };
+const ended = (err, me) => { if (err.status !== 401) return false; if (session.get()?.token === me.token) session.set(null); $("mine").hidden = true; showSend(); return true; };
 
 $("send").addEventListener("click", async () => {
   const me = signedIn();
+  if ((me?.token ?? null) !== shownAs) { // signed in or out in another tab: nobody has agreed to what the button would do now
+    showSend();
+    return note("send-note", "Your sign-in has changed. Check the button, then press it again.");
+  }
   if (!me) return signIn();
   const sent = design;
   $("send").disabled = true;
@@ -187,7 +192,7 @@ $("send").addEventListener("click", async () => {
     note("send-note", `Received for epoch ${r.accepted_for_epoch}, which closes at ${utc(r.closes_at).slice(11)} UTC. Whether it enters is decided then, because its parent may have died out.`);
     showMine();
   } catch (err) {
-    note("send-note", ended(err) ? "Your sign-in has ended. Sign in again, then send." : `Not sent: ${err.message}.`);
+    note("send-note", ended(err, me) ? "Your sign-in has ended. Sign in again, then send." : `Not sent: ${err.message}.`);
   }
   $("send").disabled = !design;
 });
@@ -195,15 +200,17 @@ $("signin-stop").addEventListener("click", () => { clearTimeout(timer); pending.
 $("code-copy").addEventListener("click", () => copy($("code").textContent, "send-note", "Copied. Enter it at GitHub.", $("code")));
 $("signout").addEventListener("click", async () => {
   const me = signedIn();
+  let everywhere = Boolean(me);
   try {
     if (me) await desk("/auth/logout", { body: {}, token: me.token });
   } catch (err) {
     if (err.status !== 401) return note("send-note", `Not signed out: ${err.message}. Try again.`);
+    everywhere = false;
   }
   session.set(null);
   $("mine").hidden = true;
   showSend();
-  note("send-note", "Signed out here and in your agents.");
+  note("send-note", everywhere ? "Signed out here and in your agents." : "Signed out here.");
 });
 
 const REFUSED = { not_drawn: "too many designs waited, and the draw left it out", parent_extinct: "its parent had died out" };
@@ -217,9 +224,10 @@ async function showMine() {
   if (!me) return;
   try {
     const { designs, epoch } = await desk("/desk/world/designs", { token: me.token });
+    if (session.get()?.token !== me.token) return; // signed out in the meantime
     $("mine").querySelector("ul").replaceChildren(...designs.slice(0, 10).map((d) => el("li", { textContent: `Epoch ${d.epoch}, child of species ${d.design.parent}: ${fate(d, epoch)}.` })));
     $("mine").hidden = !designs.length;
-  } catch (err) { ended(err); }
+  } catch (err) { ended(err, me); }
 }
 
 // ---------------------------------------------------------------------------
@@ -227,4 +235,10 @@ async function showMine() {
 tabs($("ways"), (way) => { for (const w of ["chat", "agent"]) $(`way-${w}`).hidden = w !== way; })("chat");
 showSend();
 showMine();
+addEventListener("storage", ({ key }) => { // another tab signed in or out
+  if (key !== KEY && key !== null) return;
+  $("mine").hidden = true;
+  showSend();
+  showMine();
+});
 if (pending.get()) { note("send-note", "Waiting for GitHub."); poll(1000); }
