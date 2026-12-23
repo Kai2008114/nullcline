@@ -93,12 +93,13 @@ test("command line: --max-seconds replaces the limit and leaves the hash alone",
     assert.equal(longer.status, 0);
     assert.equal(longer.stdout, plain.stdout);
 
-    // A limit under the task's own shows that the option is the one that counts.
+    // Longer than the task allows, and still an end.
     const started = Date.now();
-    const stopped = run(task, decoder({ code: [0x03, 0x40, 0x0c, 0, 0x0b, ...PTR] }), "--max-seconds", "1");
-    assert.ok(Date.now() - started < 10_000);
+    const stopped = run({ ...task, max_seconds: 1 }, decoder({ code: [0x03, 0x40, 0x0c, 0, 0x0b, ...PTR] }), "--max-seconds", "3");
+    const took = Date.now() - started;
+    assert.ok(took >= 3000 && took < 15_000, `${took} ms`);
     assert.deepEqual(JSON.parse(stopped.stdout), { verdict: "rejected", reason: "timeout" });
-    assert.match(stopped.stderr, /Stopped after 1 s.*--max-seconds/);
+    assert.match(stopped.stderr, /Stopped after 3 s.*--max-seconds/);
 
     for (const bad of ["0", "1.5", "soon", "3601"]) assert.equal(run(task, decoder(), "--max-seconds", bad).status, 2, bad);
   } finally {
