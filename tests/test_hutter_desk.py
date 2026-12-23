@@ -1100,6 +1100,8 @@ class Site(unittest.TestCase):
             if name == "privacy.html":  # no cause, so it has no card and no place in the menu
                 continue
             self.assertEqual(header.count("aria-current="), 1, name)
+            if name == "how-many-founders.html":  # an article: it has no state of its own and no guide for an agent
+                continue
             self.assertIn('<p class="badge" id="state">', html, name)
             # common.js builds the card from this address, so the guide has to exist.
             guide = re.search(r'id="agent" data-guide="https://nullcline\.taiwancapex\.com/([\w/-]+\.txt)"', html)

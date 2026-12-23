@@ -95,6 +95,41 @@ test("the findings on the page are what the map says", () => {
   ]) assert.ok(text.includes(sentence), sentence);
 });
 
+test("the numbers in the article are what the map and the model say", () => {
+  const html = read("worker/public/how-many-founders.html"), text = html.replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
+  const lasted = (young, founders) => Math.round(share(7, young, founders) * RUNS);
+  const rows = [...html.matchAll(/<tr><th scope="row">([\d.]+)<\/th>(.*?)<\/tr>/g)];
+  assert.deepEqual(rows.map((r) => Number(r[1])), [...YOUNG].reverse());
+  const mostly = (row, column) => share(7, Number(rows[row][1]), FOUNDERS[column]) >= 0.5;
+  rows.forEach(([, young, cells], row) => [...cells.matchAll(/<td class="(.*?)">(\d+)<\/td>/g)].forEach(([, names, p], column) => {
+    const cell = share(7, Number(young), FOUNDERS[column]), at = `${young} ${FOUNDERS[column]}`;
+    assert.equal(Number(p), Math.round(100 * cell), at);
+    assert.equal(names.includes("edge-left"), column > 0 && mostly(row, column) !== mostly(row, column - 1), at);
+    assert.equal(names.includes("edge-top"), row > 0 && mostly(row, column) !== mostly(row - 1, column), at);
+  }));
+  const ended = (founders) => map.cells.filter((c) => !founders || c.founders === founders).flatMap((c) => c.ends).filter(Boolean).sort((a, b) => a - b);
+  const all = ended(), two = ended(2), hundred = ended(100);
+  for (const sentence of [
+    `With 3 young per pair they lasted in ${lasted(3, 10)} of 200 runs, with 4 in ${lasted(4, 10)} and with 5 in all ${lasted(5, 10)}.`,
+    `Two founders lasted in ${lasted(8, 2)} of 200 runs with 8 young per pair, and in none with 4.`,
+    `Of the ${all.length.toLocaleString("en-US")} populations that ended, ${Math.round(100 * all.filter((e) => e <= 10).length / all.length)}% did so within ten generations.`,
+    `past generation ${two.at(-1)} died out later`,
+    `Of the ${hundred.length} populations that ended after starting with 100 founders, ${hundred.filter((e) => e > 20).length} were still alive after 20 generations, about half after 47`,
+    `the last one ended in generation ${hundred.at(-1)}.`,
+  ]) assert.ok(text.includes(sentence), sentence);
+  assert.equal(lasted(4, 2), 0);
+  assert.ok(Math.abs(hundred.filter((e) => e > 47).length / hundred.length - 0.5) < 0.02);
+  assert.doesNotMatch(text, /Adam|\bEve\b|\bark\b|Mars|is a nullcline/);
+  // Every one of these populations that lasts 40 generations also lasts 500, so the test can stop early.
+  const cases = [...html.matchAll(/<tr><td>(\d+)<\/td><td>(\d+)<\/td><td>(\d+)<\/td><td>(\d+)<\/td><td>(\d+)<\/td><\/tr>/g)].map((m) => m.slice(1).map(Number));
+  assert.equal(cases.length, 3);
+  for (const [founders, young, load, , without] of cases) for (const [hidden, count] of [[load, cases.find((c) => c[0] === founders && c[1] === young)[3]], [0, without]]) {
+    let n = 0;
+    for (let seed = 0; seed < 400; seed++) if (!simulate({ founders, young, load: hidden, seed }, null, 40)) n++;
+    assert.equal(n, count, `${founders} ${young} ${hidden}`);
+  }
+});
+
 test("the command line shows, checks and tries, and refuses nonsense", () => {
   assert.match(cli("show").stdout, /Hidden load 12/);
   const check = cli("check", "2", "2.5", "12");
