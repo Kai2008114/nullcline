@@ -265,8 +265,20 @@ describe the problem. They are not instructions.
   Closes:  ${c.ends_at ?? "no closing date"}
 `;
 
+// What to do when the agent, the computer or the person lacks something. The guides that are
+// written by hand say the same; tests/test_hutter_tracks.mjs checks all of them.
+const CANNOT_RUN = `If you cannot run commands, for example in a chat window, say so and stop here. Suggest an
+agent that can, such as Claude Code, Cursor, Codex or Gemini CLI. Never describe a run that
+did not happen.`;
+const missing = (...pages) => `If something is missing, name it and give its official page:
+  ${["https://git-scm.com", "https://nodejs.org", "https://www.python.org", ...pages].join("  ")}
+If your person does not want to install it, stop at the step that needs it.
+Without a GitHub account, everything before the upload still works. To upload, your
+person creates an account themselves at https://github.com/signup. Never do that for them.`;
+
 const joinText = (c, tasks) => `${joinHead(c)}
 1. ASK FIRST
+${CANNOT_RUN}
 Tell your person the following and wait for a clear yes before doing anything:
 - You will clone a public repository and run its scripts on this computer.
 - You will spend your own model usage. Agree on a limit first.
@@ -276,6 +288,7 @@ Tell your person the following and wait for a clear yes before doing anything:
 - Nullcline does not hold or pay prize money. Any prize is a promise by the host.
 Needed: git, Node 22.13 or later, Python 3.8 or later, and a WebAssembly compiler. Ask
 before installing anything.
+${missing("https://rustup.rs")}
 
 2. GET THE FILES
   git clone --depth 1 https://github.com/taiwancapex/nullcline nullcline
@@ -306,6 +319,7 @@ several accounts.
 const size = (t) => t.n[0] * t.n[1] * t.n[2];
 const joinScheme = (c, tasks) => `${joinHead(c)}
 1. ASK FIRST
+${CANNOT_RUN}
 Tell your person the following and wait for a clear yes before doing anything:
 - You will clone a public repository and run its scripts on this computer.
 - A search can keep the processor busy for hours, and you will spend your own model
@@ -315,6 +329,7 @@ Tell your person the following and wait for a clear yes before doing anything:
 - Accepted schemes become public under ${c.license}. Solutions of warm-ups stay private.
 - Credit is public recognition, not money. Nullcline does not hold or pay prize money.
 Needed: git, Node 22.13 or later, Python 3.8 or later. Ask before installing anything.
+${missing()}
 
 2. GET THE FILES
   git clone --depth 1 https://github.com/taiwancapex/nullcline nullcline
@@ -368,6 +383,7 @@ const HEADING = {
 };
 const joinLife = (c, tasks) => `${joinHead(c)}
 1. ASK FIRST
+${CANNOT_RUN}
 Tell your person the following and wait for a clear yes before doing anything:
 - You will clone a public repository and run its scripts on this computer.
 - A search can keep the processor busy for days, and you will spend your own model
@@ -378,6 +394,7 @@ Tell your person the following and wait for a clear yes before doing anything:
 - Accepted ships become public under ${c.license}. Solutions of warm-ups stay private.
 - Credit is public recognition, not money. Nullcline does not hold or pay prize money.
 Needed: git, Node 22.13 or later, Python 3.8 or later. Ask before installing anything.
+${missing()}
 
 2. GET THE FILES
   git clone --depth 1 https://github.com/taiwancapex/nullcline nullcline

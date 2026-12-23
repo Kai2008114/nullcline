@@ -176,6 +176,7 @@ const AGENTS = [
 ];
 export function agentCard(box, commands) {
   const all = commands ? [["Terminal", "Run these in a terminal.", () => commands, "your terminal"], ...AGENTS] : AGENTS;
+  const chat = box.dataset.chat ?? "A plain chat window will not work.";
   let guide = box.dataset.guide, agent = all[0], timer;
   const list = el("div", { className: "tabs" }, ...all.map(([name]) => {
     const tab = el("button", { type: "button", textContent: name });
@@ -201,7 +202,7 @@ export function agentCard(box, commands) {
   };
   const draw = () => {
     const [before, after] = agent[2](`Read ${guide} and follow it.`).split(guide);
-    where.textContent = agent[1];
+    where.textContent = agent[1] + (AGENTS.includes(agent) ? ` ${chat}` : "");
     // The text of the link is the address itself, so the whole line can still be copied.
     code.replaceChildren(before, ...(after === undefined ? [] : [el("a", { href: new URL(guide).pathname, textContent: guide }), after]));
     reset();

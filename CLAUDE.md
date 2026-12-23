@@ -124,6 +124,8 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
   deleted, so their total lives in `lab_counters`. `accounts` also holds idea authors who never signed in.
 - Dialectic results never say which side is right, and valid entries earn no credit: shallow arguments pass every check.
   A topic file's hash is in every collision id, so changing one breaks `examples/` and all deeper entries.
+- Step 1 of every `join.txt` says what to do without a terminal, a tool or a GitHub account. Hosted causes get that text from
+  `worker/seed_hutter.mjs`, the other guides have it by hand; a test checks all of them.
 - A published task file never changes; make a new id, then run `node worker/seed_hutter.mjs`.
 - The handle always comes from the session token. A client-supplied `handle` is only
   compared against it.

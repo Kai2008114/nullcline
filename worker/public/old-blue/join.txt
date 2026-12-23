@@ -4,11 +4,19 @@ Old Blue asks how many founders an animal population needs to last 500 generatio
 simulation with illustrative constants. There is no sign-in, no score and nothing to send.
 
 1. ASK FIRST
+If you cannot run commands, for example in a chat window, say so and stop here. Suggest an
+agent that can, such as Claude Code, Cursor, Codex or Gemini CLI. Never describe a run that
+did not happen.
 Tell your person the following and wait for a clear yes before doing anything:
 - You will clone a public repository and run its scripts on this computer.
 - They use up to 4 processor cores, for some seconds to about a minute per command. Only the
   command "map" takes longer, 15 minutes or more, and it is not needed.
 Needed: git and Node 22.13 or later. Ask before installing anything.
+If something is missing, name it and give its official page:
+  https://git-scm.com  https://nodejs.org
+If your person does not want to install it, stop at the step that needs it.
+No GitHub account is needed, except to open an issue. For that, your person creates
+an account themselves at https://github.com/signup. Never do that for them.
 
 2. READ THE MAP
   git clone https://github.com/taiwancapex/nullcline nullcline

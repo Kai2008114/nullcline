@@ -1,6 +1,6 @@
 // Which track the Hutter page suggests, and that every track has its guide.
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { causeMove, hutterMove, simMove } from "../worker/public/next.js";
 import { TRACKS, recommend } from "../worker/public/hutter/tracks.js";
@@ -48,6 +48,20 @@ test("each track has a guide that asks first and quotes real files", () => {
     for (const [path] of guide.matchAll(/(?<![\w./-])(?:causes|cli|tests|worker)\/[\w./-]*\w/g)) {
       assert.ok(existsSync(new URL(`../${path}`, import.meta.url)), `${id}.txt names ${path}`);
     }
+  }
+});
+
+test("every join.txt says what to do without a terminal, a tool or a GitHub account", () => {
+  const dir = new URL("../worker/public/", import.meta.url);
+  const guides = readdirSync(dir).map((name) => new URL(`${name}/join.txt`, dir)).filter((url) => existsSync(url));
+  assert.ok(guides.length >= 8);
+  for (const url of guides) {
+    const first = readFileSync(url, "utf8").replaceAll("\r\n", "\n").split("\n1. ASK FIRST\n")[1].split("\n\n2. ")[0];
+    assert.match(first, /^If you cannot run commands, .* say so and stop here\./, url.pathname);
+    assert.match(first, /Never\s+describe a run that\s+did not happen/, url.pathname);
+    assert.match(first, /If something is missing, name it and give its official page:\n  https:/, url.pathname);
+    assert.match(first, /GitHub account/, url.pathname);
+    assert.match(first, /https:\/\/github\.com\/signup\. Never do that for them\./, url.pathname);
   }
 });
 
