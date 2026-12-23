@@ -19,10 +19,19 @@ export class NoShip extends Error {
   }
 }
 
-// RLE as Golly writes it. Comments and the line "x = ..." are skipped: the rule is always B3/S23.
+const LIFE = /^(b3\/s23|s23\/b3|23\/3|life)$/i;
+
+// RLE as Golly writes it. Outside of comments only plain ASCII counts, so that every way of decoding
+// the file gives the same ship, and whatever Golly would read as something else is turned away.
 export function parseRle(text) {
-  const cells = new Set();
-  const body = String(text).split("\n").filter((l) => !/^\s*(#|x\s*=)/.test(l)).join("").replace(/\s/g, "");
+  const cells = new Set(), lines = [];
+  for (const line of String(text).split("\n")) {
+    if (/^[ \t]*#/.test(line)) continue;
+    if (!/^[ \t]*x[ \t]*=/.test(line)) { lines.push(line); continue; }
+    const rule = /rule[ \t]*=[ \t]*([^ \t\r,]*)/i.exec(line);
+    if (rule && !LIFE.test(rule[1])) throw new NoShip("other_rule", "the file names a rule other than B3/S23");
+  }
+  const body = lines.join("").replace(/[ \t\r]/g, "");
   let x = 0, y = 0, count = "";
   for (let i = 0; i < body.length; i++) {
     const c = body[i];
@@ -30,6 +39,7 @@ export function parseRle(text) {
     if (c === "!" && !count) break; // the end; whatever follows is a comment
     if (c !== "b" && c !== "o" && c !== "$") throw new NoShip("bad_rle", "this is not an RLE pattern with two states");
     const n = count === "" ? 1 : Number(count);
+    if (!n) throw new NoShip("bad_rle", "a number in the pattern is zero");
     count = "";
     if (c === "$") { y += n; x = 0; } else if (c === "b") x += n;
     if (x > MAX_SIDE || y > MAX_SIDE || n > MAX_SIDE) throw new NoShip("too_wide", "the pattern is too wide");

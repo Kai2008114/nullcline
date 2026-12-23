@@ -17,7 +17,8 @@ node causes/life/verify.mjs --task causes/life/tasks/life-slope-3.json --pattern
 ## The file
 
 RLE as Golly writes it: `b` dead, `o` alive, `$` next row, a number repeats, `!` ends. Lines
-that begin with `#` or `x =` are skipped, and with them any other rule named there.
+that begin with `#` are skipped. The line `x = ...` may be left out; if it names a rule, that has
+to be B3/S23 (or `23/3` or `Life`). A count of zero is an error.
 
 | Limit | |
 |---|---|
@@ -29,7 +30,7 @@ A ship of 1,400 cells may have a period of about 1,400 within the last limit.
 
 ## Reasons for a rejection
 
-`too_large`, `bad_rle`, `too_wide`, `too_many_cells`, `empty`, `dies`, `stays` (repeats without
+`too_large`, `bad_rle`, `other_rule`, `too_wide`, `too_many_cells`, `empty`, `dies`, `stays` (repeats without
 moving), `not_back` (the run limit), `wrong_direction`, `timeout`, `out_of_memory`.
 
 ## Where the numbers come from

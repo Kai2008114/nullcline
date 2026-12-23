@@ -69,7 +69,8 @@ test("a direction is the same for every reflection and rotation", () => {
 test("patterns that are no ship are turned away for the right reason", () => {
   for (const [rle, want] of [
     ["", "empty"], ["!", "empty"], ["5b3$!", "empty"], ["o!", "dies"], ["2o$2o!", "stays"], ["3o!", "stays"],
-    ["3x!", "bad_rle"], ["{}", "bad_rle"], ["2.3o!", "bad_rle"], ["3!", "bad_rle"], ["3", "bad_rle"], ["99999999o!", "bad_rle"], [`${GLIDER.slice(0, -1)}A!`, "bad_rle"],
+    ["3x!", "bad_rle"], ["{}", "bad_rle"], ["2.3o!", "bad_rle"], ["3!", "bad_rle"], ["0obo2bo$o$o3bo$4o!", "bad_rle"], ["b00o!", "bad_rle"],
+    ["\u00a0bo2bo$o$o3bo$4o!", "bad_rle"], [`x = 5, y = 4, rule = B36/S125\n${LIGHT}`, "other_rule"], [`x=5,y=4,rule=B3/S23Investigator\n${LIGHT}`, "other_rule"], ["3", "bad_rle"], ["99999999o!", "bad_rle"], [`${GLIDER.slice(0, -1)}A!`, "bad_rle"],
     ["999999o!", "too_wide"], ["100001b!", "too_wide"], ["99999b9b!", "too_wide"], ["100001$!", "too_wide"], ["20001o!", "too_many_cells"],
     ["o$".repeat(1), "dies"], [`${LIGHT.slice(0, -1)}20$2o$2o!`, "not_back"],
     ["b2o$2o$bo!", "not_back"], ["x".repeat(MAX_BYTES + 1), "too_large"]]) assert.equal(code(rle), want, rle.slice(0, 60));
@@ -79,7 +80,8 @@ test("patterns that are no ship are turned away for the right reason", () => {
 
 test("a file is read as Golly writes it", () => {
   const want = [...parseRle(GLIDER)].sort();
-  for (const same of [`#N Glider\r\n#C a comment, 3o!\r\nx = 3, y = 3, rule = B3/S23\r\n${GLIDER}\r\n`, "bo$2b\no$3\no!", "1b1o$2bo$3o! any text", " b o $ 2b o $ 3o", "bo$2bo$3o"])
+  for (const same of [`#N Glider\r\n#C a comment, 3o!\r\nx = 3, y = 3, rule = B3/S23\r\n${GLIDER}\r\n`, "bo$2b\no$3\no!", "1b1o$2bo$3o! any text", " b o $ 2b o $ 3o", "bo$2bo$3o",
+    ...["B3/S23", "b3/s23", "23/3", "Life"].map((rule) => `x = 3, y = 3, rule = ${rule}\r\n${GLIDER}`), `x = 3, y = 3\n${GLIDER}`, `#C caf\u00e9, rule = B36/S23\n${GLIDER}`])
     assert.deepEqual([...parseRle(same)].sort(), want, same);
 });
 

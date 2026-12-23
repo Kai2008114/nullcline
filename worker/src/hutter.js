@@ -375,7 +375,7 @@ export async function judgeNext({ env, ctx }) {
   return json({ entry: { ...entry, task: JSON.parse(task_json) } });
 }
 
-async function bundle(env, id, status) {
+async function bundle(env, id, status, cache = "no-store") {
   const row = await env.DB.prepare(
     `SELECT status, ${kindOf("e.task_id")} AS kind FROM hutter_entries e WHERE id = ?1`).bind(id).first();
   const object = row?.status === status ? await env.BUNDLES.get(objectKey(id)) : null;
@@ -385,7 +385,7 @@ async function bundle(env, id, status) {
       "content-type": "application/octet-stream",
       "content-disposition": `attachment; filename="${SCORED[row.kind]?.file(id) ?? `hutter-${id}.bundle`}"`,
       "content-length": String(object.size),
-      "cache-control": "no-store",
+      "cache-control": cache,
       "x-content-type-options": "nosniff",
     },
   });
@@ -573,7 +573,8 @@ export async function hutterBundle({ url, env }) {
   const id = count(url.searchParams.get("entry"), "entry");
   const row = await env.DB.prepare("SELECT task_id FROM hutter_entries WHERE id = ?1").bind(id).first();
   if (row && isWarmup(row.task_id)) throw new HttpError(404, "no_entry", "warm-up solutions are not published");
-  return bundle(env, id, "verified");
+  // An accepted file never changes, and /life loads one on every visit.
+  return bundle(env, id, "verified", "public, max-age=86400");
 }
 
 // ---------------------------------------------------------------------------

@@ -102,7 +102,7 @@ let loaded = false;
 async function refresh() {
   try {
     const [data, seen] = await Promise.all([
-      getCause(slug), getHutter().then((hutter) => hutter.data.judge_seen_at, () => null)]);
+      getCause(slug, kind), getHutter().then((hutter) => hutter.data.judge_seen_at, () => null)]);
     const state = causeState(data.cause);
     badge($("state"), state);
     drawTotals(data);

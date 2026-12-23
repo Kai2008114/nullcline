@@ -39,7 +39,7 @@ put(COPPERHEAD.rle, COPPERHEAD, "This is the copperhead, a small ship that flies
 run(!matchMedia("(prefers-reduced-motion: reduce)").matches);
 
 try {
-  const { tasks, entries } = await getCause("life"), task = tasks.find((t) => t.best_entry_id);
+  const { tasks, entries } = await getCause("life", "life"), task = tasks.find((t) => t.best_entry_id);
   if (task) {
     const id = task.best_entry_id, res = await fetch(`/api/hutter/bundle?entry=${id}`);
     const ship = entries.find((e) => e.entry_id === id) ?? { cells: task.best_cells }; // the list has the last 50

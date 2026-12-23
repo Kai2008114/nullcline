@@ -58,11 +58,13 @@ export async function getHutter() {
 }
 
 // A hosted cause. In production this is a file in R2, which costs no Worker requests; a
-// new cause has none until its first entry.
-export async function getCause(slug) {
+// new cause has none until its first entry. A page that names its kind does not take a file of
+// another kind: a Worker from before that kind may have written it.
+export async function getCause(slug, kind) {
   const api = `/api/cause?slug=${slug}`;
   if (location.hostname !== "nullcline.taiwancapex.com") return getJson(api);
-  return getJson(`https://nullcline-live.taiwancapex.com/${slug}.json`).catch(() => getJson(api));
+  const file = await getJson(`https://nullcline-live.taiwancapex.com/${slug}.json`).catch(() => null);
+  return file && (!kind || file.cause.kind === kind) ? file : getJson(api);
 }
 
 // A cause can have an opening and a closing date, in seconds.
