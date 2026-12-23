@@ -196,7 +196,7 @@ async function comeBack() {
     welcome(await desk("/auth/web/token", { body: { code, verifier: asked.verifier } }));
   } catch (err) {
     const why = `Not signed in: ${err.message}`; // 502: GitHub refused the desk, and would again
-    note("send-note", err.status === 502 ? failed(why) : `${why}. Try again.`);
+    note("send-note", err.status === 502 ? failed(why) : `${why}.${err.status === 410 ? "" : " Try again."}`);
     showSend();
   }
 }
