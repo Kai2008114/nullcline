@@ -97,7 +97,7 @@ section { margin: 4rem 0 0; }
 .hero .join { min-width: 0; margin: 0; }
 .hero .join > div > :last-child { margin: 1rem 0 0; }
 .ready { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 1rem; }
-.ready strong { font: 600 1.35rem/1.3 var(--font-display); }
+.ready strong { flex: 1 0 100%; font: 600 1.35rem/1.3 var(--font-display); } /* the link always comes below it */
 
 /* The live phase portrait, from flow.js */
 .name { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); gap: 3rem; align-items: center; }
@@ -197,7 +197,6 @@ tr.skeleton td { height: 4.2rem; vertical-align: middle; }
 .moves strong::after { content: none; }
 /* The one that a page wants to be seen: with a button */
 .lead-move { display: flex; align-items: center; gap: .5rem 1.25rem; margin: 1.5rem 0; }
-.next[data-action] { min-height: 4.75rem; } /* room for the button, which comes with the text */
 .lead-move strong { flex: none; }
 .lead-move strong::after { content: none; }
 .lead-move span { flex: 1; }
@@ -205,7 +204,6 @@ tr.skeleton td { height: 4.2rem; vertical-align: middle; }
 /* A line still loading: a grey bar */
 .wait { display: inline-block; width: min(22rem, 60%); height: 1rem; border-radius: 4px; background: var(--sheet); outline: 1px solid var(--line); outline-offset: -1px; color: transparent; overflow: hidden; vertical-align: middle; }
 .moves .wait { align-self: center; }
-.ready .wait { width: 15rem; background: none; outline-color: currentColor; opacity: .4; }
 
 /* Accepted entries, dead ends and what was only tried, on one line */
 .timeline { max-width: 72ch; margin: 1.5rem 0 0; padding: 0; list-style: none; }
@@ -327,6 +325,11 @@ main > .badge + h1 { margin-top: .75rem; }
 .join pre { background: none; border-color: currentColor; }
 .agent { min-height: 17rem; } /* common.js fills it, so keep its room */
 .agent.with-commands { min-height: 18.5rem; }
+/* On the front page the card is narrower, so its buttons and commands take more lines */
+@media (min-width: 44.01rem) { .hero .agent.with-commands { min-height: 32.5rem; } }
+@media (min-width: 57rem) { .hero .agent.with-commands { min-height: 27.6rem; } }
+@media (min-width: 62rem) { .hero .agent.with-commands { min-height: 26.1rem; } }
+@media (min-width: 67rem) { .hero .agent.with-commands { min-height: 24.6rem; } }
 .copy { min-width: 7rem; } /* room for "Copied" */
 .tracks { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .75rem; border: 0; margin: 0 0 1rem; padding: 0; }
 .tracks legend { padding: 0; margin-bottom: .5rem; font-weight: 600; }
@@ -413,6 +416,7 @@ footer p { max-width: 75ch; }
 .pick button[aria-selected=true] { color: var(--page); background: var(--ink); border-color: var(--ink); }
 .pick small { display: block; font-size: .95rem; font-weight: 400; }
 .maps { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem 1rem; margin-top: 1.25rem; }
+.maps:empty::before { content: ""; grid-column: 1 / -1; padding-top: calc(100% + 8.5rem); } /* room for the maps until they are drawn: square cells, plus captions and axes */
 .maps figure { margin: 0; min-width: 0; }
 .maps figcaption { font-weight: 600; line-height: 1.3; margin-bottom: .4rem; }
 .maps figcaption span { display: block; font-weight: 400; color: var(--soft); }

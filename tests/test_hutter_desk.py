@@ -1421,7 +1421,8 @@ class Site(unittest.TestCase):
     def test_pages_with_a_next_move_have_its_line(self):
         for name in ("hutter.html", "sim.html", "fmm.html", "climate.html", "life.html", "rounds.html"):
             with open(os.path.join(os.path.dirname(self.PUBLIC), name), encoding="utf-8") as f:
-                self.assertRegex(f.read(), r'<p class="next" id="next" data-link="#(join|run)"[^>]*><span class="wait">', name)
+                self.assertRegex(f.read(), r'<p class="next" id="next" data-link="#join"[^>]*><span class="wait">'
+                                 r'|<p class="next lead-move" id="next" data-link="#run"[^>]*><strong>.+</strong><span>Loading .+</span><a class="button"', name)
 
     def test_dead_ends_name_a_github_login(self):
         site = json.loads(self.read("site.json"))
