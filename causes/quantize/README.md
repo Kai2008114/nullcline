@@ -94,7 +94,9 @@ fitted on A has a 14% lower error on A than on B; on C its error is only 1.4% hi
 it did not use kept it honest. Fitted on both, it saves another 3% and passes, but on C its error is 11%
 over the bound. So an entry that fits both sets is a little worse on new text than its numbers say.
 Moments from many more tokens would shrink that gap; they would come as a new task, because a published
-task never changes. An entry that says which set it fitted, if any, helps the next reader.
+task never changes. An entry that says which set it fitted, if any, helps the next reader. Both sets
+also share three directions in which the inputs almost never point, so a row can move along them at
+almost no cost on either set; the gain is small, and it is the same weakness seen from another side.
 
 ## What a win means
 

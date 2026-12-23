@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { canonicalJson } from "../causes/hutter/verify.mjs";
 import { Rejected, errors, moments, reference, verify } from "../causes/quantize/verify.mjs";
 
 const read = (path) => readFileSync(new URL(`../causes/quantize/${path}`, import.meta.url));
@@ -33,6 +34,14 @@ test("the baselines pass with the published sizes and errors", async () => {
       for (const e of [result.error_a, result.error_b]) assert.ok(readme.includes(e.toExponential(3)), e.toExponential(3));
     }
   }
+});
+
+test("a task as the Desk stores it, with its array written as an object, has the same hash and passes", async () => {
+  const t = task("warmup-quantize-16"), stored = JSON.parse(canonicalJson(t));
+  assert.ok(!Array.isArray(stored.moments_sha256));
+  const decoder = read("baseline/decoder.wasm"), blob = read("baseline/warmup-quantize-16.bin");
+  const [plain, desk] = [await verify(t, decoder, blob), await verify(stored, decoder, blob)];
+  assert.equal(desk.result_json, plain.result_json);
 });
 
 test("an output just over the bound is rejected", async () => {

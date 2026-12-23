@@ -19,6 +19,15 @@ const HEX = /^[0-9a-f]{64}$/;
 const FIELDS = ["baseline_bytes", "cols", "copies", "id", "max_error", "max_memory_mib", "max_seconds",
   "moments_sha256", "reference_sha256", "rows", "target_bytes"];
 
+// The Desk stores a task with canonicalJson of causes/hutter/verify.mjs, which writes an array as an
+// object, so the judge gets moments_sha256 as {"0": ..., "1": ...}. Both forms have the same hash.
+function momentHashes(task) {
+  const m = task.moments_sha256;
+  if (Array.isArray(m)) return m;
+  if (m !== null && typeof m === "object" && Object.keys(m).sort().join() === "0,1") return [m[0], m[1]];
+  return null;
+}
+
 // A task has two moment files. Both describe the same layer, so they share the reference.
 export function checkTask(task) {
   const count = (v, max) => Number.isSafeInteger(v) && v > 0 && v <= max;
@@ -27,7 +36,7 @@ export function checkTask(task) {
     && typeof task.id === "string" && /^[a-z0-9][a-z0-9-]{0,63}$/.test(task.id)
     && count(task.rows, 65536) && count(task.cols, 4096) && task.target_bytes === task.rows * task.cols * 2
     && HEX.test(task.reference_sha256)
-    && Array.isArray(task.moments_sha256) && task.moments_sha256.length === 2 && task.moments_sha256.every((h) => HEX.test(h))
+    && momentHashes(task)?.length === 2 && momentHashes(task).every((h) => HEX.test(h))
     && typeof task.max_error === "number" && task.max_error > 0 && task.max_error < 1
     && count(task.baseline_bytes, 2 ** 30) && count(task.copies, 2)
     && count(task.max_memory_mib, 2048) && count(task.max_seconds, 3600);
@@ -53,7 +62,7 @@ export function reference(task) {
 // The upper triangle, row by row, as float32: the mean of x x^T over the inputs x of the layer.
 export function moments(task) {
   const n = task.cols;
-  return task.moments_sha256.map((hash, k) => {
+  return momentHashes(task).map((hash, k) => {
     const bytes = file(`moments-${"ab"[k]}.bin`);
     if (sha256(bytes) !== hash || bytes.length !== 2 * n * (n + 1)) throw new Error(`data/moments-${"ab"[k]}.bin does not match the task`);
     const upper = new Float32Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length));
@@ -82,21 +91,30 @@ function quadratic(s, rows, n, row) {
   return total;
 }
 
+// ||X W^T||^2 depends on the task alone, so the judge works it out once for all entries.
+const weights = new WeakMap();
+
 // The relative squared error of the layer's output, ||X (W' - W)^T||^2 / ||X W^T||^2, on each set of inputs.
 export function errors(task, output, w = reference(task), sets = moments(task)) {
   const { rows, cols: n } = task;
   const v = bf16(output, rows * n);
   for (let i = 0; i < v.length; i++) if (!Number.isFinite(v[i])) throw new Rejected("not_finite");
   return sets.map((s) => {
-    const weight = quadratic(s, rows, n, (r, d) => {
+    const known = weights.get(s);
+    const weight = known?.w === w && known.rows === rows ? known.weight : quadratic(s, rows, n, (r, d) => {
       for (let j = 0; j < n; j++) d[j] = w[r * n + j];
       return true;
     });
+    weights.set(s, { w, rows, weight });
+    // Moments are positive semidefinite, so neither can be negative. If rounding in a moments file ever
+    // made one so, a large step along that direction would look like no error at all.
+    if (!(weight > 0)) throw new Error("the moments give the reference no weight");
     const error = quadratic(s, rows, n, (r, d) => {
       let any = false;
       for (let j = 0; j < n; j++) any = (d[j] = v[r * n + j] - w[r * n + j]) !== 0 || any;
       return any;
     });
+    if (!(error >= 0)) throw new Rejected("over_bound");
     return error / weight;
   });
 }
