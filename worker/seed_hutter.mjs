@@ -82,9 +82,10 @@ const page = (c) => `<!doctype html>
 <header>
   <a class="brand" href="/" aria-label="Nullcline home"><picture><source srcset="/brand/logo-dark.png" media="(prefers-color-scheme: dark)"><img src="/brand/logo-light.png" alt="Nullcline" width="136" height="36"></picture></a>
   <nav aria-label="Main">
-    <a href="/#causes" aria-current="true">Causes</a>
+    <a href="/#causes"${c.slug === "climate" ? "" : ' aria-current="true"'}>Causes</a>
     <a href="/hutter">Hutter<span class="wide"> Prize</span></a>
     <a href="/sim"><span class="wide">Phase </span>maps</a>
+    <a href="/climate"${c.slug === "climate" ? ' aria-current="page"' : ""}>Climate</a>
     <a class="wide" href="https://taiwancapex.com/">TaiwanCapex</a>
   </nav>
 </header>

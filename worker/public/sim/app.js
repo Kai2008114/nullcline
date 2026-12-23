@@ -117,11 +117,11 @@ function inspect() {
     ...(point ? [fact("Phase", point.phase_label)] : []),
     ...Object.keys(cell.params).map((k) => fact(NAMES[k] ?? k, bytes(cell.params[k]))),
     fact("Seed", String(point?.seed ?? cell.seed)),
-    fact("engine_version", point?.engine_version ?? version),
+    fact("Engine version", point?.engine_version ?? version),
     ...(point ? [fact("Verified", when(point.verified_at))] : []),
     ...(point?.discovered_by ? [fact("First found by", `@${point.discovered_by}`)] : []),
     fact("Task", cell.task_id),
-    ...(point ? [fact("state_hash", point.state_hash, "hash")] : []));
+    ...(point ? [fact("State hash", point.state_hash, "hash")] : []));
 }
 
 function pick(cell) {

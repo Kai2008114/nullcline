@@ -149,6 +149,7 @@ function page(title, description, path, body, status = 200) {
     <a href="/#causes">Causes</a>
     <a href="/hutter">Hutter<span class="wide"> Prize</span></a>
     <a href="/sim"><span class="wide">Phase </span>maps</a>
+    <a href="/climate">Climate</a>
     <a class="wide" href="https://taiwancapex.com/">TaiwanCapex</a>
   </nav>
 </header>
