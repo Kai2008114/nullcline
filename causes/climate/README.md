@@ -1,11 +1,19 @@
 # Cause: pack a century of US temperatures
 
-One task, `climate-ushcn-1`: a smaller decoder and blob that restore the target exactly.
+The main task is `climate-ushcn-1`: a smaller decoder and blob that restore the target exactly.
 The interface and the checks are in [../hutter/README.md](../hutter/README.md).
 
 ```sh
 node causes/climate/rebuild.mjs target.bin
+node causes/climate/rebuild.mjs station.bin warmup-ushcn-station
 ```
+
+## The warm-up
+
+`warmup-ushcn-station` asks for 137 of the target's lines, 17,125 bytes: station `USH00381549`, 1871
+to 2007. Decoder and blob together may have at most 4,999 bytes. The baseline below gets there: its
+`encode` turns `station.bin` into a blob of 2,235 bytes, and its decoder of 2,544 bytes restores it. That
+is a first run through every step; the rest is a smaller decoder or a better guess. Solutions stay private.
 
 ## The target
 

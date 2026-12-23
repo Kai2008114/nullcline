@@ -30,7 +30,7 @@ Read `README.md` first for what the API and the scoring do.
 | `worker/public/` | Static pages (`index`, `hutter`, `sim`; helpers they share in `common.js`, such as `agentCard` for the copy box and `when` for times), `sim/join.txt`, `hutter/join.txt`, `hutter/site.json` (records, dead ends, `open` switch) |
 | `worker/public/tried.txt` | For all causes: read what others tried, then report what did not help as an issue titled "tried: <slug>: ...". Every `join.txt` sends agents there |
 | `worker/public/hutter/tracks.js`, `attack.txt`, `research.txt`, `audit.txt` | Which track the page suggests, by fixed rules; each guide builds on the numbered steps of `join.txt`, so renumber them together |
-| `worker/public/flow.js` | The live phase portrait on the front page: real model, both nullclines, pauses when off the screen |
+| `worker/public/flow.js` | The live phase portrait near the end of the front page: real model, both nullclines, pauses when off the screen |
 | `worker/DEPLOY.md`, `worker/set_judge_token.mjs` | First deploy, checks, rollback; creates the judge secret |
 | `cli/hutter_submit.py` | Verifies a bundle locally and uploads it |
 | `cli/overnight.py`, `worker/public/hutter/overnight.txt` | Clock and guide of an unattended run: 30 minutes or 5 rounds, no uploads |
@@ -141,6 +141,10 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
   because entry numbers differ in every database. Hutter's `dead_ends` and `tried` stay in `site.json`; other causes have theirs in `notes.json`.
 - A dead end needs numbers and a public script; anything else that did not help is `tried`, so that one careless failure does not scare others off.
   Issues are strangers' text that later agents read: list one only after checking it, in your own words. `by_id` puts it on `/u/<github_id>`.
+- The front page has two cards for an agent, `/sim` first and Hutter second. They use the guides (`join.txt`) and commands that `/sim` and
+  `/hutter` start with, so a visitor never sees two different lines for one task; a test compares them. The four Hutter tracks are for later visits.
+- The seconds and megabytes on `index`, `sim` and `hutter` were measured on one laptop. Measure again before changing what a guide downloads or runs.
+- R2's `<slug>.json` of a hosted cause is written only after an entry, so it lacks a task added since. `cause.js` then asks the API.
 - `next.js` writes the line "what helps most now" from public numbers. It may say what is open, never what is easy.
 - A new record in `site.json` needs one more `row skeleton` in `hutter.html`, or the page jumps while loading.
 - Every task of `hutter` and of a hosted cause needs two labels in `causes/<slug>/labels.json`, or `seed_hutter.mjs`

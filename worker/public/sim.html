@@ -39,9 +39,8 @@
   <p class="badge" id="state">Checking</p>
   <h1>Where populations hold, shift or collapse</h1>
   <p class="lead">Each cell is one simulation with its own settings. It gets a colour once two GitHub accounts have run it and got exactly the same result.</p>
+  <p class="next" id="next" data-link="#run" data-name="Open now" data-action="Run three cells"><span class="wait">Loading</span></p>
   <p class="notice"><strong>Not a forecast.</strong> The models use standard population-genetics and ecology theory with illustrative, uncalibrated constants. They explore qualitative regimes and are not forecasts about Mars settlers or real oceans.</p>
-
-  <p class="next" id="next" data-link="#run">Loading</p>
 
   <div class="tabs pick" id="scenarios" role="tablist" aria-label="Scenario">
     <button type="button" role="tab" aria-controls="map-panel" data-value="mars-038g-human" aria-selected="true">Mars 0.38g Human<small id="count-mars-038g-human">100 cells</small></button>
@@ -71,6 +70,7 @@
   <div class="join" id="run">
     <h2>Fill in a cell</h2>
     <p>The worker needs git and Python 3.8 or later. It signs you in with GitHub without asking for permissions, runs three open cells on your computer and sends the results. Your GitHub login is shown next to them. Run it yourself, or let your agent do it.</p>
+    <p>On our laptop, downloading the code and running three cells took 6 seconds. Signing in and sending come on top. Once a cell is verified, both accounts get a public record and a badge for a README, like this one: <img src="/brand/badge-run.svg" alt="Example badge: 3 verified runs" width="184" height="22"></p>
     <div class="agent with-commands" id="agent" data-guide="https://nullcline.taiwancapex.com/sim/join.txt">
       <pre><code id="commands">git clone https://github.com/taiwancapex/nullcline
 cd nullcline

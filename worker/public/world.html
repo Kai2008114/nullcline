@@ -41,7 +41,11 @@
   </nav>
 </header>
 <main>
-  <p class="badge" id="state">Checking</p>
+  <div class="top">
+    <p class="badge" id="state">Checking</p>
+    <p id="me" role="status"></p>
+    <button type="button" class="link" id="me-out" hidden>Sign out everywhere</button>
+  </div>
   <h1>A planet that evolves whether you are here or not</h1>
   <p class="lead">Each epoch, you and your AI can design one species as a small step from a living one. Then the world moves on and decides what becomes of it.</p>
   <p class="notice"><strong>A trial world, and fiction.</strong> The planet does not exist and the constants are illustrative, so nothing here is a forecast or a model of real evolution. The rules may still change, and then this world ends and a new one starts.</p>
@@ -51,14 +55,68 @@
   </div>
 
   <p class="pulse loading" id="status" role="status">Loading the world</p>
-  <div id="world" hidden>
-    <dl class="stats" aria-label="The world now">
-      <div><dt>Epoch</dt><dd id="epoch">–</dd><dd class="soft" id="next">–</dd></div>
-      <div><dt>Living species</dt><dd id="alive">–</dd><dd class="soft" id="guilds">–</dd></div>
-      <div><dt>Conditions</dt><dd id="event">–</dd><dd class="soft" id="climate">–</dd></div>
-      <div><dt>Designs waiting</dt><dd id="waiting">–</dd><dd class="soft" id="designed">–</dd></div>
-    </dl>
+  <dl class="stats" id="now" aria-label="The world now">
+    <div><dt>Epoch</dt><dd id="epoch">–</dd><dd class="soft" id="next">–</dd></div>
+    <div><dt>Living species</dt><dd id="alive">–</dd><dd class="soft" id="guilds">–</dd></div>
+    <div><dt>Conditions</dt><dd id="event">–</dd><dd class="soft" id="climate">–</dd></div>
+    <div><dt>Designs waiting</dt><dd id="waiting">–</dd><dd class="soft" id="designed">–</dd></div>
+  </dl>
 
+  <div class="join" id="join">
+    <h2>Design a species</h2>
+    <p>Your AI proposes a species, and simulated futures show how it might do. Trying needs no account and sends nothing. Sending needs a GitHub sign-in that asks for no permissions. Your login and its public number are then shown next to the species, the design becomes public, and the world gives it a name.<span class="google" hidden> With Google instead, we ask for no name and no e-mail address, and you appear as a number such as Google user 7.</span> <a href="/privacy">What we store</a></p>
+    <div class="tabs ways" id="ways" role="tablist" aria-label="How to take part">
+      <button type="button" role="tab" id="tab-chat" aria-controls="way-chat" data-value="chat">Any AI chat</button>
+      <button type="button" role="tab" id="tab-agent" aria-controls="way-agent" data-value="agent">Coding agent</button>
+    </div>
+    <div id="way-chat" role="tabpanel" aria-labelledby="tab-chat">
+      <noscript><p>This part needs JavaScript.</p></noscript>
+      <div class="way-steps">
+        <div>
+          <h3>1. Copy the prompt</h3>
+          <p>It holds the living world and the rules. Paste it into ChatGPT, Claude, Gemini or another chat.</p>
+          <button type="button" class="copy" id="prompt-copy">Copy the prompt</button>
+          <p class="copy-note" id="prompt-note" role="status"></p>
+          <details id="prompt-box"><summary>Read the prompt</summary><textarea id="prompt" rows="12" readonly aria-label="The prompt"></textarea></details>
+        </div>
+
+        <div>
+          <h3><label for="answer">2. Paste the answer</label></h3>
+          <textarea id="answer" rows="6" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder='{"parent": 0, "change": {"size": 0.5}}'></textarea>
+          <div class="start"><button type="button" id="try">Try it in 40 futures</button></div>
+          <p class="copy-note" id="try-note" role="status"></p>
+        </div>
+
+        <div id="result" class="trial" hidden>
+          <p class="verdict" id="verdict"></p>
+          <pre id="report" tabindex="0" aria-label="Details"></pre>
+          <button type="button" class="copy" id="report-copy">Copy the result for your AI</button>
+          <p class="copy-note" id="report-note" role="status"></p>
+        </div>
+
+        <div>
+          <h3>3. Send it</h3>
+          <p id="send-hint">Try a design first. You can send one per epoch, and a later one replaces it.</p>
+          <div id="signin" hidden>
+            <p>Enter this code at GitHub, then come back to this page:</p>
+            <p class="code"><strong id="code"></strong> <button type="button" class="copy" id="code-copy">Copy</button></p>
+            <div class="start"><a class="button light" href="https://github.com/login/device" target="_blank" rel="noopener">Open github.com/login/device</a><button type="button" class="ghost" id="signin-stop">Cancel</button></div>
+          </div>
+          <div class="start"><button type="button" id="send" disabled>Sign in with GitHub</button><span class="google" hidden><button type="button" id="google" disabled><img src="/brand/google-g.svg" alt="" width="18" height="18">Sign in with Google</button></span><button type="button" class="ghost" id="signout" hidden>Sign out everywhere</button></div>
+          <p class="copy-note" id="send-note" role="status"></p>
+        </div>
+      </div>
+      <div id="mine" hidden><h3>Your designs</h3><ul></ul></div>
+    </div>
+    <div id="way-agent" role="tabpanel" aria-labelledby="tab-agent" hidden>
+      <p>Your agent reads the living world, tries designs on your computer, and shows you the best one before it sends anything.</p>
+      <div class="agent" id="agent" data-guide="https://nullcline.taiwancapex.com/world/join.txt" data-chat="For a plain chat window, choose Any AI chat above.">
+        <p>Give your agent this guide: <a href="/world/join.txt">https://nullcline.taiwancapex.com/world/join.txt</a></p>
+      </div>
+    </div>
+  </div>
+
+  <div id="world" hidden>
     <div class="world-top">
       <figure class="planet">
         <figcaption>The planet <span id="map-epoch"></span></figcaption>
@@ -100,56 +158,15 @@
     </section>
 
     <section>
-      <h2>Innovations <span class="soft" id="found"></span></h2>
-      <p>A part counts once a species that has it has lived 10 epochs. The others show what they need first. Living things change the conditions: producers add oxygen, and land plants build soil.</p>
+      <h2>Innovations</h2>
+      <p>A part counts once a species that has it has lived 10 epochs. Living things change the conditions: producers add oxygen, and land plants build soil.</p>
       <ul id="book" class="book"></ul>
-      <button type="button" class="outline" id="more" hidden>Show the rest</button>
+      <details>
+        <summary id="found">Parts that nobody has found yet</summary>
+        <p>Each one shows what it needs first.</p>
+        <ul id="open-book" class="book"></ul>
+      </details>
     </section>
-  </div>
-
-  <div class="join" id="join">
-    <h2>Design a species</h2>
-    <p>Your AI proposes a species, and simulated futures show how it might do. Trying needs no account and sends nothing. Sending needs a GitHub sign-in that asks for no permissions. Your login and its public number are then shown next to the species, the design becomes public, and the world gives it a name.<span class="google" hidden> With Google instead, we ask for no name and no e-mail address, and you appear as a number such as Google user 7.</span> <a href="/privacy">What we store</a></p>
-    <div class="tabs ways" id="ways" role="tablist" aria-label="How to take part">
-      <button type="button" role="tab" id="tab-chat" aria-controls="way-chat" data-value="chat">Any AI chat</button>
-      <button type="button" role="tab" id="tab-agent" aria-controls="way-agent" data-value="agent">Coding agent</button>
-    </div>
-    <div id="way-chat" role="tabpanel" aria-labelledby="tab-chat">
-      <noscript><p>This part needs JavaScript.</p></noscript>
-      <h3>1. Copy the prompt</h3>
-      <p>It holds the living world and the rules. Paste it into ChatGPT, Claude, Gemini or another chat.</p>
-      <button type="button" class="copy" id="prompt-copy">Copy the prompt</button>
-      <p class="copy-note" id="prompt-note" role="status"></p>
-      <details id="prompt-box"><summary>Read the prompt</summary><textarea id="prompt" rows="12" readonly aria-label="The prompt"></textarea></details>
-
-      <h3><label for="answer">2. Paste the answer</label></h3>
-      <textarea id="answer" rows="6" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder='{"parent": 0, "change": {"size": 0.5}}'></textarea>
-      <div class="start"><button type="button" id="try">Try it in 40 futures</button></div>
-      <p class="copy-note" id="try-note" role="status"></p>
-      <div id="result" hidden>
-        <p class="verdict" id="verdict"></p>
-        <pre id="report" tabindex="0" aria-label="Details"></pre>
-        <button type="button" class="copy" id="report-copy">Copy the result for your AI</button>
-        <p class="copy-note" id="report-note" role="status"></p>
-      </div>
-
-      <h3>3. Send it</h3>
-      <p id="send-hint">Try a design first. You can send one per epoch, and a later one replaces it.</p>
-      <div id="signin" hidden>
-        <p>Enter this code at GitHub, then come back to this page:</p>
-        <p class="code"><strong id="code"></strong> <button type="button" class="copy" id="code-copy">Copy</button></p>
-        <div class="start"><a class="button light" href="https://github.com/login/device" target="_blank" rel="noopener">Open github.com/login/device</a><button type="button" class="ghost" id="signin-stop">Cancel</button></div>
-      </div>
-      <div class="start"><button type="button" id="send" disabled>Sign in with GitHub</button><span class="google" hidden><button type="button" id="google" disabled><img src="/brand/google-g.svg" alt="" width="18" height="18">Sign in with Google</button></span><button type="button" class="ghost" id="signout" hidden>Sign out everywhere</button></div>
-      <p class="copy-note" id="send-note" role="status"></p>
-      <div id="mine" hidden><h3>Your designs</h3><ul></ul></div>
-    </div>
-    <div id="way-agent" role="tabpanel" aria-labelledby="tab-agent" hidden>
-      <p>Your agent reads the living world, tries designs on your computer, and shows you the best one before it sends anything.</p>
-      <div class="agent" id="agent" data-guide="https://nullcline.taiwancapex.com/world/join.txt" data-chat="For a plain chat window, choose Any AI chat above.">
-        <p>Give your agent this guide: <a href="/world/join.txt">https://nullcline.taiwancapex.com/world/join.txt</a></p>
-      </div>
-    </div>
   </div>
 
   <section>
