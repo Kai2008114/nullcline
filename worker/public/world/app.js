@@ -1,6 +1,6 @@
 import { $, agentCard, badge, el, everyMinute, getJson, now, utc } from "/common.js";
 import { COLS, DISASTERS, INNOVATIONS, REGIONS, ROWS } from "./engine.js";
-import { describe } from "./chronicle.js";
+import { describe, person } from "./chronicle.js";
 
 const LIVE = "https://nullcline-live.taiwancapex.com/world.json"; // a file in R2: costs no Worker requests
 const load = () => (location.hostname === "nullcline.taiwancapex.com" ? getJson(LIVE).catch(() => getJson("/api/world")) : getJson("/api/world"));
@@ -120,7 +120,7 @@ const drawAll = () => { drawMap(); drawTree(); drawStrips(); };
 // ---------------------------------------------------------------------------
 // Text
 
-const designer = (s) => (s.by === null ? "evolved by itself" : `designed by @${data.handles[s.by]}`);
+const designer = (s) => (s.by === null ? "evolved by itself" : `designed by ${person(data.handles[s.by])}`);
 const lived = (s) => (s.died === null ? `${s.born} to now` : `${s.born} to ${s.died}`);
 const link = (id, text) => el("button", { type: "button", className: "link", textContent: text, onclick: () => choose(id, true) });
 const cell = (content, className = "") => el("td", { className }, content);
@@ -167,6 +167,7 @@ function draw() {
   $("climate").textContent = `${signed(f.warming)}°C, oxygen index ${f.o2.toFixed(2)}`;
   $("waiting").textContent = w.designs_waiting;
   const made = species.filter((s) => s.by !== null);
+  for (const node of document.querySelectorAll(".google")) node.hidden = !data.google_sign_in;
   $("designed").textContent = `${count(made.length, "species", "species")} designed so far`;
 
   $("log").replaceChildren(...data.entries.map((x) => el("li", { className: x.kind },
@@ -176,7 +177,7 @@ function draw() {
 
   const age = (s) => (s.died ?? w.epoch) - s.born;
   $("designs").querySelector("tbody").replaceChildren(...made.sort((a, b) => age(b) - age(a) || a.id - b.id).slice(0, 15).map((s) => el("tr", {},
-    cell(link(s.id, s.name)), cell(`@${data.handles[s.by]}`), cell(age(s), "num"), cell(lived(s)), cell(describe(s.t)))));
+    cell(link(s.id, s.name)), cell(person(data.handles[s.by])), cell(age(s), "num"), cell(lived(s)), cell(describe(s.t)))));
   $("designs").hidden = !made.length;
   $("designs-empty").hidden = Boolean(made.length);
   $("regions").querySelector("tbody").replaceChildren(...f.top.map((id, r) => el("tr", {},

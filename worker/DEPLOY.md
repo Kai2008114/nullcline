@@ -60,10 +60,33 @@ the Worker can be deployed first. Then, in this order:
    npx wrangler@4 secret put GITHUB_CLIENT_SECRET
    ```
 3. Sign in on `/world` at once. If GitHub complains about the `redirect_uri`, step 1 is wrong, and nobody can sign in
-   there until the address is right or the secret is deleted. The address is `GITHUB_CALLBACK_URL` in `wrangler.jsonc`.
+   there until the address is right or the secret is deleted. The address is `SIGN_IN_PAGE` in `wrangler.jsonc`.
 
 To go back to codes: `npx wrangler@4 secret delete GITHUB_CLIENT_SECRET`. If the secret may have leaked, delete it on
 GitHub and store a new one; Desk sessions stay valid. A rollback can restore an old secret, so store it again after one.
+
+## Google sign-in
+
+`/world` offers it once the client id and the secret exist; without them the page shows nothing about Google. Deploy this version
+first with an empty `GOOGLE_CLIENT_ID`, because Google wants the address of `/privacy`. Then, in the
+[Google Cloud console](https://console.cloud.google.com/auth/overview), with a project of its own:
+
+1. Set up the consent screen: app name `Nullcline`, audience **External**, home page `https://nullcline.taiwancapex.com/`,
+   privacy policy `https://nullcline.taiwancapex.com/privacy`, authorised domain `taiwancapex.com`. Add no logo, since a logo
+   needs a review by Google, and add no scopes beyond `openid`.
+2. Create an OAuth client of the type **Web application** with the redirect URI `https://nullcline.taiwancapex.com/world`,
+   letter for letter (`SIGN_IN_PAGE` in `wrangler.jsonc`).
+3. Publish the app, so that its status is **In production**.
+4. Run `schema.sql` again (it adds the table `google_accounts`), then store the client secret. The command asks for it and
+   does not show it:
+
+   ```sh
+   npx wrangler@4 secret put GOOGLE_CLIENT_SECRET
+   ```
+5. Put the client id in `GOOGLE_CLIENT_ID` in `wrangler.jsonc`, deploy, and sign in on `/world`. The button can take ten
+   minutes to appear, because the page reads a copy of the world.
+
+To switch it off: `npx wrangler@4 secret delete GOOGLE_CLIENT_SECRET`. Sessions that exist go on until they expire.
 
 ## Later deploys
 
@@ -162,6 +185,14 @@ pull request makes outside its own folder and the generated files.
   The same holds for spaceships and a version from before them, with the slug `life` and the table `life_tasks`.
   Loading `seed_hutter.sql` opens the cause again. Until then record pages show accepted schemes and spaceships as
   compression records.
+  A version from before Google sign-in would let Google accounts do everything that GitHub accounts can, also count twice in the
+  consensus of `/sim`. So first switch it off and end those sessions:
+
+  ```sh
+  npx wrangler@4 secret delete GOOGLE_CLIENT_SECRET
+  npx wrangler@4 d1 execute nullcline --remote --command "DELETE FROM sessions WHERE github_id > 8000000000000000"
+  ```
+
   Then run `node set_judge_token.mjs OWNER/REPO` again: a rollback can restore an old token.
   For the same reason, store `GITHUB_ACTIONS_TOKEN` and `GITHUB_CLIENT_SECRET` again if they were replaced.
   Before a rollback to a version from before 2026-12-23, take out the column that it cannot write to. This

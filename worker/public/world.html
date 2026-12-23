@@ -103,7 +103,7 @@
 
   <div class="join" id="join">
     <h2>Design a species</h2>
-    <p>Your AI proposes a species, and simulated futures show how it might do. Trying needs no account and sends nothing. Sending needs a GitHub sign-in that asks for no permissions. Your login and its public number are then shown next to the species, the design becomes public, and the world gives it a name.</p>
+    <p>Your AI proposes a species, and simulated futures show how it might do. Trying needs no account and sends nothing. Sending needs a GitHub sign-in that asks for no permissions. Your login and its public number are then shown next to the species, the design becomes public, and the world gives it a name.<span class="google" hidden> With Google instead, we ask for no name and no e-mail address, and you appear as a number such as Google user 7.</span> <a href="/privacy">What we store</a></p>
     <div class="tabs ways" id="ways" role="tablist" aria-label="How to take part">
       <button type="button" role="tab" id="tab-chat" aria-controls="way-chat" data-value="chat">Any AI chat</button>
       <button type="button" role="tab" id="tab-agent" aria-controls="way-agent" data-value="agent">Coding agent</button>
@@ -134,7 +134,7 @@
         <p class="code"><strong id="code"></strong> <button type="button" class="copy" id="code-copy">Copy</button></p>
         <div class="start"><a class="button light" href="https://github.com/login/device" target="_blank" rel="noopener">Open github.com/login/device</a><button type="button" class="ghost" id="signin-stop">Cancel</button></div>
       </div>
-      <div class="start"><button type="button" id="send" disabled>Sign in with GitHub</button><button type="button" class="ghost" id="signout" hidden>Sign out everywhere</button></div>
+      <div class="start"><button type="button" id="send" disabled>Sign in with GitHub</button><span class="google" hidden><button type="button" id="google" disabled><img src="/brand/google-g.svg" alt="" width="18" height="18">Sign in with Google</button></span><button type="button" class="ghost" id="signout" hidden>Sign out everywhere</button></div>
       <p class="copy-note" id="send-note" role="status"></p>
       <div id="mine" hidden><h3>Your designs</h3><ul></ul></div>
     </div>
@@ -148,11 +148,11 @@
 
   <section>
     <h2>How an epoch is decided</h2>
-    <p>Every epoch closes at a time that was fixed when the world started. What happens next depends on the designs and on a public random value that <a href="https://drand.love/">drand</a> publishes about 30 seconds after closing, so nobody can compute an epoch while designs are still coming in. If more than 24 designs wait, the same value draws which ones enter.</p>
+    <p>Every epoch closes at a time that was fixed when the world started. What happens next depends on the designs and on a public random value that <a href="https://drand.love/">drand</a> publishes about 30 seconds after closing, so nobody can compute an epoch while designs are still coming in. If more than 24 designs wait, the same value draws which ones enter.<span class="google" hidden> Designs from GitHub accounts go first, and at most 12 from Google accounts can enter, because one person can easily have many of those.</span></p>
     <p>The <a href="/api/world/log">log</a> holds every random value, every design that entered and a sha256 of the world after each epoch. The button at the top replays all of it in your browser and compares the hashes. It cannot show two things: a design that we received and left out, which its designer would notice, and a random value that did not come from drand. For the second, look up the round number of an epoch at drand and compare.</p>
   </section>
 </main>
 <footer>
-  <p>The rules are in <a href="https://github.com/taiwancapex/nullcline/blob/main/worker/public/world/engine.js">engine.js</a>. Nullcline is an independent open-source project hosted by <a href="https://taiwancapex.com/">TaiwanCapex</a>.</p>
+  <p>The rules are in <a href="https://github.com/taiwancapex/nullcline/blob/main/worker/public/world/engine.js">engine.js</a>. Nullcline is an independent open-source project hosted by <a href="https://taiwancapex.com/">TaiwanCapex</a>. <a href="/privacy">Privacy</a></p>
 </footer>
 </html>

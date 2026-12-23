@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { INNOVATIONS, REGIONS, World, cost, design, openTo, sha256, BUDGET } from "../worker/public/world/engine.js";
-import { Recorder, card } from "../worker/public/world/chronicle.js";
+import { Recorder, card, person } from "../worker/public/world/chronicle.js";
 import { findDesign, futures, look, options, prompt, start } from "../worker/public/world/scout.js";
 import { beacon, play } from "./world_players.mjs";
 
@@ -141,6 +141,10 @@ test("a trial agrees with the Desk on what is allowed, and counts its futures", 
   assert.deepEqual([ran, all.runs, all.epochs], [9, 9, 12]);
   assert.ok(all.alive >= 0 && all.alive <= 9 && all.life >= 1 && all.life <= 12);
   assert.equal(futures(state, good, { runs: 40, epochs: 5, seconds: 0 }).runs, 8, "a slow machine stops early");
+});
+
+test("accounts are named by what they are", () => {
+  for (const [handle, name] of [["alice", "@alice"], ["google:7", "Google user 7"], ["renamed:12", "GitHub user 12"]]) assert.equal(person(handle), name);
 });
 
 test("the page has every element its scripts fill", () => {

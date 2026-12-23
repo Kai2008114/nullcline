@@ -89,13 +89,13 @@ export async function authToken(request, env) {
   return signIn(env, d);
 }
 
-// GITHUB_CALLBACK_URL is the page with the sign-in button. Both steps of the web flow must name it, and
+// SIGN_IN_PAGE is the page with the sign-in button. Both steps of the web flow must name it, and
 // the OAuth app must have it as its callback URL, letter for letter.
 function webApp(env) {
   if (!env.GITHUB_CLIENT_SECRET) {
     throw new HttpError(503, "web_login_unavailable", "this desk offers sign-in with a code only");
   }
-  return { client_id: clientId(env), redirect_uri: env.GITHUB_CALLBACK_URL };
+  return { client_id: clientId(env), redirect_uri: env.SIGN_IN_PAGE };
 }
 
 // GET /auth/web: the address at GitHub. The page adds `state` and `code_challenge`, whose
@@ -147,7 +147,7 @@ export const saveAccount = (env, githubId, handle, now) => [
   ).bind(githubId, handle, now),
 ];
 
-async function createSession(env, githubId, handle) {
+export async function createSession(env, githubId, handle) {
   const now = nowSeconds();
   const token = [...crypto.getRandomValues(new Uint8Array(32))]
     .map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -174,7 +174,7 @@ export async function requireSession(request, env) {
       WHERE s.token_hash = ?1 AND s.expires_at > ?2`,
   ).bind(await sha256Hex(match[1]), nowSeconds()).first();
   if (!session) {
-    throw new HttpError(401, "login_required", "sign in with GitHub first",
+    throw new HttpError(401, "login_required", "sign in first",
       { "www-authenticate": "Bearer" });
   }
   return session;

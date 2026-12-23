@@ -2,6 +2,7 @@
 // task verified once enough different GitHub accounts submit the same state_hash.
 
 import { authDevice, authLogout, authMe, authToken, authWebStart, authWebToken, requireSession } from "./auth.js";
+import { GITHUB_ONLY, googleStart, googleToken, isGoogle } from "./google.js";
 import {
   HttpError, clientNetwork, isObject, json, nowSeconds, rateLimit, readJsonBody, sha256Hex,
 } from "./http.js";
@@ -329,10 +330,10 @@ const LAB_STATS = `
                    FROM tasks t WHERE t.kind = 'compute')
   SELECT
     (SELECT COUNT(*) FROM accounts a
-      WHERE NOT EXISTS (SELECT 1 FROM hutter_idea_uses u WHERE u.github_id = a.github_id)
+      WHERE ${GITHUB_ONLY("a.github_id")} AND (NOT EXISTS (SELECT 1 FROM hutter_idea_uses u WHERE u.github_id = a.github_id)
          OR EXISTS (SELECT 1 FROM sessions s WHERE s.github_id = a.github_id)
          OR EXISTS (SELECT 1 FROM hutter_entries e WHERE e.github_id = a.github_id)
-         OR EXISTS (SELECT 1 FROM submissions s WHERE s.github_id = a.github_id)) AS github_users,
+         OR EXISTS (SELECT 1 FROM submissions s WHERE s.github_id = a.github_id))) AS github_users,
     (SELECT COUNT(*) FROM (SELECT github_id FROM done UNION
        SELECT s.github_id FROM submissions s JOIN cells c ON c.id = s.task_id
         WHERE c.status = 'verified' AND s.state_hash = c.verified_hash)) AS active_contributors,
@@ -461,8 +462,9 @@ async function cached({ url, env, ctx }, load, param) {
 
 // path -> [method, access, handler]
 //   login:  anonymous sign-in calls, limited per IP address
-//   member: needs a Desk token, limited per account (and loosely per IP address,
-//           so guessed tokens cannot cause unlimited database lookups)
+//   member: needs a Desk token of a GitHub account, limited per account (and loosely per
+//           IP address, so guessed tokens cannot cause unlimited database lookups)
+//   player: the same, and Google accounts may too
 //   judge:  needs the JUDGE_TOKEN secret
 //   public: anonymous reads, limited per IP address
 const ROUTES = {
@@ -470,15 +472,17 @@ const ROUTES = {
   "/auth/token": ["POST", "login", ({ request, env }) => authToken(request, env)],
   "/auth/web": ["GET", "login", ({ env }) => authWebStart(env)],
   "/auth/web/token": ["POST", "login", ({ request, env }) => authWebToken(request, env)],
-  "/auth/me": ["GET", "member", ({ session }) => authMe(session)],
-  "/auth/logout": ["POST", "member", ({ env, session }) => authLogout(session, env)],
+  "/auth/google": ["GET", "login", ({ env }) => googleStart(env)],
+  "/auth/google/token": ["POST", "login", ({ request, env }) => googleToken(request, env)],
+  "/auth/me": ["GET", "player", ({ session }) => authMe(session)],
+  "/auth/logout": ["POST", "player", ({ env, session }) => authLogout(session, env)],
   "/desk/next": ["GET", "member", ({ url, env, session }) => deskNext(url, env, session)],
   "/desk/beat": ["POST", "member", ({ url, env, session }) => deskBeat(url, env, session)],
   "/desk/submit": ["POST", "member", ({ request, env, ctx, session }) => deskSubmit(request, env, ctx, session)],
   "/desk/hutter/submit": ["POST", "member", hutterSubmit],
   "/desk/hutter/entry": ["GET", "member", hutterEntry],
-  "/desk/world/design": ["POST", "member", worldDesign],
-  "/desk/world/designs": ["GET", "member", worldDesigns],
+  "/desk/world/design": ["POST", "player", worldDesign],
+  "/desk/world/designs": ["GET", "player", worldDesigns],
   "/judge/hutter/next": ["GET", "judge", judgeNext],
   "/judge/hutter/bundle": ["GET", "judge", judgeBundle],
   "/judge/hutter/verdict": ["POST", "judge", judgeVerdict],
@@ -515,7 +519,7 @@ function findRoute(path) {
 async function authorize(access, request, env) {
   if (access === "login") await rateLimit(env.LOGIN_LIMITER, clientNetwork(request));
   if (access === "public") await rateLimit(env.PUBLIC_LIMITER, clientNetwork(request));
-  if (access !== "member" && access !== "judge") return null;
+  if (access !== "member" && access !== "player" && access !== "judge") return null;
   await rateLimit(env.TOKEN_LIMITER, clientNetwork(request));
   if (access === "judge") {
     await requireJudge(request, env);
@@ -523,6 +527,9 @@ async function authorize(access, request, env) {
   }
   const session = await requireSession(request, env);
   await rateLimit(env.MEMBER_LIMITER, String(session.github_id));
+  if (access === "member" && isGoogle(session.github_id)) {
+    throw new HttpError(403, "github_required", "a Google account can only take part in the open world; sign in with GitHub");
+  }
   return session;
 }
 

@@ -299,7 +299,7 @@ class DeskHarness:
             cls.proc = subprocess.Popen(
                 cls.wrangler + ["dev", "--local", "--test-scheduled", "--ip", "127.0.0.1", "--port", str(port),
                                 "--persist-to", cls.tmp, "--var", "GITHUB_CLIENT_ID:test-client",
-                                "GITHUB_CLIENT_SECRET:" + cls.client_secret, "GITHUB_CALLBACK_URL:" + cls.base + "/world",
+                                "GITHUB_CLIENT_SECRET:" + cls.client_secret, "SIGN_IN_PAGE:" + cls.base + "/world",
                                 "PUBLIC_CACHE_SECONDS:0",
                                 "GITHUB_WEB_URL:" + github_url, "GITHUB_API_URL:" + github_url,
                                 *cls.extra_vars],

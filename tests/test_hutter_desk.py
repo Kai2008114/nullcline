@@ -1092,6 +1092,8 @@ class Site(unittest.TestCase):
             if name == "index.html":
                 self.assertIn('id="causes"', html)
                 continue
+            if name == "privacy.html":  # no cause, so it has no card and no place in the menu
+                continue
             self.assertEqual(header.count("aria-current="), 1, name)
             self.assertIn('<p class="badge" id="state">', html, name)
             # common.js builds the card from this address, so the guide has to exist.

@@ -2,6 +2,7 @@
 """The open world on a real local Worker, with a fake drand:
 python tests/test_world_desk.py   (about 40 seconds; needs Node 24 and wrangler 4)
 """
+import base64
 import concurrent.futures
 import glob
 import hashlib
@@ -57,6 +58,49 @@ class FakeDrand(http.server.BaseHTTPRequestHandler):
         pass
 
 
+def base64url(data):
+    return base64.urlsafe_b64encode(data).decode().rstrip("=")
+
+
+def challenge(verifier):
+    return base64url(hashlib.sha256(verifier.encode()).digest())
+
+
+class FakeGoogle(http.server.BaseHTTPRequestHandler):
+    """The token endpoint; `codes` maps a code to (code_challenge, claims that differ)."""
+
+    protocol_version = "HTTP/1.1"
+    codes = {}
+    broken = None  # a whole reply, instead of the normal one
+    seen = []
+
+    def do_POST(self):
+        form = dict(urllib.parse.parse_qsl(self.rfile.read(int(self.headers["content-length"])).decode()))
+        FakeGoogle.seen.append(form)
+        bound, claims = FakeGoogle.codes.pop(form["code"], (None, None))
+        if form["client_secret"] != "google-secret" or form["client_id"] != "google-client":
+            status, reply = 401, {"error": "invalid_client"}
+        elif bound != challenge(form["code_verifier"]) or form["grant_type"] != "authorization_code":
+            status, reply = 400, {"error": "invalid_grant", "error_description": "Bad Request"}
+        else:
+            claims = {"iss": "https://accounts.google.com", "aud": "google-client", "sub": "110169484474386276334",
+                      "iat": int(time.time()), "exp": int(time.time()) + 3600, "nonce": bound, **claims}
+            token = ".".join(base64url(json.dumps(part).encode()) for part in ({"alg": "RS256"}, claims, {}))
+            status, reply = 200, {"access_token": "ya29.secret", "expires_in": 3599, "scope": "openid", "token_type": "Bearer", "id_token": token}
+        body = json.dumps(reply if FakeGoogle.broken is None else FakeGoogle.broken).encode()
+        self.send_response(status)
+        self.send_header("content-type", "application/json")
+        self.send_header("content-length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+GOOGLE_IDS = 8 * 10**15
+
+
 class TestWorld(e2e.DeskHarness, unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -69,7 +113,13 @@ class TestWorld(e2e.DeskHarness, unittest.TestCase):
             cls.addClassCleanup(drand.server_close)
             cls.addClassCleanup(drand.shutdown)
             urls.append("http://127.0.0.1:%d" % drand.server_port)
-        cls.extra_vars = ("DRAND_URLS:" + ",".join(urls),)
+        google = http.server.ThreadingHTTPServer(("127.0.0.1", 0), FakeGoogle)
+        google.handle_error = lambda *a: None
+        threading.Thread(target=google.serve_forever, daemon=True).start()
+        cls.addClassCleanup(google.server_close)
+        cls.addClassCleanup(google.shutdown)
+        cls.extra_vars = ("DRAND_URLS:" + ",".join(urls), "GOOGLE_CLIENT_ID:google-client", "GOOGLE_CLIENT_SECRET:google-secret",
+                          "GOOGLE_TOKEN_URL:http://127.0.0.1:%d/token" % google.server_port)
         super().setUpClass()
 
     def sql(self, text, *values):
@@ -185,20 +235,26 @@ class TestWorld(e2e.DeskHarness, unittest.TestCase):
             return json.load(f)
 
     def test_d_lottery_and_dead_parents(self):
-        # 30 accounts for 24 places; carol's parent is gone when the epoch closes.
-        for i in range(100, 130):
+        # 30 accounts for 24 places, ten of them Google's; the parent of the first is gone when the epoch closes.
+        accounts = [*range(100, 120), *range(GOOGLE_IDS + 120, GOOGLE_IDS + 130)]
+        for i in accounts:
             self.sql("INSERT INTO accounts VALUES (?, ?, 0)", i, "user%d" % i)
             self.sql("INSERT INTO world_designs (world, epoch, github_id, design_json, created_at) VALUES ('one', 2, ?, ?, 0)",
-                     i, json.dumps({"parent": 0 if i > 100 else 999, "change": {"size": 0.01 * (i - 99)}, "region": None}))
+                     i, json.dumps({"parent": 0 if i != 100 else 999, "change": {"size": 0.01 * (i % GOOGLE_IDS - 99)}, "region": None}))
         self.pass_epochs(1)
         self.tick()
         rows = self.sql("SELECT status, reason, slot FROM world_designs WHERE epoch = 2")
         self.assertEqual(len([r for r in rows if r[1] == "not_drawn" and r[2] is None and r[0] == "refused"]), 6)
         self.assertEqual(sorted(r[2] for r in rows if r[2] is not None), list(range(24)))
         beacon = self.sql("SELECT beacon FROM world_epochs WHERE epoch = 2")[0][0]
-        order = sorted(range(100, 130), key=lambda i: hashlib.sha256(("%s|%d" % (beacon, i)).encode()).hexdigest())
-        self.assertEqual([r[0] for r in self.sql("SELECT github_id FROM world_designs WHERE epoch = 2 AND slot IS NOT NULL ORDER BY slot")], order[:24])
-        self.assertIn(self.sql("SELECT reason FROM world_designs WHERE github_id = 100")[0][0], ("parent_extinct", "not_drawn"))
+        order = sorted(accounts, key=lambda i: hashlib.sha256(("%s|%d" % (beacon, i)).encode()).hexdigest())
+        # Every GitHub account is in, and four of Google's. The drawn order holds for both.
+        out = [i for i in order if i > GOOGLE_IDS][4:]
+        self.assertEqual([r[0] for r in self.sql("SELECT github_id FROM world_designs WHERE epoch = 2 AND slot IS NOT NULL ORDER BY slot")],
+                         [i for i in order if i not in out])
+        self.assertEqual(self.sql("SELECT reason FROM world_designs WHERE github_id = 100")[0][0], "parent_extinct")
+        self.assertEqual(self.sql("SELECT COUNT(*) FROM world_designs d JOIN world_species s ON s.id = d.species WHERE d.epoch = 2"
+                                  " AND d.github_id <> s.github_id"), [(0,)])  # nobody gets the species of another
 
     def test_e_late_run_catches_up_and_replays(self):
         self.pass_epochs(20)
@@ -254,6 +310,74 @@ class TestWorld(e2e.DeskHarness, unittest.TestCase):
                 self.assertIn(sent, run("python", "cli/world_submit.py", path, "--desk", self.base, env=env))
             self.assertIn("one, epoch 24: pending", run("python", "cli/world_submit.py", "--mine", "--desk", self.base, env=env))
 
+    def google(self, code, verifier="v" * 43, bound=None, **claims):
+        FakeGoogle.codes[code] = (challenge(bound or verifier), claims)
+        return self.call("POST", "/auth/google/token", {"code": code, "verifier": verifier})
+
+    def test_fa_google_sign_in(self):
+        status, r = self.call("GET", "/auth/google")
+        address = urllib.parse.urlsplit(r["url"])
+        self.assertEqual((status, address.scheme, address.netloc, address.path), (200, "https", "accounts.google.com", "/o/oauth2/v2/auth"))
+        self.assertEqual(dict(urllib.parse.parse_qsl(address.query)), {
+            "client_id": "google-client", "redirect_uri": self.base + "/world",
+            "response_type": "code", "scope": "openid", "prompt": "select_account"})
+        self.assertTrue(self.world()["google_sign_in"])
+        users = lambda: self.call("GET", "/api/summary")[1]["lab"]["github_users"]
+        before = users()
+
+        status, r = self.google("4/0Ab_c-1")
+        self.assertEqual((status, set(r), r["status"], r["handle"]), (200, {"status", "token", "handle", "expires_at"}, "ok", "google:1"))
+        self.assertEqual(FakeGoogle.seen[-1]["redirect_uri"], self.base + "/world")
+        self.assertEqual(self.google("again", iss="accounts.google.com")[1]["handle"], "google:1")  # the same person
+        self.assertEqual(self.google("other", sub="2")[1]["handle"], "google:2")
+        self.assertEqual(users(), before)
+        # Nothing that Google said is stored, only a hash.
+        self.assertEqual(self.sql("SELECT * FROM google_accounts ORDER BY n"),
+                         [(n, hashlib.sha256(b"google|" + sub).hexdigest()) for n, sub in ((1, b"110169484474386276334"), (2, b"2"))])
+
+        # A Google account takes part in the open world and in nothing else.
+        token = r["token"]
+        self.assertEqual(self.call("GET", "/auth/me", token=token)[1]["handle"], "google:1")
+        for method, path in (("GET", "/desk/next"), ("POST", "/desk/beat?lease=x"), ("POST", "/desk/submit"),
+                             ("POST", "/desk/hutter/submit"), ("GET", "/desk/hutter/entry?id=1")):
+            status, reply = self.call(method, path, token=token)
+            self.assertEqual((status, reply["error"]), (403, "github_required"), path)
+        status, r = self.call("POST", "/desk/world/design", {"parent": 0, "change": {"size": 0.3}}, token)
+        self.assertEqual(status, 202, r)
+        self.pass_epochs(1)
+        self.tick()
+        mine = self.call("GET", "/desk/world/designs", token=token)[1]["designs"]
+        self.assertEqual([d["status"] for d in mine], ["accepted"])
+        w = self.world()
+        self.assertEqual(w["handles"][str(GOOGLE_IDS + 1)], "google:1")
+        self.assertIn(GOOGLE_IDS + 1, [s[3] for s in w["species"]])
+        self.assertEqual(self.call("POST", "/auth/logout", token=token)[0], 200)
+        self.assertEqual(self.call("GET", "/auth/me", token=token)[0], 401)
+
+        # At most 12 enter an epoch, even if places stay free.
+        for i in range(GOOGLE_IDS + 200, GOOGLE_IDS + 215):
+            self.sql("INSERT INTO accounts VALUES (?, ?, 0)", i, "google:%d" % (i - GOOGLE_IDS))
+            self.sql("INSERT INTO world_designs (world, epoch, github_id, design_json, created_at) VALUES ('one', ?, ?, ?, 0)",
+                     w["world"]["epoch"] + 1, i, json.dumps({"parent": 0, "change": {"size": 0.01}, "region": None}))
+        self.pass_epochs(1)
+        self.tick()
+        self.assertEqual(self.sql("SELECT SUM(slot IS NOT NULL), SUM(reason = 'not_drawn') FROM world_designs WHERE github_id >= ?", GOOGLE_IDS + 200), [(12, 3)])
+
+    def test_fb_google_refusals(self):
+        # The Desk takes 30 sign-in calls a minute from one address, so this list is short.
+        accounts = self.sql("SELECT COUNT(*) FROM accounts")
+        for claims in ({"aud": "another-app"}, {"iss": "https://accounts.example.com"}, {"exp": int(time.time()) - 1},
+                       {"nonce": "x"}, {"sub": 5}):
+            self.assertEqual(self.google("bad", **claims)[1]["error"], "google_error", claims)
+        self.assertEqual(self.google("stolen", bound="w" * 43)[1]["error"], "code_expired")  # issued to another browser
+        self.assertEqual(self.call("POST", "/auth/google/token", {"code": "unknown", "verifier": "v" * 43})[0], 410)
+        for code, verifier in (("a b", "v" * 43), (None, "v" * 43), ("x", "short")):
+            self.assertEqual(self.call("POST", "/auth/google/token", {"code": code, "verifier": verifier})[1]["error"], "bad_code", (code, verifier))
+        self.addCleanup(setattr, FakeGoogle, "broken", None)
+        for FakeGoogle.broken in ([], {"id_token": "a.b"}, {"error": "invalid_client"}):
+            self.assertEqual(self.google("broken")[1]["error"], "google_error", FakeGoogle.broken)
+        self.assertEqual(self.sql("SELECT COUNT(*) FROM accounts"), accounts)
+
     def test_g_late_write(self):
         """A design whose write is delayed past closing must not replace the one the epoch was computed with."""
         with open(os.path.join(e2e.WORKER, "src", "world.js"), encoding="utf-8") as f:
@@ -269,7 +393,7 @@ class TestWorld(e2e.DeskHarness, unittest.TestCase):
         self.start("two", 60)  # ends the first
         w = self.world()
         self.assertEqual((w["world"]["id"], w["world"]["epoch"], len(w["species"])), ("two", 0, 2))
-        self.assertEqual(self.sql("SELECT COUNT(*) FROM world_epochs WHERE world = 'one'"), [(23,)])
+        self.assertEqual(self.sql("SELECT COUNT(*) FROM world_epochs WHERE world = 'one'"), [(25,)])
 
 
 if __name__ == "__main__":

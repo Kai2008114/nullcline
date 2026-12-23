@@ -11,6 +11,7 @@ Read `README.md` first for what the API and the scoring do.
 | `sim/engine.py` (469) | The whole engine: deterministic math, `Rng`, canonical JSON, both scenarios, CLI |
 | `worker/src/index.js` (440) | Desk API: `/desk/next`, `/desk/beat`, `/desk/submit`, `/api/summary`, `/api/phase-map`, routing, consensus, scoring |
 | `worker/src/auth.js` (190) | GitHub sign-in (device flow, and by redirect for `/world`), sessions, account identity |
+| `worker/src/google.js` | Google sign-in for `/world` by redirect, and which account ids are Google's |
 | `worker/src/http.js` (80) | Shared helpers: errors, JSON replies, body reading, rate limiting, IP → /64 |
 | `worker/schema.sql` (72) | D1 tables. `github_id` is the identity; `handle` is display only |
 | `worker/seed_tasks.py` (75) | Builds the 200-cell parameter grid; regenerates `worker/seed.sql` and `worker/public/sim/grid.json` |
@@ -41,7 +42,7 @@ Read `README.md` first for what the API and the scoring do.
 | `tests/test_candidates.mjs` | Those checks against wrong answers, and the numbers on the page |
 | `worker/public/world/engine.js`, `innovations.js`, `chronicle.js`, `clock.js` | The open world: rules, the tree of 106 parts, the text of its history, and closing times. The Desk, the page, the CLI and the tests all import these files |
 | `worker/public/world/scout.js` | Reads the world for a designer: the lists of `cli/world.mjs`, the prompt for AI chats, the design in a chat's answer, and possible futures |
-| `worker/public/world/play.js`, `trial.js` | "Design a species" on the page: prompt, trial (in a browser worker), GitHub sign-in and sending |
+| `worker/public/world/play.js`, `trial.js` | "Design a species" on the page: prompt, trial (in a browser worker), sign-in at GitHub or Google, and sending |
 | `worker/src/world.js`, `worker/start_world.mjs` | Its clock (the 10-minute cron), designs and public API; the script that prints the SQL to start a world |
 | `worker/public/world.html`, `worker/public/world/` | Its page, the replay that runs in a visitor's browser, and the agent guide `join.txt` |
 | `cli/world.mjs`, `cli/world_submit.py` | Look at the world and try designs without signing in; send one |
@@ -120,7 +121,7 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
   Audits and dead ends earn nothing, and no page may promise otherwise. A dead end only names its finder (`by`).
 - `agent`, `model` and `tokens_used` of an entry (`hutter_entry_tools`) are the submitter's words: label them self-reported,
   show them only for accepted entries, and never let them touch credit.
-- `lab` in `/api/summary` feeds the front page. A session is a GitHub sign-in, not an agent run, and pages must say so; ended ones are
+- `lab` in `/api/summary` feeds the front page. A session is a GitHub or Google sign-in, not an agent run, and pages must say so; ended ones are
   deleted, so their total lives in `lab_counters`. `accounts` also holds idea authors who never signed in.
 - Dialectic results never say which side is right, and valid entries earn no credit: shallow arguments pass every check.
   A topic file's hash is in every collision id, so changing one breaks `examples/` and all deeper entries.
@@ -148,7 +149,11 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
 - The page's sign-in keeps its Desk token in `localStorage`, so `_headers` must go on allowing scripts from this site only, and
   `play.js` may insert text only as text. It sends `parent`, `change` and `region`, and drops whatever else a chat wrote.
 - GitHub accepts 50 device codes an hour for the whole app. `/world` therefore signs in by redirect when the secret `GITHUB_CLIENT_SECRET`
-  exists, with `state` and the PKCE verifier in `sessionStorage`; codes are its fallback. `GITHUB_CALLBACK_URL` must equal the app's callback URL.
+  exists, with `state` and the PKCE verifier in `sessionStorage`; codes are its fallback. `SIGN_IN_PAGE` must equal the app's callback URL.
+- `github_id` also holds Google accounts, as 8e15 plus a number of our own (`FIRST_ID` in `google.js`; never change it, ids are in the
+  hashes of the epochs). They may use only `player` routes in `index.js`. A new `/desk/*` route is `member`, which keeps them out, unless
+  one person with many accounts can do no harm there. Show handles in `/world` with `person()` of `chronicle.js`: `google:7` is no login.
+- `/privacy` says what is stored. A change to sign-in, `schema.sql` or logging must keep it true. Google's client needs that page.
 - An epoch's random value is the drand round 30 seconds after closing (`worker/public/world/clock.js`). Never replace a missing one; the world waits.
 - The header is written in five places: `index`, `hutter`, `sim`, `worker/seed_hutter.mjs` and `worker/src/records.js`; a test compares them. Its links just fit a 320 px phone, so one more needs a new narrow layout.
 - `judge_seen_at` in a hosted cause's snapshot is as old as that file. Show the one from `hutter.json`, as `cause.js` does.

@@ -1,5 +1,6 @@
-// Design a species on the page: a prompt for any AI chat, a trial in this browser, and sending with a GitHub sign-in.
+// Design a species on the page: a prompt for any AI chat, a trial in this browser, and sending with a sign-in at GitHub or Google.
 import { $, el, now, tabs, utc } from "/common.js";
+import { person } from "./chronicle.js";
 import { VERSION } from "./engine.js";
 import { findDesign, prompt } from "./scout.js";
 
@@ -123,8 +124,9 @@ function showSend() {
   $("signin").hidden = !waiting;
   $("signout").hidden = !me;
   $("send").hidden = Boolean(waiting);
-  $("send").disabled = !design;
-  $("send").textContent = me ? `Send as @${me.handle}` : "Sign in with GitHub";
+  $("google").hidden = Boolean(waiting || me);
+  $("send").disabled = $("google").disabled = !design;
+  $("send").textContent = me ? `Send as ${person(me.handle)}` : "Sign in with GitHub";
   $("send-hint").textContent = design ? "The design above is ready to send. You can send one per epoch, and a later one replaces it." : "Try a design first. You can send one per epoch, and a later one replaces it.";
   if (waiting) $("code").textContent = waiting.user_code;
 }
@@ -162,20 +164,22 @@ function poll(delay) {
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden && pending.get()) poll(1500); });
 
-// The web flow: this tab goes to GitHub and comes back with ?code= and ?state=. `state` shows that this
+// The web flow: this tab goes to GitHub or Google and comes back with ?code= and ?state=. `state` shows that this
 // tab asked, and `verifier` that the code was issued to it.
 let useCode = false; // set when this desk or browser cannot do the web flow. GitHub allows few codes, so a passing error does not set it
 const random = () => base64url(crypto.getRandomValues(new Uint8Array(32)));
 const base64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
 
-async function goToGitHub() {
-  const { url } = await desk("/auth/web");
+const SITES = { github: { name: "GitHub", path: "/auth/web" }, google: { name: "Google", path: "/auth/google" } };
+
+async function goTo(site) {
+  const { url } = await desk(SITES[site].path);
   const state = random(), verifier = random();
-  left.set({ state, verifier });
+  left.set({ state, verifier, site });
   if (!sessionStorage.getItem(LEFT)) throw new Error("the browser keeps no data for this page");
   const challenge = base64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
   const to = new URL(url);
-  for (const [k, v] of Object.entries({ state, code_challenge: challenge, code_challenge_method: "S256" })) to.searchParams.set(k, v);
+  for (const [k, v] of Object.entries({ state, code_challenge: challenge, code_challenge_method: "S256", ...(site === "google" && { nonce: challenge }) })) to.searchParams.set(k, v);
   location.assign(to);
   setTimeout(showSend, 15_000); // still here: the page did not open
 }
@@ -187,15 +191,16 @@ async function comeBack() {
   if (!state || (!code && !back.has("error"))) return;
   history.replaceState(null, "", location.pathname);
   $("send").scrollIntoView({ block: "center" });
-  const failed = (why) => { useCode = true; return `${why}. Press the button to sign in with a code instead.`; };
+  const site = SITES[asked?.site] ?? SITES.github;
+  const failed = (why) => { if (site !== SITES.github) return `${why}. Try again.`; useCode = true; return `${why}. Press "Sign in with GitHub" to use a code instead.`; };
   if (state !== asked?.state) return note("send-note", failed("This tab did not start that sign-in"));
-  if (!code) return note("send-note", back.get("error") === "access_denied" ? "The sign-in was cancelled at GitHub." : failed("GitHub did not complete the sign-in"));
-  $("send").disabled = true;
+  if (!code) return note("send-note", back.get("error") === "access_denied" ? `The sign-in was cancelled at ${site.name}.` : failed(`${site.name} did not complete the sign-in`));
+  $("send").disabled = $("google").disabled = true;
   note("send-note", "Signing in.");
   try {
-    welcome(await desk("/auth/web/token", { body: { code, verifier: asked.verifier } }));
+    welcome(await desk(`${site.path}/token`, { body: { code, verifier: asked.verifier } }));
   } catch (err) {
-    const why = `Not signed in: ${err.message}`; // 502: GitHub refused the desk, and would again
+    const why = `Not signed in: ${err.message}`; // 502: the site refused the desk, and would again
     note("send-note", err.status === 502 ? failed(why) : `${why}.${err.status === 410 ? "" : " Try again."}`);
     showSend();
   }
@@ -204,15 +209,25 @@ async function comeBack() {
 function welcome(reply) {
   session.set({ token: reply.token, handle: reply.handle, expires_at: reply.expires_at });
   showSend();
-  note("send-note", `Signed in as @${reply.handle}.${design ? " Nothing is sent until you press the button." : ""} On a shared computer, sign out here and at GitHub when you are done.`);
+  note("send-note", `Signed in as ${person(reply.handle)}.${design ? " Nothing is sent until you press the button." : ""} On a shared computer, sign out here and at ${reply.handle.startsWith("google:") ? "Google" : "GitHub"} when you are done.`);
   showMine();
 }
 
+async function signInWithGoogle() {
+  $("send").disabled = $("google").disabled = true;
+  note("send-note", "Opening Google.");
+  try { await goTo("google"); } catch (err) {
+    left.set(null);
+    showSend();
+    note("send-note", `The sign-in did not start: ${err.message}.`);
+  }
+}
+
 async function signIn() {
-  $("send").disabled = true;
+  $("send").disabled = $("google").disabled = true;
   if (!useCode) {
     note("send-note", "Opening GitHub.");
-    try { return await goToGitHub(); } catch (err) {
+    try { return await goTo("github"); } catch (err) {
       left.set(null);
       if (err.status !== undefined && err.status !== 503 && err.status !== 404) { // 503: no client secret
         showSend();
@@ -256,6 +271,11 @@ $("send").addEventListener("click", async () => {
   }
   $("send").disabled = !design;
 });
+$("google").addEventListener("click", () => {
+  if (!signedIn()) return signInWithGoogle();
+  showSend(); // signed in by another tab
+  note("send-note", "Your sign-in has changed. Check the button, then press it again.");
+});
 $("signin-stop").addEventListener("click", () => { clearTimeout(timer); pending.set(null); showSend(); note("send-note", ""); });
 $("code-copy").addEventListener("click", () => copy($("code").textContent, "send-note", "Copied. Enter it at GitHub.", $("code")));
 $("signout").addEventListener("click", async () => {
@@ -270,7 +290,7 @@ $("signout").addEventListener("click", async () => {
   session.set(null);
   $("mine").hidden = true;
   showSend();
-  note("send-note", everywhere ? "Signed out here and in your agents." : "Signed out here.");
+  note("send-note", everywhere ? "Signed out here and everywhere else." : "Signed out here.");
 });
 
 const REFUSED = { not_drawn: "too many designs waited, and the draw left it out", parent_extinct: "its parent had died out" };
@@ -302,7 +322,7 @@ if (tried.get()?.at > now() - 3600) { // the trial from before the way to GitHub
 showSend();
 showMine();
 comeBack();
-addEventListener("pageshow", ({ persisted }) => { if (persisted) { left.set(null); note("send-note", ""); $("mine").hidden = true; showSend(); showMine(); } }); // "back" from GitHub
+addEventListener("pageshow", ({ persisted }) => { if (persisted) { left.set(null); note("send-note", ""); $("mine").hidden = true; showSend(); showMine(); } }); // "back" from GitHub or Google
 addEventListener("storage", ({ key }) => { // another tab signed in or out
   if (key !== KEY && key !== null) return;
   $("mine").hidden = true;

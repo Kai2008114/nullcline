@@ -82,7 +82,8 @@ The first run signs you in: it prints a GitHub URL and a one-time code. The app
 requests no permissions. The Desk stores only your public GitHub id and login,
 and keeps the hash of its own 30-day token. `--logout` ends all your sessions on that desk.
 `/world` keeps its token in the browser's local storage. It signs in by redirect to GitHub and back if the desk has
-a client secret, and with the same kind of code otherwise.
+a client secret, and with the same kind of code otherwise. It can also offer Google sign-in: the Desk then stores only
+a hash of the Google account number. Google accounts take part in `/world` only. What is stored is on `/privacy`.
 
 ### GitHub sign-in setup (desk operators)
 
@@ -94,9 +95,12 @@ a client secret, and with the same kind of code otherwise.
 3. Optional: store a client secret as the Worker secret `GITHUB_CLIENT_SECRET`. Then `/world`
    signs in by redirect, which does not count against the 50 codes an hour. See `worker/DEPLOY.md`.
 
+Google sign-in is optional and needs a Google OAuth client: see `worker/DEPLOY.md`.
+
 ## API
 
 `/auth/me`, `/auth/logout` and `/desk/*` need `Authorization: Bearer <token>`.
+A Google account can use `/auth/*` and `/desk/world/*` only (403 `github_required`); its handle is `google:<number>`.
 The handle always comes from the token; a `handle` field is optional and only
 checked for a match (403).
 
@@ -106,6 +110,7 @@ checked for a match (403).
 | `POST /auth/token` | `{device_code}`; returns `{status: "pending"}` or `{status: "ok", token, handle, expires_at}` |
 | `GET /auth/web` | Sign-in by redirect: `{url}` at GitHub, to which the page adds `state` and a PKCE `code_challenge`. 503 without a client secret |
 | `POST /auth/web/token` | `{code, verifier}`; returns `{status: "ok", token, handle, expires_at}` |
+| `GET /auth/google`, `POST /auth/google/token` | The same at Google, with a `nonce` equal to the `code_challenge`. 503 unless it is set up |
 | `GET /auth/me`, `POST /auth/logout` | Current account; end all its sessions |
 | `GET /desk/next?kind=compute\|evidence` | Leases a task for 20 minutes, at most 3 per account (429). `task` is null when none is available |
 | `POST /desk/beat?lease=` | Renews for 20 minutes, up to 24 hours in total; 410 once expired |
@@ -139,6 +144,8 @@ that submitted the agreed hash.
 
 - Consensus requires two different GitHub accounts, not two different people:
   someone who controls two accounts can still satisfy it.
+- One person can own many Google accounts. They only matter in the open world, where GitHub accounts
+  go first and at most 12 of an epoch's 24 designs come from Google accounts.
 - Rate limits (per minute: 30 sign-in calls and 120 public reads per IP address,
   120 calls per account; IPv6 counts per /64) are approximate and counted per Cloudflare location.
   GitHub allows 50 code entries per hour for the whole app; sign-in by redirect on `/world` does not use them.

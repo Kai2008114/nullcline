@@ -13,8 +13,13 @@
     // Public id of the GitHub OAuth app (not a secret). Sign-in answers 503
     // while it is empty. The app must have "Enable Device Flow" ticked.
     "GITHUB_CLIENT_ID": "Ov23liyY7uAGRoWyvSZ7",
-    // Sign-in by redirect returns here. Needs the secret GITHUB_CLIENT_SECRET: see DEPLOY.md.
-    "GITHUB_CALLBACK_URL": "https://nullcline.taiwancapex.com/world",
+    // Sign-in by redirect returns here, from GitHub (needs the secret GITHUB_CLIENT_SECRET) and from Google.
+    "SIGN_IN_PAGE": "https://nullcline.taiwancapex.com/world",
+    // Public id of the Google OAuth client. The open world offers Google sign-in once this and the
+    // secret GOOGLE_CLIENT_SECRET exist: see DEPLOY.md.
+    "GOOGLE_CLIENT_ID": "",
+    "GOOGLE_AUTH_URL": "https://accounts.google.com/o/oauth2/v2/auth",
+    "GOOGLE_TOKEN_URL": "https://oauth2.googleapis.com/token",
     "PUBLIC_CACHE_SECONDS": "30",
     // Where judge.yml runs. Starting it needs the secret GITHUB_ACTIONS_TOKEN: see DEPLOY.md.
     "JUDGE_REPO": "taiwancapex/nullcline",

@@ -5,12 +5,14 @@
 import { DISASTERS, World, design } from "../public/world/engine.js";
 import { Recorder, card } from "../public/world/chronicle.js";
 import { DRAND, closesAt, roundOf } from "../public/world/clock.js";
+import { googleReady, isGoogle } from "./google.js";
 import { HttpError, json, nowSeconds, readJsonBody, sha256Hex } from "./http.js";
 
 const SETTLE_SECONDS = 45;      // from closing to computing: every design is stored and drand has published
 const GRACE_SECONDS = 5;        // a design that arrived in time may reach the database this late, and no later
 const MAX_EPOCHS_PER_RUN = 12;  // a run that is late catches up in steps
 const MAX_DESIGNS = 24;         // per epoch; beyond that the random value draws
+const MAX_GOOGLE = 12;          // of those: one person can own many Google accounts
 const MAX_SPECIES = 20000;      // the world ends there: every run reads all of them, and a Worker has 128 MB
 const LOG_PAGE = 500;
 const ENTRIES_SHOWN = 400;
@@ -72,13 +74,17 @@ export async function advanceWorld(env) {
     // The random value sets the order, and who is in if there are too many. Arriving first gives no advantage.
     const drawn = (await Promise.all(results.map(async (d) => ({ ...d, lot: await sha256Hex(`${random}|${d.github_id}`) }))))
       .sort((a, b) => (a.lot < b.lot ? -1 : 1));
-    const entered = drawn.slice(0, MAX_DESIGNS);
+    // GitHub accounts come first. The order among those who are in is the drawn one either way.
+    const google = drawn.filter((d) => isGoogle(d.github_id)).slice(0, MAX_GOOGLE);
+    const inside = new Set([...drawn.filter((d) => !isGoogle(d.github_id)), ...google].slice(0, MAX_DESIGNS));
+    const entered = drawn.filter((d) => inside.has(d));
     const verdicts = world.step(random, entered.map((d) => ({ by: d.github_id, ...JSON.parse(d.design_json) })));
     const { frame, entries, died } = recorder.read(world);
     const born = world.species.filter((s) => s && s.born === epoch).map(card);
     const hash = await sha256Hex(world.canonical()), ended = !world.alive.length || world.species.length >= MAX_SPECIES;
-    const outcome = drawn.map((d, i) => ({ id: d.id, slot: i < entered.length ? i : null,
-      species: verdicts[i]?.species ?? null, reason: i < entered.length ? verdicts[i].error ?? null : "not_drawn" }));
+    const outcome = [
+      ...entered.map((d, i) => ({ id: d.id, slot: i, species: verdicts[i].species ?? null, reason: verdicts[i].error ?? null })),
+      ...drawn.filter((d) => !inside.has(d)).map((d) => ({ id: d.id, slot: null, species: null, reason: "not_drawn" }))];
 
     // One transaction. The first statement writes nothing if a design slipped in after they were read, and
     // fails if another run was faster; the others then have nothing to build on.
@@ -199,6 +205,7 @@ export async function worldSummary({ env }) {
     // [id, name, parent, designer, born, died, traits]
     species: species.results.map((s) => [s.id, s.name, s.parent, s.github_id, s.born, s.died, JSON.parse(s.traits_json)]),
     handles,
+    google_sign_in: googleReady(env),
     found: JSON.parse(row.story_json).found,
     entries: entries.results,
   };
