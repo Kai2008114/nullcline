@@ -816,6 +816,25 @@ class ReportDesk(HutterBase, unittest.TestCase):
         self.call("POST", "/desk/report/withdraw?id=%d" % r["report_id"], {}, token=e2e.token_for("mallory"))
         self.assertEqual(self.report("mallory", title="One more")[1]["error"], "report_limit")
 
+    def test_d_public_copy_forgets_deleted_reports(self):
+        def copy():
+            time.sleep(1)
+            path = os.path.join(self.tmp, "reports.json")
+            r = subprocess.run(
+                self.wrangler + ["r2", "object", "get", "nullcline-public/reports/hutter.json", "--local", "--persist-to",
+                                 self.tmp, "--file", path], cwd=e2e.WORKER, env=self.env, stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=100)
+            self.assertEqual(r.returncode, 0, r.stdout.decode("utf-8", "replace"))
+            with open(path, encoding="utf-8") as f:
+                return [x["id"] for x in json.load(f)["reports"]]
+        number = self.report("zoe", title="Taken down")[1]["report_id"]
+        self.assertIn(number, copy())
+        self.sql("DELETE FROM reports WHERE id = %d" % number)  # as in DEPLOY.md
+        url = self.base + "/__scheduled?cron=" + urllib.parse.quote("*/10 * * * *")
+        with urllib.request.urlopen(url, timeout=60) as r:
+            r.read()
+        self.assertNotIn(number, copy())
+
     def test_c_client(self):
         script = os.path.join(e2e.ROOT, "cli", "report.py")
         with tempfile.TemporaryDirectory() as tmp:
