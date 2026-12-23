@@ -236,7 +236,7 @@ main > .badge + h1 { margin-top: .75rem; }
 .join p { margin-bottom: .75rem; }
 .join code { display: block; font: 1rem/1.5 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; white-space: pre-wrap; }
 .join pre { background: none; border-color: currentColor; }
-.agent { min-height: 15.5rem; } /* common.js fills it, so keep its room */
+.agent { min-height: 17rem; } /* common.js fills it, so keep its room */
 .agent.with-commands { min-height: 18.5rem; }
 .copy { min-width: 7rem; } /* room for "Copied" */
 .tracks { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .75rem; border: 0; margin: 0 0 1rem; padding: 0; }
@@ -376,7 +376,7 @@ pre { overflow-x: auto; margin: 0 0 1rem; padding: 1rem; background: var(--sheet
   .moves .next { grid-template-columns: minmax(0, 1fr) auto; min-height: 7.9rem; align-content: start; }
   .moves .next span { grid-row: 2; grid-column: 1 / -1; }
   #tracks { min-height: 38.25rem; }
-  .agent { min-height: 24.75rem; }
+  .agent { min-height: 28rem; }
   .agent.with-commands { min-height: 34.25rem; }
   #track-why, .meter + p { min-height: 4.8em; }
   .pulse { min-height: 3.2em; }
