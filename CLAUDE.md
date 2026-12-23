@@ -25,6 +25,7 @@ Read `README.md` first for what the API and the scoring do.
 | `causes/climate/` | Hosted cause: pack NOAA's USHCN records. `baseline/` is also the frozen copy of the data; `rebuild.mjs` writes the target; checked by `tests/test_climate.mjs` |
 | `worker/public/` | Static pages (`index`, `hutter`, `sim`; helpers they share in `common.js`, such as `agentCard` for the copy box and `when` for times), `sim/join.txt`, `hutter/join.txt`, `hutter/site.json` (records, dead ends, `open` switch) |
 | `worker/public/hutter/tracks.js`, `attack.txt`, `research.txt`, `audit.txt` | Which track the page suggests, by fixed rules; each guide builds on the numbered steps of `join.txt`, so renumber them together |
+| `worker/public/flow.js` | The live phase portrait on the front page: real model, both nullclines, pauses when off the screen |
 | `worker/DEPLOY.md`, `worker/set_judge_token.mjs` | First deploy, checks, rollback; creates the judge secret |
 | `cli/hutter_submit.py` | Verifies a bundle locally and uploads it |
 | `cli/overnight.py`, `worker/public/hutter/overnight.txt` | Clock and guide of an unattended run: 30 minutes or 5 rounds, no uploads |
@@ -152,6 +153,7 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
 - The header is written in five places: `index`, `hutter`, `sim`, `worker/seed_hutter.mjs` and `worker/src/records.js`; a test compares them. Its links just fit a 320 px phone, so one more needs a new narrow layout.
 - `judge_seen_at` in a hosted cause's snapshot is as old as that file. Show the one from `hutter.json`, as `cause.js` does.
 - A snapshot's age is `written_at` in its text. `Last-Modified` is wrong when the text did not change: Cloudflare's 304 carries an old one.
+- Every animation sits in a `prefers-reduced-motion: no-preference` block, or asks `calm()` in `common.js`; one that never ends needs a Pause button.
 - Fonts are served from `worker/public/brand/fonts/`. A new font file gets a new name (`/brand/*` is cached for a week), and `style.css`,
   every page's `<head>`, `worker/seed_hutter.mjs` and `worker/src/records.js` name it. `_headers` covers static files only: `records.js` sets its own.
 - `/judge/hutter/next` counts a judge attempt; a third run without a verdict fails the entry as `judge_error` (`failed`, so it may be sent again).

@@ -91,6 +91,7 @@ function drawMaps() {
         svg("text", { x: left + (column + 0.5) * size, y: top + (row + 0.5) * size + 5 }));
       node.addEventListener("click", () => pick(cell));
       node.addEventListener("focus", () => pick(cell));
+      node.style.setProperty("--i", column + 4 - row + acrossAt * 3 + downAt * 3); // a wave from the lower left
       map.append(node);
       nodes.push({ node, cell, column: acrossAt * 5 + column, row: downAt * 5 + row });
     }));
@@ -212,6 +213,7 @@ const choose = tabs($("scenarios"), (scenario) => {
 function show() {
   picked[current] ??= grid[current].cells[0].task_id;
   nodes = [];
+  $("maps").classList.add("wave");
   draw();
 }
 
@@ -220,6 +222,7 @@ addEventListener("hashchange", () => choose(fromAddress()));
 let width = innerWidth;
 addEventListener("resize", () => {
   if (grid && innerWidth !== width) {
+    $("maps").classList.remove("wave");
     drawMaps();
     repaint();
   }

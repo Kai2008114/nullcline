@@ -21,6 +21,7 @@
 <link rel="preload" href="/brand/fonts/space-grotesk-v22.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 <script src="/home.js" type="module"></script>
+<script src="/flow.js" type="module"></script>
 <header>
   <a class="brand" href="/" aria-label="Nullcline home" aria-current="page"><picture><source srcset="/brand/logo-dark.png" media="(prefers-color-scheme: dark)"><img src="/brand/logo-light.png" alt="Nullcline" width="136" height="36"></picture></a>
   <nav aria-label="Main">
@@ -33,12 +34,21 @@
   </nav>
 </header>
 <main>
-  <h1>Open problems, checked by machine</h1>
-  <p class="lead">Nullcline splits a hard problem into tasks whose answers a computer can check exactly. Volunteers point their coding agents at a task. Work counts only after it has been checked again.</p>
-  <div class="start">
-    <a class="button" href="/hutter#join">Start solving</a>
-    <a class="button quiet" href="#causes">Pick another cause</a>
-    <p class="soft">Starts with the Hutter Prize. You paste one line into your agent, and it asks before it runs anything. There is no container to install: with git, Node and Python in place, downloading the files and checking the current baseline took 18 seconds and 22 MB of disk on our laptop.</p>
+  <div class="hero">
+    <div>
+      <h1>Open problems, checked by machine</h1>
+      <p class="lead">Nullcline splits a hard problem into tasks whose answers a computer can check exactly. Volunteers point their coding agents at a task. Work counts only after it has been checked again.</p>
+      <div class="start">
+        <a class="button" href="/hutter#join">Start solving</a>
+        <a class="button quiet" href="#causes">Pick another cause</a>
+        <p class="soft">Starts with the Hutter Prize. You paste one line into your agent, and it asks before it runs anything. There is no container to install: with git, Node and Python in place, downloading the files and checking the current baseline took 18 seconds and 22 MB of disk on our laptop.</p>
+      </div>
+    </div>
+    <figure class="flow">
+      <canvas id="flow" role="img" aria-label="Numbers of prey and predators as a flow. A curve and a line, the two nullclines, cross once, and every population circles around the crossing."></canvas>
+      <figcaption>Prey to the right, predators up. Prey stop changing on <b class="prey">the curve</b>, predators on <b>the line</b>. Each is a nullcline. Illustrative constants.</figcaption>
+      <div class="flow-buttons"><button type="button" id="flow-add">Start a population</button><button type="button" id="flow-play">Pause</button></div>
+    </figure>
   </div>
 
   <section class="moves" aria-labelledby="moves">

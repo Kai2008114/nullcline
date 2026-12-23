@@ -77,6 +77,7 @@ function drawMap() {
         svg("text", { x: left + (column + 0.5) * w, y: top + (row + 0.5) * h + 5 }, `${p}${W > 420 ? "%" : ""}`));
       node.addEventListener("click", () => pick(young, founders));
       node.addEventListener("focus", () => pick(young, founders));
+      node.style.setProperty("--i", column + rows.length - 1 - row); // a wave from the lower left
       plot.append(node);
       nodes.push({ node, young, founders, row, column, p });
     });
@@ -194,13 +195,14 @@ $("own-run").addEventListener("click", () => {
 const choose = tabs($("loads"), (chosen) => {
   load = Number(chosen);
   if (!map) return;
+  $("map").classList.add("wave");
   drawMap();
   drawTable();
   inspect();
 });
 let width = innerWidth;
 addEventListener("resize", () => {
-  if (map && innerWidth !== width) drawMap();
+  if (map && innerWidth !== width) { $("map").classList.remove("wave"); drawMap(); }
   width = innerWidth;
 });
 

@@ -16,6 +16,21 @@
 .dot { fill: var(--ink); }
 .ring { fill: var(--sheet); stroke: var(--strip); stroke-width: 1.5; }
 .edge { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+.specimen button { grid-area: 1 / 1; place-self: end; margin: .75rem; box-shadow: inset 0 0 0 1px var(--ink); }
+.value { fill: none; stroke: var(--strip); stroke-width: 6; }
+/* Each picture is made in front of the reader, once it is on the screen */
+@media (prefers-reduced-motion: no-preference) {
+  .enters :is(.appears, .drawn, .grows, .value) { animation: .5s cubic-bezier(.2, .8, .2, 1) calc(var(--i) * var(--gap)) backwards paused; }
+  .enters.seen :is(.appears, .drawn, .grows, .value) { animation-play-state: running; }
+  .enters .appears { --gap: 14ms; animation-name: appears; }
+  .enters :is(.drawn, .value) { stroke-dasharray: 1; }
+  .enters .drawn { --gap: 90ms; animation-name: drawn; animation-duration: .8s; }
+  .enters .grows { --gap: 35ms; animation-name: grows; transform-box: fill-box; transform-origin: center; }
+  .enters .value { animation: drawn calc(var(--long) * 3s) linear calc(var(--from) * 3s) backwards paused; }
+}
+@keyframes appears { from { opacity: 0; } }
+@keyframes drawn { from { stroke-dashoffset: 1; } }
+@keyframes grows { from { transform: scale(0); } }
 @media (max-width: 44rem) {
   .wall { grid-template-columns: minmax(0, 1fr); margin-top: 2.5rem; }
 }

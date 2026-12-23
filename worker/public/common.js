@@ -11,6 +11,37 @@ export const mb = (n) => `${(n / 1e6).toFixed(2)} MB`;
 export const now = () => Date.now() / 1000;
 export const utc = (seconds) => new Date(seconds * 1000).toISOString().slice(0, 16).replace("T", " ");
 
+export const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// Fills in a number that was still loading by counting up to it. Later changes are shown at once.
+// Not for a best size: on the way up it would show a record that nobody has.
+const counted = new WeakSet();
+export function countUp(node, n, text = bytes) {
+  const first = !counted.has(node);
+  counted.add(node);
+  node.dataset.n = n;
+  node.textContent = text(n);
+  if (!first || n < 2 || calm() || document.hidden) return;
+  const start = performance.now();
+  const step = (time) => {
+    const t = Math.min(1, Math.max(0, time - start) / 700);
+    if (node.dataset.n !== String(n)) return; // a newer number is there
+    node.textContent = text(Math.round(n * (1 - (1 - t) ** 4)));
+    if (t < 1 && !document.hidden) requestAnimationFrame(step);
+    else node.textContent = text(n);
+  };
+  requestAnimationFrame(step);
+}
+
+// Adds the class "seen" once `node` is on the screen. Until then style.css may hold back its picture.
+const entering = new IntersectionObserver((all) => {
+  for (const { target, isIntersecting } of all) if (isIntersecting) { target.classList.add("seen"); entering.unobserve(target); }
+}, { threshold: 0.25 });
+export function onEnter(node) {
+  node.classList.add("enters");
+  entering.observe(node);
+}
+
 export function ago(seconds) {
   const minutes = Math.max(0, Math.round((now() - seconds) / 60));
   if (minutes < 1) return "just now";
@@ -165,6 +196,7 @@ export function agentCard(box, commands) {
 
   const reset = () => {
     clearTimeout(timer);
+    copy.classList.remove("done");
     copy.textContent = "Copy";
     if (!copy.disabled) note.textContent = "";
   };
@@ -180,8 +212,9 @@ export function agentCard(box, commands) {
     try {
       await navigator.clipboard.writeText(code.textContent);
       copy.textContent = "Copied \u2713";
+      copy.classList.add("done");
       note.textContent = `Copied. Paste it into ${agent[3]}.`;
-      timer = setTimeout(() => { copy.textContent = "Copy"; }, 2000);
+      timer = setTimeout(() => { copy.textContent = "Copy"; copy.classList.remove("done"); }, 2000);
     } catch {
       getSelection().selectAllChildren(code);
       note.textContent = "The browser blocked copying. The text is selected, so copy it by hand.";
