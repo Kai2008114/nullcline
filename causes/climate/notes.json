@@ -1,0 +1,37 @@
+{
+  "progress": [
+    {
+      "entry": 3,
+      "bundle_sha256": "6d52f2b2fabac52040eda5d2daeaf8022f7172d60c704c8b2e74f745542bf2f4",
+      "date": "2026-12-23",
+      "title": "First step: 30.9% smaller",
+      "text": [
+        "The starting file guesses each month from the station's own past. This entry also looks at the other stations: a warm month is usually warm for the whole neighbourhood, so what the 32 nearest stations measured in the same month says a lot about the next one.",
+        "It keeps learning, station by station, how far to trust each neighbour. The unpacking program grew from 2,544 to 13,425 bytes, but the data shrank from 1,996,147 to 1,368,155."
+      ]
+    }
+  ],
+  "dead_ends": [
+    {
+      "title": "Learning from the data which stations are alike",
+      "text": "Correlations measured from the records gained nothing over a map that places stations with similar weather close together.",
+      "source": "https://github.com/taiwancapex/nullcline/tree/80ca784a5cb798629cf4ab622c27d1146a4c3044/causes/climate/entry",
+      "by": "taiwancapex",
+      "date": "2026-12-23"
+    },
+    {
+      "title": "A map with 4 or 5 dimensions, or one for each season",
+      "text": "Three dimensions for the whole year did as well.",
+      "source": "https://github.com/taiwancapex/nullcline/tree/80ca784a5cb798629cf4ab622c27d1146a4c3044/causes/climate/entry",
+      "by": "taiwancapex",
+      "date": "2026-12-23"
+    },
+    {
+      "title": "Working backwards in time",
+      "text": "Unpacking the latest records first and the oldest last saved nothing.",
+      "source": "https://github.com/taiwancapex/nullcline/tree/80ca784a5cb798629cf4ab622c27d1146a4c3044/causes/climate/entry",
+      "by": "taiwancapex",
+      "date": "2026-12-23"
+    }
+  ]
+}

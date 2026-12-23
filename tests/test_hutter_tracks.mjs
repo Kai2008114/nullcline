@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
+import { causeMove, hutterMove, simMove } from "../worker/public/next.js";
 import { TRACKS, recommend } from "../worker/public/hutter/tracks.js";
 
 const HOUR = 3600, OPENED = 1_000_000, BASE = 1_000_000;
@@ -20,6 +21,22 @@ test("suggests a track from the public numbers", () => {
   assert.equal(pick(11, [8, 999_900], [9, 999_800], [10, 999_700]), "research"); // three small steps
   assert.equal(pick(11, [9, 999_900], [10, 999_800]), "attack");
   assert.equal(pick(11, [7, 999_900], [8, 999_800], [9, 999_700], [10, 995_000]), "attack");
+});
+
+test("the line at the top of a page states only what is open", () => {
+  const cells = (waiting, verified = 0) => [{ kind: "compute", total: 100, verified, waiting }, { kind: "evidence", total: 9, verified: 0, waiting: 9 }];
+  assert.match(simMove(cells(27)), /^27 cells have one result and wait/);
+  assert.match(simMove(cells(1)), /^1 cell has one result and waits/);
+  assert.match(simMove(cells(0, 60)), /^40 cells have no result/);
+  assert.equal(simMove(cells(0, 100)), "");
+  const task = (solvers, extra = {}) => ({ solvers, warmup: false, ...extra }), warmup = { solvers: 0, warmup: true };
+  assert.equal(causeMove([task(0), task(0), warmup]),
+    "Nobody has beaten any of the 2 starting scores yet. Start with a warm-up: 1 is unsolved.");
+  assert.equal(causeMove([task(0), task(1)]), "1 of 2 tasks have no accepted entry yet.");
+  assert.equal(causeMove([task(1, { best_bytes: 1000 })]), "Only one account has an accepted entry. The next one needs at most 936 bytes.");
+  assert.equal(causeMove([task(2), task(1)]), "");
+  assert.equal(hutterMove(["audit", "Why."], true), "Audit. Why.");
+  assert.equal(hutterMove(["audit", "Why."], false), "");
 });
 
 test("each track has a guide that asks first and quotes real files", () => {

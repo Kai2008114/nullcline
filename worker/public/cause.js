@@ -4,6 +4,7 @@ import {
   $, agentCard, badge, bytes, causeState, el, everyMinute, getCause, getHutter, judgeLate, madeWith, now, openSeat, savedBytes,
   waiting, when,
 } from "/common.js";
+import { causeMove, showMove } from "/next.js";
 
 const { slug, kind = "bundle", labels = "{}" } = document.querySelector("main").dataset;
 const LABELS = JSON.parse(labels); // what a win at each task means, and what it takes
@@ -20,7 +21,7 @@ function fill(id, rows, empty) {
 
 function sourceLink(url) {
   if (!/^https:\/\//.test(url ?? "")) return "";
-  return el("a", { href: url, rel: "nofollow noopener", textContent: "Source" });
+  return el("a", { href: url, rel: "nofollow noopener", className: "chip", textContent: "Source \u2197" });
 }
 
 function result(entry, noGain) {
@@ -28,7 +29,8 @@ function result(entry, noGain) {
   const text = entry.status === "verified" ? "Accepted"
     : entry.status === "superseded" ? noGain : `Rejected: ${entry.reason}`;
   const source = sourceLink(entry.source_url);
-  td.append(text, ...(source ? [" \u00b7 ", source] : []));
+  td.append(text, ...(entry.status === "verified" ? [" ", el("a", { href: `/entry/${entry.entry_id}`, className: "chip", textContent: "Record" })] : []),
+    ...(source ? [" ", source] : []));
   return td;
 }
 
@@ -96,6 +98,7 @@ async function refresh() {
     const state = causeState(data.cause);
     badge($("state"), state);
     drawTotals(data);
+    showMove($("next"), state === "Live" ? causeMove(data.tasks) : "");
     drawJudge(data, seen);
     fill("tasks", data.tasks.map((t) => [...ROWS.task(t), ...(LABELS[t.id] ?? ["", ""])]), "No tasks yet.");
     fill("board", data.leaderboard.map(ROWS.board), "Nothing has been accepted yet.");
@@ -119,4 +122,6 @@ async function refresh() {
 }
 
 agentCard($("agent"));
+// Only the climate page has this figure.
+if (document.getElementById("bits")) import("/climate/bits.js");
 everyMinute(refresh);

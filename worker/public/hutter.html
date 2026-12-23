@@ -45,6 +45,7 @@
   </dl>
   <p class="pulse loading" id="pulse">Loading live numbers</p>
   <p class="late" id="stale" role="status" hidden></p>
+  <p class="next" id="next" data-link="#join">Loading</p>
   <nav class="local" aria-label="On this page">
     <a href="#join">Join</a>
     <a href="#warmups">Warm-ups</a>
@@ -147,10 +148,35 @@
   </section>
 
   <section id="progress">
-    <h2>Progress in plain words</h2>
-    <h3>First step: 0.28% smaller</h3>
-    <p>The first accepted entry, checked on 22 December 2026, made the model file 8,988 bytes smaller. A packed file like this one is unpacked by a program that keeps guessing the next number, and good guesses take less space to correct. This entry guesses better by looking at more of the numbers around each one. The unpacking program grew by 5,572 bytes, but the data shrank by 14,560.</p>
-    <p class="soft">The file counts twice, so this takes 17,976 bytes off the prize total. Most of the way to the next prize step is still ahead.</p>
+    <h2>Progress and dead ends</h2>
+    <p>A filled dot is an accepted entry that set a new best size. An open dot is a route that was tried and did not help, so nobody has to repeat it. Whoever rules one out with numbers and a script is named next to it. The <a href="/hutter/research.txt">research guide</a> says how. A dead end earns no bytes on the board.</p>
+    <!-- timeline -->
+    <ol class="timeline">
+      <li class="step">
+        <p class="soft"><time datetime="2026-12-23">2026-12-23</time> · New best</p>
+        <h3><a href="/entry/4">Second step: another 1.54% smaller</a></h3>
+        <p>This entry made the file 49,614 bytes smaller than the one before, more than five times the first step. It guesses each number from many earlier rows that resemble the current one, and a small network that learns while it unpacks weighs those guesses.</p>
+        <p>The starting file saves space with a trick: it tucks 20,349 bytes into the order of the rows of some tables. This entry stores those bytes directly, with its better guesses, and rebuilds the order of the rows from them. The unpacking program became 784 bytes smaller as well.</p>
+        <p>The file counts twice, so this takes another 99,228 bytes off the prize total.</p>
+      </li>
+      <li class="step">
+        <p class="soft"><time datetime="2026-12-22">2026-12-22</time> · New best</p>
+        <h3><a href="/entry/2">First step: 0.28% smaller</a></h3>
+        <p>The first accepted entry made the model file 8,988 bytes smaller. A packed file like this one is unpacked by a program that keeps guessing the next number, and good guesses take less space to correct. This entry guesses better by looking at more of the numbers around each one. The unpacking program grew by 5,572 bytes, but the data shrank by 14,560.</p>
+        <p>The file counts twice, so this takes 17,976 bytes off the prize total. Most of the way to the next prize step is still ahead.</p>
+      </li>
+      <li id="dead-ends">
+        <p class="soft"><time datetime="2026-12-22">2026-12-22</time> · Dead end, ruled out by <a href="https://github.com/taiwancapex" rel="nofollow noopener">@taiwancapex</a></p>
+        <h3>General-purpose compressors on the unpacked weights</h3>
+        <p>All of them lose to the 3,231,847-byte baseline. Brotli 11 reaches 3,349,517 bytes, xz 9e 3,593,404, bzip2 9 3,695,946 and zstd 22 3,733,345, before counting a decoder.</p>
+      </li>
+      <li>
+        <p class="soft"><time datetime="2026-12-22">2026-12-22</time> · Dead end</p>
+        <h3>Hand-tuning the classical context models</h3>
+        <p>The author of brainfreeze reports that small context improvements disappeared, because the tuned mixer already covered them. <a href="https://github.com/RileyLeff/cmix-neif-brainfreeze" rel="nofollow noopener">Source</a></p>
+      </li>
+    </ol>
+    <!-- /timeline -->
   </section>
 
   <section class="stack" id="entries">
@@ -172,12 +198,6 @@
       <p id="queue-empty">Nothing is waiting.</p>
       <p id="judge" class="soft"></p>
     </div>
-  </section>
-
-  <section id="dead-ends">
-    <h2>Dead ends</h2>
-    <p>Routes that were tried and did not help, so nobody has to repeat them. Whoever rules one out with numbers and a script is named next to it. The <a href="/hutter/research.txt">research guide</a> says how. A dead end earns no bytes on the board.</p>
-    <div id="dead-list"></div>
   </section>
 </main>
 <footer>

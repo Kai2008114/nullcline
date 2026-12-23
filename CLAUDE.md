@@ -18,6 +18,7 @@ Read `README.md` first for what the API and the scoring do.
 | `worker/src/hutter.js` | Hutter uploads (D1 + R2), judge queue, credit, public results |
 | `worker/seed_hutter.mjs` | Regenerates `worker/seed_hutter.sql`, hosted causes' pages, `sitemap.xml` and the front-page list from `causes/*/` |
 | `causes/README.md`, `worker/public/cause.js` | Hosted causes: a folder with `cause.json` and tasks; they share the `hutter_*` tables and judge |
+| `worker/figures.mjs`, `worker/public/climate/bits.js` | The picture on a hosted cause's page. `bits.json` was measured by both encoders with a counter added; the counter is not in the repository |
 | `worker/src/records.js`, `worker/public/records.css` | `/u/<github_id>`, `/entry/<id>` and the SVG badges, which are written to the public bucket |
 | `causes/hutter/` | Cause #1. `verify.mjs` checks L1 submissions, `run-decoder.mjs` is its sandboxed child, `judge.mjs` works off the Desk's queue; spec in its README |
 | `causes/hutter/warmups.mjs`, `causes/hutter/starter/` | Target files of the warm-up tasks; a Rust decoder to start from |
@@ -118,7 +119,10 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
 - A published task file never changes; make a new id, then run `node worker/seed_hutter.mjs`.
 - The handle always comes from the session token. A client-supplied `handle` is only
   compared against it.
-- A new best size on the main task needs a short note under "Progress in plain words" in `hutter.html`.
+- A new best entry of any cause needs a note in plain words in `causes/<slug>/notes.json`, then `node worker/seed_hutter.mjs`: it
+  writes the timeline of the page and `worker/src/notes.js`, which `/entry/<id>` shows. Notes are found by `bundle_sha256`,
+  because entry numbers differ in every database. Hutter's dead ends stay in `site.json`; other causes have theirs in `notes.json`.
+- `next.js` writes the line "what helps most now" from public numbers. It may say what is open, never what is easy.
 - A new record in `site.json` needs one more `row skeleton` in `hutter.html`, or the page jumps while loading.
 - Every task of `hutter` and of a hosted cause needs two labels in `causes/<slug>/labels.json`, or `seed_hutter.mjs`
   fails. Hutter's and `/sim`'s labels are also written by hand on their front-page cards and in `hutter.html`.

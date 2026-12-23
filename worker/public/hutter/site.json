@@ -17,12 +17,14 @@
       "title": "General-purpose compressors on the unpacked weights",
       "text": "All of them lose to the 3,231,847-byte baseline. Brotli 11 reaches 3,349,517 bytes, xz 9e 3,593,404, bzip2 9 3,695,946 and zstd 22 3,733,345, before counting a decoder.",
       "source": null,
-      "by": "taiwancapex"
+      "by": "taiwancapex",
+      "date": "2026-12-22"
     },
     {
       "title": "Hand-tuning the classical context models",
       "text": "The author of brainfreeze reports that small context improvements disappeared, because the tuned mixer already covered them.",
-      "source": "https://github.com/RileyLeff/cmix-neif-brainfreeze"
+      "source": "https://github.com/RileyLeff/cmix-neif-brainfreeze",
+      "date": "2026-12-22"
     }
   ]
 }

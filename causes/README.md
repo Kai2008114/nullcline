@@ -47,6 +47,16 @@ beaten here) or `warmup`. They state facts that can be checked, not difficulty, 
 outside the task file so that they can change when a fact does. A cause with any task that
 is not `practice` is listed under public records on the front page.
 
+`notes.json` is optional and becomes the timeline on your page. Each accepted entry can get a
+few sentences in plain words, and each route that did not help can be listed as a dead end:
+
+```json
+{
+  "progress": [{ "entry": 7, "bundle_sha256": "...", "date": "2027-01-31", "title": "...", "text": ["A paragraph."] }],
+  "dead_ends": [{ "title": "...", "text": "...", "source": "https://...", "by": "github-login", "date": "2027-01-31" }]
+}
+```
+
 Then run `node worker/seed_hutter.mjs`, which writes the database rows, `/<slug>` and
 `/<slug>/join.txt`, and commit its output. The operator deploys it as described under
 "Later deploys" in `worker/DEPLOY.md`.
