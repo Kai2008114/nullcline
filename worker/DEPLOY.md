@@ -5,7 +5,7 @@ For the operator of `nullcline.taiwancapex.com`. Run everything from `worker/`.
 ## First deploy
 
 1. Register a GitHub OAuth app with **Enable Device Flow** ticked and put its client id
-   in `GITHUB_CLIENT_ID` in `wrangler.jsonc`. No client secret is needed.
+   in `GITHUB_CLIENT_ID` in `wrangler.jsonc`. "Sign-in by redirect" below adds a client secret.
 2. Create the storage, then put the printed database id in `wrangler.jsonc`:
 
    ```sh
@@ -45,6 +45,25 @@ For the operator of `nullcline.taiwancapex.com`. Run everything from `worker/`.
 
    Replace it before it expires. Without a valid token the Worker logs `judge_wake` errors
    and only GitHub's schedule is left.
+
+## Sign-in by redirect
+
+GitHub accepts 50 device codes an hour for the whole app. With a client secret `/world` sends people to GitHub and
+back instead, which has no such limit; scripts go on using codes. Without the secret `/world` uses codes too, so
+the Worker can be deployed first. Then, in this order:
+
+1. In the settings of the OAuth app, set the callback URL to `https://nullcline.taiwancapex.com/world` and leave
+   wildcard matching off. Keep **Enable Device Flow** ticked.
+2. There, generate a client secret and store it. The command asks for it and does not show it:
+
+   ```sh
+   npx wrangler@4 secret put GITHUB_CLIENT_SECRET
+   ```
+3. Sign in on `/world` at once. If GitHub complains about the `redirect_uri`, step 1 is wrong, and nobody can sign in
+   there until the address is right or the secret is deleted. The address is `GITHUB_CALLBACK_URL` in `wrangler.jsonc`.
+
+To go back to codes: `npx wrangler@4 secret delete GITHUB_CLIENT_SECRET`. If the secret may have leaked, delete it on
+GitHub and store a new one; Desk sessions stay valid. A rollback can restore an old secret, so store it again after one.
 
 ## Later deploys
 
@@ -144,7 +163,7 @@ pull request makes outside its own folder and the generated files.
   Loading `seed_hutter.sql` opens the cause again. Until then record pages show accepted schemes and spaceships as
   compression records.
   Then run `node set_judge_token.mjs OWNER/REPO` again: a rollback can restore an old token.
-  For the same reason, store `GITHUB_ACTIONS_TOKEN` again if it was replaced.
+  For the same reason, store `GITHUB_ACTIONS_TOKEN` and `GITHUB_CLIENT_SECRET` again if they were replaced.
   Before a rollback to a version from before 2026-12-23, take out the column that it cannot write to. This
   loses the reported tokens, so note `reported_tokens` from `/api/summary` first; add the column again before
   you deploy a newer version:

@@ -4,7 +4,7 @@ import { VERSION } from "./engine.js";
 import { findDesign, prompt } from "./scout.js";
 
 const RUNS = 40, EPOCHS = 50, SECONDS = 30;
-const KEY = "nullcline-session", PENDING = "nullcline-signin", DRAFT = "nullcline-design";
+const KEY = "nullcline-session", PENDING = "nullcline-signin", DRAFT = "nullcline-design", TRIED = "nullcline-tried", LEFT = "nullcline-left";
 const count = (n, one, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 const note = (id, text) => { $(id).textContent = text; };
 
@@ -16,7 +16,8 @@ function store(area, key) {
     set(value) { kept = value; try { if (value === null) window[area].removeItem(key); else window[area].setItem(key, JSON.stringify(value)); } catch { refused = true; } },
   };
 }
-const session = store("localStorage", KEY), pending = store("sessionStorage", PENDING), draft = store("sessionStorage", DRAFT);
+const session = store("localStorage", KEY), pending = store("sessionStorage", PENDING), draft = store("sessionStorage", DRAFT),
+  tried = store("sessionStorage", TRIED), left = store("sessionStorage", LEFT);
 const signedIn = () => { const s = session.get(); return s?.token && s.expires_at > now() ? s : null; };
 
 async function desk(path, { body, token } = {}) {
@@ -72,6 +73,7 @@ let design = null, worker = null; // the design that was tried and can be sent
 function clear() {
   worker?.terminate();
   worker = null; design = null;
+  tried.set(null);
   $("result").hidden = true;
   $("try").disabled = false;
   for (const id of ["try-note", "report-note", "send-note"]) note(id, "");
@@ -101,6 +103,7 @@ $("try").addEventListener("click", async () => {
     $("verdict").textContent = alive ? `Alive after ${EPOCHS} epochs in ${alive} of ${runs} futures.` : `Dies out within ${EPOCHS} epochs in all ${runs} futures. Half of them end by epoch ${life}.`;
     $("report").textContent = [JSON.stringify(design), ...lines].join("\n");
     $("result").hidden = false;
+    tried.set({ design, world: world.world, at: now(), verdict: $("verdict").textContent, report: $("report").textContent });
     showSend();
   };
   mine.postMessage({ state: world.state, design: found.design, runs: RUNS, epochs: EPOCHS, seconds: SECONDS });
@@ -145,9 +148,8 @@ function poll(delay) {
         pending.set({ ...p, interval: Math.max(p.interval, reply.interval ?? 0) });
         return poll(1000 * pending.get().interval);
       }
-      session.set({ token: reply.token, handle: reply.handle, expires_at: reply.expires_at });
-      end(`Signed in as @${reply.handle}.${design ? " Nothing is sent until you press the button." : ""} On a shared computer, sign out when you are done.`);
-      showMine();
+      pending.set(null);
+      welcome(reply);
     } catch (err) {
       if (pending.get()?.device_code !== p.device_code) return;
       if (err.status === 0 || err.status === 429 || err.status >= 500) { // the code stays valid
@@ -160,8 +162,65 @@ function poll(delay) {
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden && pending.get()) poll(1500); });
 
+// The web flow: this tab goes to GitHub and comes back with ?code= and ?state=. `state` shows that this
+// tab asked, and `verifier` that the code was issued to it.
+let useCode = false; // set when this desk or browser cannot do the web flow. GitHub allows few codes, so a passing error does not set it
+const random = () => base64url(crypto.getRandomValues(new Uint8Array(32)));
+const base64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
+
+async function goToGitHub() {
+  const { url } = await desk("/auth/web");
+  const state = random(), verifier = random();
+  left.set({ state, verifier });
+  if (!sessionStorage.getItem(LEFT)) throw new Error("the browser keeps no data for this page");
+  const challenge = base64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
+  const to = new URL(url);
+  for (const [k, v] of Object.entries({ state, code_challenge: challenge, code_challenge_method: "S256" })) to.searchParams.set(k, v);
+  location.assign(to);
+  setTimeout(showSend, 15_000); // still here: the page did not open
+}
+
+async function comeBack() {
+  const back = new URLSearchParams(location.search), code = back.get("code"), state = back.get("state");
+  const asked = left.get();
+  left.set(null); // works once
+  if (!state || (!code && !back.has("error"))) return;
+  history.replaceState(null, "", location.pathname);
+  $("send").scrollIntoView({ block: "center" });
+  const failed = (why) => { useCode = true; return `${why}. Press the button to sign in with a code instead.`; };
+  if (state !== asked?.state) return note("send-note", failed("This tab did not start that sign-in"));
+  if (!code) return note("send-note", back.get("error") === "access_denied" ? "The sign-in was cancelled at GitHub." : failed("GitHub did not complete the sign-in"));
+  $("send").disabled = true;
+  note("send-note", "Signing in.");
+  try {
+    welcome(await desk("/auth/web/token", { body: { code, verifier: asked.verifier } }));
+  } catch (err) {
+    const why = `Not signed in: ${err.message}`; // 502: GitHub refused the desk, and would again
+    note("send-note", err.status === 502 ? failed(why) : `${why}. Try again.`);
+    showSend();
+  }
+}
+
+function welcome(reply) {
+  session.set({ token: reply.token, handle: reply.handle, expires_at: reply.expires_at });
+  showSend();
+  note("send-note", `Signed in as @${reply.handle}.${design ? " Nothing is sent until you press the button." : ""} On a shared computer, sign out here and at GitHub when you are done.`);
+  showMine();
+}
+
 async function signIn() {
   $("send").disabled = true;
+  if (!useCode) {
+    note("send-note", "Opening GitHub.");
+    try { return await goToGitHub(); } catch (err) {
+      left.set(null);
+      if (err.status !== undefined && err.status !== 503 && err.status !== 404) { // 503: no client secret
+        showSend();
+        return note("send-note", `The sign-in did not start: ${err.message}. Try again.`);
+      }
+      useCode = true;
+    }
+  }
   note("send-note", "Asking GitHub for a code.");
   try {
     const d = await desk("/auth/device", { body: {} });
@@ -169,7 +228,8 @@ async function signIn() {
     note("send-note", "Waiting for GitHub.");
     poll(1000 * pending.get().interval);
   } catch (err) {
-    note("send-note", `The sign-in did not start: ${err.message}.`);
+    useCode = false;
+    note("send-note", `The sign-in did not start: ${err.message}. Try again.`);
   }
   showSend();
 }
@@ -233,8 +293,16 @@ async function showMine() {
 // ---------------------------------------------------------------------------
 
 tabs($("ways"), (way) => { for (const w of ["chat", "agent"]) $(`way-${w}`).hidden = w !== way; })("chat");
+if (tried.get()?.at > now() - 3600) { // the trial from before the way to GitHub
+  design = tried.get().design;
+  $("verdict").textContent = tried.get().verdict;
+  $("report").textContent = tried.get().report;
+  $("result").hidden = false;
+}
 showSend();
 showMine();
+comeBack();
+addEventListener("pageshow", ({ persisted }) => { if (persisted) { left.set(null); note("send-note", ""); $("mine").hidden = true; showSend(); showMine(); } }); // "back" from GitHub
 addEventListener("storage", ({ key }) => { // another tab signed in or out
   if (key !== KEY && key !== null) return;
   $("mine").hidden = true;

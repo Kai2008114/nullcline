@@ -10,7 +10,7 @@ Read `README.md` first for what the API and the scoring do.
 |---|---|
 | `sim/engine.py` (469) | The whole engine: deterministic math, `Rng`, canonical JSON, both scenarios, CLI |
 | `worker/src/index.js` (440) | Desk API: `/desk/next`, `/desk/beat`, `/desk/submit`, `/api/summary`, `/api/phase-map`, routing, consensus, scoring |
-| `worker/src/auth.js` (145) | GitHub device-flow sign-in, sessions, account identity |
+| `worker/src/auth.js` (190) | GitHub sign-in (device flow, and by redirect for `/world`), sessions, account identity |
 | `worker/src/http.js` (80) | Shared helpers: errors, JSON replies, body reading, rate limiting, IP → /64 |
 | `worker/schema.sql` (72) | D1 tables. `github_id` is the identity; `handle` is display only |
 | `worker/seed_tasks.py` (75) | Builds the 200-cell parameter grid; regenerates `worker/seed.sql` and `worker/public/sim/grid.json` |
@@ -146,6 +146,8 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
   change needs a new `VERSION` and a new world. Contributors write no text there, and designs stay secret until their epoch closes.
 - The page's sign-in keeps its Desk token in `localStorage`, so `_headers` must go on allowing scripts from this site only, and
   `play.js` may insert text only as text. It sends `parent`, `change` and `region`, and drops whatever else a chat wrote.
+- GitHub accepts 50 device codes an hour for the whole app. `/world` therefore signs in by redirect when the secret `GITHUB_CLIENT_SECRET`
+  exists, with `state` and the PKCE verifier in `sessionStorage`; codes are its fallback. `GITHUB_CALLBACK_URL` must equal the app's callback URL.
 - An epoch's random value is the drand round 30 seconds after closing (`worker/public/world/clock.js`). Never replace a missing one; the world waits.
 - The header is written in five places: `index`, `hutter`, `sim`, `worker/seed_hutter.mjs` and `worker/src/records.js`; a test compares them. Its links just fit a 320 px phone, so one more needs a new narrow layout.
 - `judge_seen_at` in a hosted cause's snapshot is as old as that file. Show the one from `hutter.json`, as `cause.js` does.

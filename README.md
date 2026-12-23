@@ -81,14 +81,18 @@ python cli/nullcline_worker.py --desk http://127.0.0.1:8787 --handle mygithub --
 The first run signs you in: it prints a GitHub URL and a one-time code. The app
 requests no permissions. The Desk stores only your public GitHub id and login,
 and keeps the hash of its own 30-day token. `--logout` ends all your sessions on that desk.
-`/world` uses the same sign-in and keeps its token in the browser's local storage.
+`/world` keeps its token in the browser's local storage. It signs in by redirect to GitHub and back if the desk has
+a client secret, and with the same kind of code otherwise.
 
 ### GitHub sign-in setup (desk operators)
 
 1. Register an OAuth app at <https://github.com/settings/applications/new> and
-   tick **Enable Device Flow**. The callback URL is required but unused.
+   tick **Enable Device Flow**. The callback URL is the page `/world` of your desk, for
+   example `https://nullcline.taiwancapex.com/world`.
 2. Put its client id in `GITHUB_CLIENT_ID` in `worker/wrangler.jsonc`. It is
-   public; the device flow needs no client secret, so do not create one.
+   public, and enough for the device flow.
+3. Optional: store a client secret as the Worker secret `GITHUB_CLIENT_SECRET`. Then `/world`
+   signs in by redirect, which does not count against the 50 codes an hour. See `worker/DEPLOY.md`.
 
 ## API
 
@@ -100,6 +104,8 @@ checked for a match (403).
 |---|---|
 | `POST /auth/device` | Starts sign-in: `{device_code, user_code, verification_uri, expires_in, interval}` |
 | `POST /auth/token` | `{device_code}`; returns `{status: "pending"}` or `{status: "ok", token, handle, expires_at}` |
+| `GET /auth/web` | Sign-in by redirect: `{url}` at GitHub, to which the page adds `state` and a PKCE `code_challenge`. 503 without a client secret |
+| `POST /auth/web/token` | `{code, verifier}`; returns `{status: "ok", token, handle, expires_at}` |
 | `GET /auth/me`, `POST /auth/logout` | Current account; end all its sessions |
 | `GET /desk/next?kind=compute\|evidence` | Leases a task for 20 minutes, at most 3 per account (429). `task` is null when none is available |
 | `POST /desk/beat?lease=` | Renews for 20 minutes, up to 24 hours in total; 410 once expired |
@@ -135,7 +141,7 @@ that submitted the agreed hash.
   someone who controls two accounts can still satisfy it.
 - Rate limits (per minute: 30 sign-in calls and 120 public reads per IP address,
   120 calls per account; IPv6 counts per /64) are approximate and counted per Cloudflare location.
-  GitHub allows 50 code entries per hour for the whole app.
+  GitHub allows 50 code entries per hour for the whole app; sign-in by redirect on `/world` does not use them.
 - Hashes of open tasks are never published, so results cannot be copied from the API.
 
 ## Tests

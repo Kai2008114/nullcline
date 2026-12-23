@@ -1,7 +1,7 @@
 // Nullcline Desk API: hands out simulation tasks, collects results and marks a
 // task verified once enough different GitHub accounts submit the same state_hash.
 
-import { authDevice, authLogout, authMe, authToken, requireSession } from "./auth.js";
+import { authDevice, authLogout, authMe, authToken, authWebStart, authWebToken, requireSession } from "./auth.js";
 import {
   HttpError, clientNetwork, isObject, json, nowSeconds, rateLimit, readJsonBody, sha256Hex,
 } from "./http.js";
@@ -468,6 +468,8 @@ async function cached({ url, env, ctx }, load, param) {
 const ROUTES = {
   "/auth/device": ["POST", "login", ({ env }) => authDevice(env)],
   "/auth/token": ["POST", "login", ({ request, env }) => authToken(request, env)],
+  "/auth/web": ["GET", "login", ({ env }) => authWebStart(env)],
+  "/auth/web/token": ["POST", "login", ({ request, env }) => authWebToken(request, env)],
   "/auth/me": ["GET", "member", ({ session }) => authMe(session)],
   "/auth/logout": ["POST", "member", ({ env, session }) => authLogout(session, env)],
   "/desk/next": ["GET", "member", ({ url, env, session }) => deskNext(url, env, session)],

@@ -5,6 +5,7 @@ Starts the real Worker under `wrangler dev` with a throwaway local D1 database.
 Needs Node and wrangler 4 (from PATH, otherwise fetched through npx).
 """
 import ast
+import base64
 import concurrent.futures as cf
 import hashlib
 import http.server
@@ -155,6 +156,10 @@ class Test2Plausibility(unittest.TestCase):
                         ocean(ph_drop=0.1)["final_biomass"]["calcifier_base"])
 
 
+def challenge(verifier):
+    return base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
+
+
 class FakeGitHub(http.server.BaseHTTPRequestHandler):
     """Just enough of GitHub's device flow; `approved` maps device code -> user."""
 
@@ -162,6 +167,7 @@ class FakeGitHub(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     issued = 0
     approved = {}
+    web_codes = {}  # code -> (redirect_uri, code_challenge, user)
     errors = {}
     seen = []
     dispatches = []  # requests to start the judge
@@ -195,6 +201,12 @@ class FakeGitHub(http.server.BaseHTTPRequestHandler):
             return self.reply({"device_code": "dev%d" % cls.issued, "user_code": "ABCD-%04d" % cls.issued,
                                "verification_uri": "https://github.com/login/device",
                                "expires_in": 900, "interval": 1})
+        if "device_code" not in form:  # the web flow
+            user = cls.web_codes.pop(form["code"], None) if form.get("client_secret") == "test-secret" else None
+            if not user or form["redirect_uri"] != user[0] or challenge(form["code_verifier"]) != user[1]:
+                return self.reply({"error": "bad_verification_code"})
+            cls.approved["web" + form["code"]] = user[2]
+            return self.reply({"access_token": "gho_web" + form["code"], "token_type": "bearer", "scope": ""})
         code = form["device_code"]
         if code in cls.errors:
             return self.reply({"error": cls.errors[code], "interval": 7})
@@ -234,6 +246,7 @@ class DeskHarness:
     TASK = "test-consensus"  # created_at = 0, so it is dispatched first
     extra_sql = ""
     extra_vars = ()
+    client_secret = "test-secret"
 
     @classmethod
     def setUpClass(cls):
@@ -286,6 +299,7 @@ class DeskHarness:
             cls.proc = subprocess.Popen(
                 cls.wrangler + ["dev", "--local", "--test-scheduled", "--ip", "127.0.0.1", "--port", str(port),
                                 "--persist-to", cls.tmp, "--var", "GITHUB_CLIENT_ID:test-client",
+                                "GITHUB_CLIENT_SECRET:" + cls.client_secret, "GITHUB_CALLBACK_URL:" + cls.base + "/world",
                                 "PUBLIC_CACHE_SECONDS:0",
                                 "GITHUB_WEB_URL:" + github_url, "GITHUB_API_URL:" + github_url,
                                 *cls.extra_vars],
@@ -321,9 +335,11 @@ class DeskHarness:
             time.sleep(0.25)
 
     @classmethod
-    def call(cls, method, path, body=None, token=None):
+    def call(cls, method, path, body=None, token=None, ip=None):
         data = json.dumps(body).encode() if body is not None else (b"" if method == "POST" else None)
         headers = {"authorization": "Bearer " + token} if token else {}
+        if ip:  # the sign-in limit counts per address
+            headers["cf-connecting-ip"] = ip
         req = urllib.request.Request(cls.base + path, data=data, method=method, headers=headers)
         try:
             with urllib.request.urlopen(req, timeout=30) as r:
@@ -556,6 +572,36 @@ class Test3Desk(DeskHarness, unittest.TestCase):
         # One user with two sign-ins. Ended sessions stay in the total.
         after = self.lab()
         self.assertEqual([after[k] - before[k] for k in ("github_users", "total_sessions", "active_sessions")], [1, 2, 0])
+
+    def test_fb_sign_in_by_redirect(self):
+        status, r = self.call("GET", "/auth/web")
+        address = urllib.parse.urlsplit(r["url"])
+        query = dict(urllib.parse.parse_qsl(address.query))
+        self.assertEqual((status, address.path), (200, "/login/oauth/authorize"))
+        self.assertEqual(query, {"client_id": "test-client", "redirect_uri": self.base + "/world", "prompt": "select_account"})
+        self.assertNotIn("test-secret", json.dumps(r))
+        verifier, back = "v" * 43, query["redirect_uri"]
+
+        def token(code, verifier=verifier):
+            return self.call("POST", "/auth/web/token", {"code": code, "verifier": verifier}, ip="192.0.2.7")
+
+        before = self.lab()
+        FakeGitHub.web_codes["one"] = (back, challenge(verifier), (5010, "WebUser"))
+        status, r = token("one")
+        self.assertEqual((status, r["status"], r["handle"], set(r)), (200, "ok", "webuser", {"status", "token", "handle", "expires_at"}))
+        self.assertEqual(self.call("GET", "/auth/me", token=r["token"])[1]["handle"], "webuser")
+        # The same account as with a code.
+        self.device_login(5010, "WebUser")
+        after = self.lab()
+        self.assertEqual([after[k] - before[k] for k in ("github_users", "total_sessions")], [1, 2])
+
+        self.assertEqual((token("one")[0], token("one")[1]["error"]), (410, "code_expired"))  # works once
+        FakeGitHub.web_codes["two"] = (back, challenge("w" * 43), (5011, "Other"))
+        self.assertEqual(token("two")[1]["error"], "code_expired")  # issued to another browser
+        for code, check in (("", verifier), ("a b", verifier), (None, verifier), ("x" * 201, verifier),
+                            ("one", "short"), ("one", None), ("one", "v" * 129), ("one", "v" * 42 + "=")):
+            self.assertEqual(token(code, check)[1]["error"], "bad_code", (code, check))
+        self.assertEqual(self.call("POST", "/auth/web")[0], 405)
 
     def test_g_renames_keep_one_identity(self):
         # alice (id 1) renames to alice-new, then a stranger registers "alice".

@@ -13,6 +13,8 @@
     // Public id of the GitHub OAuth app (not a secret). Sign-in answers 503
     // while it is empty. The app must have "Enable Device Flow" ticked.
     "GITHUB_CLIENT_ID": "Ov23liyY7uAGRoWyvSZ7",
+    // Sign-in by redirect returns here. Needs the secret GITHUB_CLIENT_SECRET: see DEPLOY.md.
+    "GITHUB_CALLBACK_URL": "https://nullcline.taiwancapex.com/world",
     "PUBLIC_CACHE_SECONDS": "30",
     // Where judge.yml runs. Starting it needs the secret GITHUB_ACTIONS_TOKEN: see DEPLOY.md.
     "JUDGE_REPO": "taiwancapex/nullcline",

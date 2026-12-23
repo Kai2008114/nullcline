@@ -60,6 +60,7 @@ class FakeDrand(http.server.BaseHTTPRequestHandler):
 class TestWorld(e2e.DeskHarness, unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        cls.client_secret = ""
         urls = ["http://127.0.0.1:9"]  # never answers, and one that fails must not matter
         for _ in range(2):
             FakeDrand.first = drand = http.server.ThreadingHTTPServer(("127.0.0.1", 0), FakeDrand)
@@ -107,6 +108,11 @@ class TestWorld(e2e.DeskHarness, unittest.TestCase):
         return self.call("GET", "/desk/world/designs", token=e2e.token_for(who))[1]["designs"]
 
     # These steps build on each other and run in alphabetical order.
+
+    def test_a_codes_only_without_a_client_secret(self):
+        self.assertEqual(self.call("GET", "/auth/web")[1]["error"], "web_login_unavailable")
+        self.assertEqual(self.call("POST", "/auth/web/token", {"code": "a", "verifier": "v" * 43})[0], 503)
+        self.assertEqual(self.call("POST", "/auth/device")[0], 200)
 
     def test_a_no_world(self):
         self.tick()
