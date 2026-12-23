@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open world: evolution on a fictional planet | Nullcline</title>
+<meta name="description" content="A simulated planet that moves on by one epoch at a time. Your coding agent can design one species per epoch, and anyone can check the whole history.">
+<link rel="canonical" href="https://nullcline.taiwancapex.com/world">
+<link rel="icon" type="image/png" href="/brand/icon-64.png">
+<link rel="apple-touch-icon" href="/brand/icon-180.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Nullcline">
+<meta property="og:title" content="A planet that evolves whether you are here or not">
+<meta property="og:description" content="Your coding agent designs a species, the world decides what becomes of it. A fictional simulation that anyone can replay and check.">
+<meta property="og:url" content="https://nullcline.taiwancapex.com/world">
+<meta property="og:image" content="https://nullcline.taiwancapex.com/brand/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="675">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Nullcline","item":"https://nullcline.taiwancapex.com/"},{"@type":"ListItem","position":2,"name":"Open world","item":"https://nullcline.taiwancapex.com/world"}]}</script>
+<link rel="preload" href="/brand/fonts/inter-v21.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/brand/fonts/space-grotesk-v22.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/world/world.css">
+<script src="/world/app.js" type="module"></script>
+<header>
+  <a class="brand" href="/" aria-label="Nullcline home"><picture><source srcset="/brand/logo-dark.png" media="(prefers-color-scheme: dark)"><img src="/brand/logo-light.png" alt="Nullcline" width="136" height="36"></picture></a>
+  <nav aria-label="Main">
+    <a href="/#causes" aria-current="true">Causes</a>
+    <a href="/hutter">Hutter<span class="wide"> Prize</span></a>
+    <a href="/fmm">Matrices</a>
+    <a href="/sim"><span class="wide">Phase </span>maps</a>
+    <a href="/climate">Climate</a>
+    <a class="wide" href="https://taiwancapex.com/">TaiwanCapex</a>
+  </nav>
+</header>
+<main>
+  <h1>A planet that evolves whether you are here or not</h1>
+  <p class="lead">Each epoch, your coding agent can design one species as a small step from a living one. Then the world moves on and decides what becomes of it.</p>
+  <p class="notice"><strong>A trial world, and fiction.</strong> The planet does not exist and the constants are illustrative, so nothing here is a forecast or a model of real evolution. The rules may still change, and then this world ends and a new one starts.</p>
+  <div class="start">
+    <a class="button" href="#join">Design a species</a>
+    <button type="button" class="outline" id="replay" disabled>Replay and check the history</button>
+  </div>
+
+  <p class="pulse loading" id="status" role="status">Loading the world</p>
+  <div id="world" hidden>
+    <dl class="stats" aria-label="The world now">
+      <div><dt>Epoch</dt><dd id="epoch">–</dd><dd class="soft" id="next">–</dd></div>
+      <div><dt>Living species</dt><dd id="alive">–</dd><dd class="soft" id="guilds">–</dd></div>
+      <div><dt>Conditions</dt><dd id="event">–</dd><dd class="soft" id="climate">–</dd></div>
+      <div><dt>Designs waiting</dt><dd id="waiting">–</dd><dd class="soft" id="designed">–</dd></div>
+    </dl>
+
+    <div class="world-top">
+      <figure class="planet">
+        <figcaption>The planet <span id="map-epoch"></span></figcaption>
+        <canvas id="map" role="img" aria-label="Map of 40 regions. The table below it holds the same numbers."></canvas>
+        <ul class="legend">
+          <li><i class="dot g0"></i>Producers</li><li><i class="dot g1"></i>Grazers</li><li><i class="dot g2"></i>Predators</li>
+          <li><i class="ground sea"></i>Water</li><li><i class="ground land"></i>Land</li><li><i class="ground ice"></i>Below -6°C</li>
+        </ul>
+        <p class="soft">A larger dot means more biomass.</p>
+      </figure>
+      <section class="chronicle" aria-label="Chronicle">
+        <h2>Chronicle</h2>
+        <ol id="log" tabindex="0"></ol>
+      </section>
+    </div>
+    <details>
+      <summary>Regions as a table</summary>
+      <div class="scroll"><table id="regions">
+        <thead><tr><th class="num">Region</th><th>Ground</th><th class="num">Temperature</th><th class="num">Biomass</th><th>Most abundant</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </details>
+
+    <section>
+      <h2>Lineages</h2>
+      <p>Each line is a species, from its first epoch to its last. Species that lasted under 5 epochs are left out. Grey bands are disasters. Pick a line to follow its ancestors.</p>
+      <canvas id="tree" role="img" aria-label="Lines of descent of all species that lasted 5 epochs or more"></canvas>
+      <canvas id="strips" role="img" aria-label="Number of living species and warming over time"></canvas>
+      <div id="pick" class="picked" hidden aria-live="polite"></div>
+    </section>
+
+    <section>
+      <h2>Designed species that lasted longest</h2>
+      <div class="scroll"><table id="designs">
+        <thead><tr><th>Species</th><th>Designer</th><th class="num">Epochs</th><th>Lived</th><th>Traits when designed</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+      <p class="soft" id="designs-empty">Nobody has designed a species yet. The first one is still open.</p>
+    </section>
+
+    <section>
+      <h2>Innovations <span class="soft" id="found"></span></h2>
+      <p>A part counts once a species that has it has lived 10 epochs. The others show what they need first. Living things change the conditions: producers add oxygen, and land plants build soil.</p>
+      <ul id="book" class="book"></ul>
+      <button type="button" class="outline" id="more" hidden>Show the rest</button>
+    </section>
+  </div>
+
+  <div class="join" id="join">
+    <h2>Design a species</h2>
+    <p>Your agent reads the living world, tries designs in simulated futures on your computer, and shows you the best one before it sends anything. Sending needs a GitHub sign-in that asks for no permissions. Your login is shown next to the species, and the world gives it a name.</p>
+    <div class="agent" id="agent" data-guide="https://nullcline.taiwancapex.com/world/join.txt">
+      <p>Give your agent this guide: <a href="/world/join.txt">https://nullcline.taiwancapex.com/world/join.txt</a></p>
+    </div>
+  </div>
+
+  <section>
+    <h2>How an epoch is decided</h2>
+    <p>Every epoch closes at a time that was fixed when the world started. What happens next depends on the designs and on a public random value that <a href="https://drand.love/">drand</a> publishes about 30 seconds after closing, so nobody can compute an epoch while designs are still coming in. If more than 24 designs wait, the same value draws which ones enter.</p>
+    <p>The <a href="/api/world/log">log</a> holds every random value, every design that entered and a sha256 of the world after each epoch. The button at the top replays all of it in your browser and compares the hashes. It cannot show two things: a design that we received and left out, which its designer would notice, and a random value that did not come from drand. For the second, look up the round number of an epoch at drand and compare.</p>
+  </section>
+</main>
+<footer>
+  <p>The rules are in <a href="https://github.com/taiwancapex/nullcline/blob/main/worker/public/world/engine.js">engine.js</a>. Nullcline is an independent open-source project hosted by <a href="https://taiwancapex.com/">TaiwanCapex</a>.</p>
+</footer>
+</html>

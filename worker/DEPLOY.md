@@ -81,6 +81,21 @@ change to an existing one. For a database from before them, in this order:
    npx wrangler@4 d1 execute nullcline --remote --command "SELECT (SELECT COUNT(*) FROM scheme_tasks) AS tasks, (SELECT COUNT(*) FROM scheme_tasks JOIN cause_tasks USING (task_id) WHERE cause = 'fmm') AS in_cause"
    ```
 
+The open world needs five new tables (`worlds`, `world_*`) and changes no existing one:
+
+1. The Worker needs a paid plan for this: one epoch took 16 ms of CPU (median) on our laptop, and the free plan stops a cron run at 10 ms.
+2. `npx wrangler@4 d1 execute nullcline --remote --file schema.sql`, then `npx wrangler@4 deploy`. Until a world
+   starts, `/world` says that none is running.
+3. Start one. It begins at the next full hour, with one epoch an hour:
+
+   ```sh
+   node start_world.mjs trial-1 > ../world.sql
+   npx wrangler@4 d1 execute nullcline --remote --file ../world.sql
+   ```
+
+   The same command with a new id ends the running world and starts another. The old one stays in the tables.
+   A world also ends by itself when its last species dies, or at 20,000 species.
+
 Never load or deploy generated files as a pull request wrote them: run
 `node seed_hutter.mjs && git diff --exit-code` first, and read any change that a cause
 pull request makes outside its own folder and the generated files.
@@ -129,4 +144,6 @@ pull request makes outside its own folder and the generated files.
   ```sh
   npx wrangler@4 d1 execute nullcline --remote --command "ALTER TABLE hutter_entry_tools DROP COLUMN tokens_used"
   ```
+- Stop the open world: `UPDATE worlds SET status = 'ended' WHERE status = 'running'`. Set it back to `running` to go on; the
+  epochs in between are then computed late, 12 every ten minutes.
 - Close joining: see "Pages" in `causes/hutter/README.md`, then deploy.

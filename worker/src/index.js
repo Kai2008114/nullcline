@@ -10,6 +10,7 @@ import {
   publishSnapshot, requireJudge, wakeJudge,
 } from "./hutter.js";
 import { entryPage, profilePage, publishTaskBadges, refreshRecentBadges } from "./records.js";
+import { advanceWorld, publishWorld, worldDesign, worldDesigns, worldLog, worldState, worldSummary } from "./world.js";
 
 const LEASE_SECONDS = 20 * 60;
 const MAX_LEASE_LIFETIME = 24 * 3600; // renewals stop here, so no task is held forever
@@ -474,6 +475,8 @@ const ROUTES = {
   "/desk/submit": ["POST", "member", ({ request, env, ctx, session }) => deskSubmit(request, env, ctx, session)],
   "/desk/hutter/submit": ["POST", "member", hutterSubmit],
   "/desk/hutter/entry": ["GET", "member", hutterEntry],
+  "/desk/world/design": ["POST", "member", worldDesign],
+  "/desk/world/designs": ["GET", "member", worldDesigns],
   "/judge/hutter/next": ["GET", "judge", judgeNext],
   "/judge/hutter/bundle": ["GET", "judge", judgeBundle],
   "/judge/hutter/verdict": ["POST", "judge", judgeVerdict],
@@ -481,6 +484,9 @@ const ROUTES = {
   "/api/hutter/bundle": ["GET", "public", hutterBundle],
   "/api/cause": ["GET", "public", (c) => cached(c, causeSummary, "slug")],
   "/api/summary": ["GET", "public", (c) => cached(c, apiSummary)],
+  "/api/world": ["GET", "public", (c) => cached(c, worldSummary)],
+  "/api/world/state": ["GET", "public", (c) => cached(c, worldState)],
+  "/api/world/log": ["GET", "public", (c) => cached(c, worldLog, "from")],
   "/api/phase-map": ["GET", "public", (c) => cached(c, apiPhaseMap, "scenario")],
 };
 
@@ -529,6 +535,8 @@ export default {
     }
     await wakeJudge(env);
     await publishSnapshot(env); // the page calls a copy older than 15 minutes late
+    await advanceWorld(env); // after the rest, so that trouble in the world cannot stop the judge
+    await publishWorld(env);
   },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);

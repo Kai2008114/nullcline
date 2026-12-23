@@ -1,0 +1,102 @@
+// The open world's engine, chronicle and start script: node --test tests/test_world.mjs
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { INNOVATIONS, REGIONS, World, cost, design, openTo, sha256, BUDGET } from "../worker/public/world/engine.js";
+import { Recorder, card } from "../worker/public/world/chronicle.js";
+import { beacon, play } from "./world_players.mjs";
+
+const path = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url));
+const digest = (w) => createHash("sha256").update(w.canonical()).digest("hex");
+
+// If this fails, a running world can no longer be replayed. Undo the change, or bump VERSION and start a new world.
+const GOLDEN = "a10e1d4221019966c1a1cb44a8090c2d64475ed6199ba5cc9dc146e63009cc8c";
+
+test("the rules still give the pinned history", () => {
+  assert.equal(digest(play("golden", 300, 1)), GOLDEN);
+});
+
+test("a world stopped and restored every epoch goes on exactly as before", () => {
+  let copy = new World("resume"), told = new Recorder(); const other = new Recorder(), past = new Map();
+  other.read(new World("resume")); told.read(copy);
+  play("resume", 250, 1, (w, designs) => {
+    // Called after the original has stepped: repeat the step on a copy that went through JSON.
+    const alive = new Set(copy.alive.map((s) => s.id));
+    copy = World.restore(JSON.parse(JSON.stringify(copy.save())), [...past.values()].filter((s) => !alive.has(s.id)).map((s) => structuredClone(s)));
+    told = new Recorder(JSON.parse(JSON.stringify(told.save())));
+    copy.step(beacon("resume", w.epoch), designs);
+    assert.equal(copy.canonical(), w.canonical(), `epoch ${w.epoch}`);
+    const a = other.read(w), b = told.read(copy);
+    assert.deepEqual(b, a);
+    for (const s of copy.species) if (s && (s.born === copy.epoch || s.died === copy.epoch)) past.set(s.id, { ...card(s), t: (past.get(s.id) ?? card(s)).t });
+  });
+});
+
+test("nothing but + - * / and Math.sqrt touches the state", () => {
+  for (const file of ["engine.js", "innovations.js"]) {
+    const code = readFileSync(path(`worker/public/world/${file}`), "utf8").replace(/\/\/.*$/gm, "");
+    const used = new Set([...code.matchAll(/\bMath\.(\w+)/g)].map((m) => m[1]));
+    for (const name of used) assert.ok(["floor", "imul", "sqrt", "cbrt", "max", "min"].includes(name), `${file} uses Math.${name}`);
+    assert.ok(!/\*\*|\bDate\b|\.random\b|localeCompare|toFixed\(\d+\)\s*\*/.test(code), file);
+  }
+});
+
+test("sha256 agrees with node:crypto", () => {
+  for (const n of [0, 1, 55, 56, 63, 64, 65, 1000]) { const s = "x".repeat(n); assert.equal(sha256(s), createHash("sha256").update(s).digest("hex")); }
+});
+
+test("every requirement names an innovation", () => {
+  const ids = new Set(INNOVATIONS.map((x) => x.id));
+  assert.equal(ids.size, INNOVATIONS.length);
+  for (const x of INNOVATIONS) {
+    for (const text of [...x.needs, x.when.near, x.up].filter(Boolean)) for (const id of text.split("|")) assert.ok(ids.has(id), `${x.id} asks for ${id}`);
+  }
+});
+
+test("designs outside the rules are refused, with a reason", () => {
+  const w = play("designs", 200, 1), p = w.alive.find((s) => s.t.guild === 0 && s.t.hab === 0), c = w.around(p);
+  const refused = (change, error) => assert.equal(design(p.t, change, c).error, error, JSON.stringify(change));
+  for (const change of [null, [], {}, "x", { name: "x" }, { habitat: "sky" }, { feeding: "producer" }, JSON.parse('{"__proto__": 1}')]) refused(change, "bad_change");
+  for (const size of [1.6, -9, NaN, Infinity, "1", null, [1]]) refused({ size }, "too_far");
+  refused({ habitat: "land" }, "too_far");
+  for (const add of ["wings", "constructor", "__proto__", 3, null, INNOVATIONS[p.t.f[0]]?.id ?? "nothing"]) refused({ add }, "not_possible");
+  refused({ drop: "toString" }, "cannot_drop");
+  refused(undefined, "bad_change");
+  for (const s of w.alive) { // every refusal says why, and never that nothing is missing
+    const near = w.around(s), open = new Set(openTo(s.t, near));
+    for (const x of INNOVATIONS) if (!open.has(x.id)) assert.match(design(s.t, { add: x.id }, near).message, /it needs \S|already has|cannot appear yet/, x.id);
+  }
+  const before = JSON.stringify(p.t);
+  for (const s of w.alive) for (const id of openTo(s.t, w.around(s))) {
+    const made = design(s.t, { add: id }, w.around(s));
+    if (made.error) assert.equal(made.error, "over_budget"); else assert.ok(cost(made.t) <= BUDGET && made.t.f.length >= 1);
+  }
+  assert.equal(JSON.stringify(p.t), before, "a design never changes its parent");
+
+  const n = w.species.length, far = [...Array(REGIONS).keys()].find((r) => !p.n[r] && w.near[r].every((q) => !p.n[q]));
+  const verdicts = w.accept([
+    { by: 1, parent: 0.5, change: { size: 0.1 } }, { by: 1, parent: n + 5, change: { size: 0.1 } }, { by: 1, parent: "length", change: { size: 0.1 } },
+    { by: 1, parent: w.species.find((s) => s.died !== null).id, change: { size: 0.1 } },
+    { by: 1, parent: p.id, change: { size: 0.1 }, region: far }, { by: 1, parent: p.id, change: { size: 0.1 }, region: "0" },
+    { by: 7, parent: p.id, change: { size: 0.1 } }]);
+  assert.deepEqual(verdicts.map((v) => v.error ?? v.species),
+    ["parent_extinct", "parent_extinct", "parent_extinct", "parent_extinct", "out_of_reach", "out_of_reach", n]);
+  assert.equal(w.species[n].by, 7);
+});
+
+test("the random value and the designs both change the world", () => {
+  const a = new World("s"), b = new World("s"), c = new World("s");
+  a.step("00"); b.step("01"); c.step("00", [{ by: 1, parent: 0, change: { size: 0.5 } }]);
+  assert.equal(new Set([a, b, c].map(digest)).size, 3);
+});
+
+test("the start script writes a world that loads", () => {
+  const run = (...args) => execFileSync(process.execPath, [path("worker/start_world.mjs"), ...args], { encoding: "utf8", stdio: "pipe" });
+  const sql = run("demo", "--epoch-seconds", "60", "--started-at", "1000");
+  assert.equal(sql, run("demo", "--epoch-seconds", "60", "--started-at", "1000"));
+  assert.match(sql, /INSERT INTO worlds VALUES \('demo', 'demo', 'running', 1000, 60, 0,/);
+  for (const bad of [[], ["a b"], ["x'"], ["x", "--epoch-seconds", "5"]]) assert.throws(() => run(...bad));
+});

@@ -16,6 +16,8 @@
     "PUBLIC_CACHE_SECONDS": "30",
     // Where judge.yml runs. Starting it needs the secret GITHUB_ACTIONS_TOKEN: see DEPLOY.md.
     "JUDGE_REPO": "taiwancapex/nullcline",
+    // Public randomness for the open world, tried in this order.
+    "DRAND_URLS": "https://api.drand.sh,https://drand.cloudflare.com",
     "GITHUB_WEB_URL": "https://github.com",
     "GITHUB_API_URL": "https://api.github.com"
   },
@@ -26,7 +28,7 @@
     { "name": "TOKEN_LIMITER", "namespace_id": "380404", "simple": { "limit": 600, "period": 60 } },
     { "name": "PUBLIC_LIMITER", "namespace_id": "380403", "simple": { "limit": 120, "period": 60 } }
   ],
-  "triggers": { "crons": ["17 * * * *", "*/10 * * * *"] }, // hutterCleanup, wakeJudge
+  "triggers": { "crons": ["17 * * * *", "*/10 * * * *"] }, // hutterCleanup, wakeJudge and advanceWorld
   // Uploaded Hutter bundles. Create it with `wrangler r2 bucket create nullcline`.
   // The judge also needs the secret JUDGE_TOKEN: `node set_judge_token.mjs OWNER/REPO`.
   // The second bucket is public: give it the custom domain nullcline-live.taiwancapex.com,

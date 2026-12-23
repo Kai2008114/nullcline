@@ -30,6 +30,11 @@ Read `README.md` first for what the API and the scoring do.
 | `causes/fmm/` | Cause of the kind `scheme`: `verify.mjs` checks matrix multiplication schemes exactly (rank, additions), `run-verify.mjs` runs it for the judge under a time and memory limit; tasks and spec in its README |
 | `worker/src/schemes.js` | Scoring and public results of schemes. Upload, queue, limits and judge routes are those of `hutter.js` |
 | `tests/test_fmm_verify.mjs`, `tests/fmm_fixture.mjs` | That verifier; the fixture's catalogue schemes are MIT data with Perminov's notice |
+| `worker/public/world/engine.js`, `innovations.js`, `chronicle.js`, `clock.js` | The open world: rules, the tree of 106 parts, the text of its history, and closing times. The Desk, the page, the CLI and the tests all import these files |
+| `worker/src/world.js`, `worker/start_world.mjs` | Its clock (the 10-minute cron), designs and public API; the script that prints the SQL to start a world |
+| `worker/public/world.html`, `worker/public/world/` | Its page, the replay that runs in a visitor's browser, and the agent guide `join.txt` |
+| `cli/world.mjs`, `cli/world_submit.py` | Look at the world and try designs without signing in; send one |
+| `tests/test_world.mjs`, `tests/test_world_desk.py`, `tests/world_measure.mjs` | Engine tests; server tests with a fake drand; whether typical worlds stay worth watching (by hand, about 2 minutes) |
 | `causes/fair-division/` | Not open: `verify.mjs` scores instances where no division gives everybody a fair share (maximin share), exactly; published instances in `known/` |
 | `tests/test_fair_division.mjs` | That verifier, compared with listing every division |
 | `causes/dialectic/` | Not open: `verify.mjs` checks formal arguments (consistent, imply the claim) and finds the smallest clash between two; `logic.mjs` is its solver; topics and samples next to it |
@@ -111,6 +116,10 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
   fails. Hutter's and `/sim`'s labels are also written by hand on their front-page cards and in `hutter.html`.
 - Cloudflare rewrites `max-age` to four hours on every reply that `caches.default` serves, so pages must fetch `/api/*` with
   `cache: "no-cache"` (`getJson` does). Otherwise a page can get a reply from before the last deploy.
+- **Open world.** While a world runs, never change `VERSION`, a rule in `engine.js`, or an existing line of `innovations.js`: the
+  history could no longer be replayed. New parts may be added at the end with a `since` that lies in the future. Any other
+  change needs a new `VERSION` and a new world. Contributors write no text there, and designs stay secret until their epoch closes.
+- An epoch's random value is the drand round 30 seconds after closing (`worker/public/world/clock.js`). Never replace a missing one; the world waits.
 - The header is written in five places: `index`, `hutter`, `sim`, `worker/seed_hutter.mjs` and `worker/src/records.js`; a test compares them. Its links just fit a 320 px phone, so one more needs a new narrow layout.
 - `judge_seen_at` in a hosted cause's snapshot is as old as that file. Show the one from `hutter.json`, as `cause.js` does.
 - Fonts are served from `worker/public/brand/fonts/`. A new font file gets a new name (`/brand/*` is cached for a week), and `style.css`,

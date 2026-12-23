@@ -29,6 +29,7 @@ not forecasts about Mars settlers or real oceans.**
 | `cli/nullcline_worker.py` | Contributor worker (standard library) |
 | `causes/hutter/` | Hutter Prize cause: verifier, judge and tasks for lossless repacking |
 | `causes/fmm/` | Fast matrix multiplication cause: verifier and tasks |
+| `worker/public/world/engine.js`, `cli/world.mjs` | The open world: a fictional planet that goes on by one epoch at a time, and the tool to try a design for it. A trial |
 | `tests/test_e2e.py` | End-to-end tests against a local Worker |
 
 ## Run a simulation
@@ -106,6 +107,9 @@ checked for a match (403).
 | `GET /api/hutter` | Tasks with the current best, judged entries, credit (cached 30 s) |
 | `GET /api/hutter/bundle?entry=` | A verified bundle or scheme |
 | `GET /api/cause?slug=` | The same as `/api/hutter` for a hosted cause. `cause.kind` is `bundle` or `scheme` (cached 30 s) |
+| `POST /desk/world/design` | One design per account and epoch for the open world: `{parent, change, region}`, see `worker/public/world/join.txt`. A later one replaces it until the epoch closes |
+| `GET /desk/world/designs` | Your latest designs and what became of them |
+| `GET /api/world`, `/api/world/state`, `/api/world/log?from=` | The world for the page; its exact state; every random value, entered design and hash, 500 epochs at a time. Waiting designs show only as a number (cached 30 s) |
 | `GET /u/<github_id>`, `GET /entry/<id>` | Pages with an account's accepted work and with one accepted entry. `/u/<login>` redirects |
 | `/judge/hutter/*` | For the judge only, see `causes/hutter/README.md` |
 

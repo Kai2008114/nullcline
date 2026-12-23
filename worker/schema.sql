@@ -192,3 +192,67 @@ CREATE TABLE IF NOT EXISTS hutter_wake (
   id           INTEGER PRIMARY KEY CHECK (id = 1),
   last_sent_at INTEGER NOT NULL
 );
+
+-- The open world (world/, src/world.js): one row per world, at most one of them running.
+-- started_at and epoch_seconds fix when every epoch closes, so a late run changes nothing.
+CREATE TABLE IF NOT EXISTS worlds (
+  id            TEXT PRIMARY KEY,
+  seed          TEXT NOT NULL,
+  status        TEXT NOT NULL DEFAULT 'running' CHECK (status IN ('running', 'ended')),
+  started_at    INTEGER NOT NULL,
+  epoch_seconds INTEGER NOT NULL CHECK (epoch_seconds >= 60),
+  epoch         INTEGER NOT NULL DEFAULT 0,  -- the last one computed
+  state_json    TEXT NOT NULL,               -- World.save()
+  story_json    TEXT NOT NULL,               -- Recorder.save()
+  frame_json    TEXT NOT NULL                -- the latest frame, for the page
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_worlds_running ON worlds (status) WHERE status = 'running';
+
+-- Everything needed to check an epoch, with the accepted rows of world_designs.
+CREATE TABLE IF NOT EXISTS world_epochs (
+  world       TEXT NOT NULL REFERENCES worlds (id),
+  epoch       INTEGER NOT NULL,
+  drand_round INTEGER NOT NULL,
+  beacon      TEXT NOT NULL,     -- the round's randomness
+  state_hash  TEXT NOT NULL,     -- sha256 of World.canonical() after the epoch
+  stats_json  TEXT NOT NULL,     -- [producers, grazers, predators, warming, oxygen, event]
+  PRIMARY KEY (world, epoch)
+) WITHOUT ROWID;
+
+-- One design per account and epoch. Secret until the epoch closes.
+CREATE TABLE IF NOT EXISTS world_designs (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  world       TEXT NOT NULL REFERENCES worlds (id),
+  epoch       INTEGER NOT NULL,
+  github_id   INTEGER NOT NULL REFERENCES accounts (github_id),
+  design_json TEXT NOT NULL,     -- {parent, change, region}
+  status      TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'refused')),
+  slot        INTEGER,           -- order in which it took effect; NULL if it was not drawn
+  reason      TEXT,
+  species     INTEGER,
+  created_at  INTEGER NOT NULL,
+  UNIQUE (world, epoch, github_id)
+);
+CREATE INDEX IF NOT EXISTS idx_world_designs_github_id ON world_designs (github_id, id);
+
+CREATE TABLE IF NOT EXISTS world_species (
+  world       TEXT NOT NULL REFERENCES worlds (id),
+  id          INTEGER NOT NULL,
+  name        TEXT NOT NULL,
+  parent      INTEGER,
+  github_id   INTEGER REFERENCES accounts (github_id),  -- NULL: it evolved by itself
+  born        INTEGER NOT NULL,
+  died        INTEGER,
+  traits_json TEXT NOT NULL,     -- at birth
+  PRIMARY KEY (world, id)
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS world_entries (
+  world   TEXT NOT NULL REFERENCES worlds (id),
+  epoch   INTEGER NOT NULL,
+  n       INTEGER NOT NULL,
+  kind    TEXT NOT NULL,
+  species INTEGER,
+  text    TEXT NOT NULL,
+  PRIMARY KEY (world, epoch, n)
+) WITHOUT ROWID;
