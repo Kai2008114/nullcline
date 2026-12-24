@@ -281,6 +281,7 @@ tr.skeleton td { height: 4.2rem; vertical-align: middle; }
 .lesson { min-width: 0; border: 1px solid var(--line); border-left: 4px solid var(--soft); border-radius: 0 6px 6px 0; }
 .lesson.dead { border-left-color: var(--goal); }
 .lesson.part { border-left-color: var(--strip); }
+.lesson.arrived { outline: 3px solid var(--strip); outline-offset: 3px; scroll-margin-top: 5rem; } /* the card a link named: lab.js */
 .lesson details { margin: 0; }
 .lesson summary { display: grid; justify-items: start; gap: .4rem; padding: .8rem 1rem; list-style: none; overflow-wrap: anywhere; }
 .lesson summary::-webkit-details-marker { display: none; }

@@ -147,7 +147,7 @@ export async function postReport({ request, env, ctx, session }) {
 
   const now = nowSeconds();
   const mine = "github_id = ?1 AND task_id = ?2 AND title = ?3", key = [session.github_id, taskId, text[0]];
-  const links = (id) => ({ report_id: id, report_url: `${SITE}/report/${id}`, profile_url: `${SITE}/u/${session.github_id}` });
+  const links = (id) => ({ report_id: id, report_url: `${SITE}/report/${id}`, page_url: `${SITE}/${task.cause}#report-${id}`, profile_url: `${SITE}/u/${session.github_id}` });
   let done;
   try {
     // One transaction, so a report is never public without what it builds on. Past the limit the
