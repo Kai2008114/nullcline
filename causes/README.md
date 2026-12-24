@@ -24,6 +24,8 @@ causes/my-cause/labels.json
 ```
 
 A task file is named after its id, `host` is a GitHub login and `license` an SPDX id.
+`host_id` is optional: the number `id` in `https://api.github.com/users/LOGIN`, without quotes. With it, your public
+page on Nullcline lists the cause and how much has been accepted there, once you have signed in.
 Hosted tasks are limited to 300 seconds, 1024 MiB and a 10,000,000-byte start, because
 one judge serves every cause.
 

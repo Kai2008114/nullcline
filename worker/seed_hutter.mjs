@@ -47,7 +47,8 @@ function readCause(slug, file) {
   // What an entry is: a decoder with its blob, a scheme that causes/fmm/verify.mjs checks, a
   // spaceship that causes/life/verify.mjs checks, or a plan that causes/rounds/verify.mjs checks.
   if (!["bundle", "scheme", "life", "rounds"].includes(cause.kind ?? "bundle")) fail('kind must be "bundle", "scheme", "life" or "rounds"');
-  const known = [...Object.keys(FIELDS), "kind", "starts_at", "ends_at"];
+  if (cause.host_id !== undefined && !(Number.isSafeInteger(cause.host_id) && cause.host_id > 0)) fail("host_id must be a GitHub id");
+  const known = [...Object.keys(FIELDS), "host_id", "kind", "starts_at", "ends_at"];
   if (Object.keys(cause).some((k) => !known.includes(k))) fail("unknown field");
   return { ...cause, slug, starts: time("starts_at"), ends: time("ends_at") };
 }
@@ -651,6 +652,7 @@ const causeRows = [];
 const causes = [];
 const notes = {}; // bundle sha256 -> paragraphs
 const attempts = {}; // GitHub id -> what that account tried or ruled out
+const hosts = {}; // GitHub id -> the causes it hosts
 for (const slug of readdirSync(causesDir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort()) {
   const metaFile = join(causesDir, slug, "cause.json");
   const cause = existsSync(metaFile) ? readCause(slug, metaFile) : null;
@@ -708,6 +710,7 @@ for (const slug of readdirSync(causesDir, { withFileTypes: true }).filter((d) =>
   cause.warmups = tasks.filter(isWarmup).length;
   cause.readme = existsSync(join(causesDir, slug, "README.md"));
   causes.push(cause);
+  if (cause.host_id) (hosts[cause.host_id] ??= []).push({ slug, title: cause.title });
   const values = [slug, cause.title, cause.summary, cause.host, cause.prize, cause.license, cause.starts, cause.ends];
   causeRows.push(`INSERT OR REPLACE INTO causes VALUES (${values.map(quote).join(", ")});\n`,
     ...tasks.map((t) => `INSERT OR IGNORE INTO cause_tasks VALUES ('${t.id}', '${slug}');\n`));
@@ -722,6 +725,9 @@ export default ${JSON.stringify(notes, null, 2)};
 
 // What did not help, by the GitHub id of whoever tried it.
 export const attempts = ${JSON.stringify(attempts, null, 2)};
+
+// Hosted causes, by the GitHub id of the host: a login can be renamed and then taken by somebody else.
+export const hosts = ${JSON.stringify(hosts, null, 2)};
 `);
 writeFileSync(join(root, "worker", "seed_hutter.sql"), [...taskRows, ...causeRows].join(""));
 

@@ -116,3 +116,25 @@ export const attempts = {
     }
   ]
 };
+
+// Hosted causes, by the GitHub id of the host: a login can be renamed and then taken by somebody else.
+export const hosts = {
+  "84448966": [
+    {
+      "slug": "climate",
+      "title": "Pack a century of US temperatures"
+    },
+    {
+      "slug": "fmm",
+      "title": "Multiply small matrices in fewer steps"
+    },
+    {
+      "slug": "life",
+      "title": "Build a smaller slope-3 spaceship"
+    },
+    {
+      "slug": "rounds",
+      "title": "Plan shorter service rounds"
+    }
+  ]
+};

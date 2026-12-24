@@ -497,7 +497,14 @@ class HutterDesk(HutterBase, unittest.TestCase):
         self.assertEqual([board[h] for h in ("greedy", "bob", "mallory")], [(1, 0, 0)] * 3)
         self.assertEqual(self.badge(9), "Nullcline: 1 warm-up solved")
         self.assertEqual(self.page("/entry/%d" % first)[0], 404)
-        self.assertNotIn("/entry/", self.page("/u/9")[2])
+        # What the solver gets to see: a place for the front page, and one on the account's own page.
+        places = {w["handle"]: (w["first"], w["holds"]) for w in after["warmups"] if w["task_id"] == task}
+        self.assertEqual(places, {"grace": (True, True), "greedy": (False, False), "bob": (False, False), "mallory": (False, False)})
+        self.assertEqual({frozenset(w) for w in after["warmups"]}, {frozenset(("task_id", "handle", "judged_at", "first", "holds"))})
+        mine = self.page("/u/9")[2]
+        self.assertNotIn("/entry/", mine)
+        self.assertIn('<a href="/hutter#warmups">%s</a></td><td>Solved</td>' % task, mine)
+        self.assertIn("<td>First to solve it, smallest so far</td>", self.page("/u/@grace")[2])
         # Solutions stay private, and the main task's lists do not change.
         self.assertEqual(self.raw("GET", "/api/hutter/bundle?entry=%d" % first)[0], 404)
         self.assertEqual((after["entries"], after["history"]), (before["entries"], before["history"]))
@@ -528,6 +535,7 @@ class HutterDesk(HutterBase, unittest.TestCase):
             self.assertEqual(client.returncode, 0, out)
             self.assertIn("warmup-fixture: verified", out)
             self.assertNotIn("NEW RECORD", out)  # a warm-up has no public record
+            self.assertIn("WARM-UP SOLVED: ", out)
 
     def test_g_pages_and_public_copy(self):
         for path, kind, text in (("/", "text/html", b"Nullcline"), ("/hutter", "text/html", b"join.txt"),
@@ -728,6 +736,8 @@ class IdeaCredit(HutterBase, unittest.TestCase):
         # This number is in src/notes.js, so the page also lists what the account tried without a gain.
         self.assertIn('<a href="/hutter#tried">', html)
         self.assertNotIn("What did not help", self.page("/u/@bob")[2])
+        self.assertIn('<a href="/life">Build a smaller slope-3 spaceship</a>', html)  # and what it hosts
+        self.assertNotIn("Causes hosted", self.page("/u/@bob")[2])
         self.assertIn("by @thinker, who gets %d bytes of the credit" % (credit // 4), self.page("/entry/%d" % used)[2])
         self.assertNotIn("who gets", self.page("/entry/%d" % own)[2])
         entries = {e["entry_id"]: (e["idea"], e["idea_by"], e["idea_credit_bytes"]) for e in public["entries"]}
@@ -1284,6 +1294,9 @@ class LifeDesk(HutterBase, unittest.TestCase):
         task = next(t for t in cause["tasks"] if t["warmup"])
         self.assertEqual((task["best_cells"], task["best_entry_id"], task["solvers"]), (9, None, 2))
         self.assertIn({"handle": "erin", "saved_cells": 0, "verified_entries": 0, "warmups": 1}, cause["leaderboard"])
+        self.assertEqual([(w["handle"], w["first"], w["holds"]) for w in cause["warmups"]], [("frank", False, False), ("erin", True, True)])
+        self.assertNotIn("warmup-life-test", {w["task_id"] for w in self.call("GET", "/api/hutter")[1]["warmups"]})
+        self.assertRegex(self.page("/u/@erin")[2], r'"/[a-z]+#tasks">warmup-life-test</a></td><td>First to solve it, fewest so far</td>.*\d cells</td>')
         self.assertEqual(self.badge(e2e.HANDLES.index("erin") + 1), "Nullcline: 1 warm-up solved")
 
     def test_d_submit_client(self):
@@ -1757,6 +1770,11 @@ class Generator(unittest.TestCase):
                     {"dead_ends": [dict(dead, source="javascript:x")]}, {"dead_ends": [dict(dead, by="a b")]}, {"dead_ends": [dict(dead, by_id="7")]},
                     {"tried": [dict(tried, by_id=None)]}, {"tried": [dead]}, {"other": []}):
             self.assertNotEqual(self.build(self.CAUSE, TASK, notes=bad)[0], 0, bad)
+        self.assertIn("export const hosts = {};", out["notes.js"])
+        hosted = self.build(dict(self.CAUSE, host_id=7), TASK)[1]["notes.js"]
+        self.assertRegex(hosted, r'hosts = \{\s+"7": \[\s+\{\s+"slug": "demo"')
+        for bad in ("7", 0, 1.5):
+            self.assertNotEqual(self.build(dict(self.CAUSE, host_id=bad), TASK)[0], 0, bad)
         empty = self.build(self.CAUSE, TASK)[1]["demo.html"]
         self.assertEqual(empty.count("timeline"), 1)  # the list that public/holder.js fills
         self.assertIn("Nothing is recorded here yet", empty)

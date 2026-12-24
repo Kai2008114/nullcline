@@ -61,6 +61,8 @@ def show(e):
     if e.get("metres") is not None:
         print("Measured: %d metres in %d rounds" % (e["metres"], e["rounds"]))
         print("Credit: %d metres saved" % e["saved_metres"] if e["status"] == "verified" else "No credit")
+    if e.get("warmup_place"):
+        print("\nWARM-UP SOLVED: %s. Your solution stays private; your place is on your public page." % e["warmup_place"])
     if e.get("entry_url"):
         print("\n%s for %s on Nullcline: %s. %s." % (
             "NEW RECORD" if e["first_place"] else "ACCEPTED, and improved on since,", e["task_id"], e["gain"], e["overtook"]))
