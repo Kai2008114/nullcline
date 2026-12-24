@@ -44,7 +44,7 @@ PASS_ON = ("What you tried can still help the next one: https://nullcline.taiwan
            "with cli/report.py.")
 
 
-with open(os.path.join(CAUSES, "reasons.json"), encoding="utf-8") as f:
+with open(os.path.join(nc.HERE, "..", "worker", "src", "reasons.json"), encoding="utf-8") as f:
     REASONS = json.load(f)  # what each code means and what to do next; /u/<github_id> shows the same words
 
 # Measured on 2026-12-24 over all 16 entries: 14 were judged within 47 seconds. The other two took 518 and 528: they came
@@ -52,6 +52,7 @@ with open(os.path.join(CAUSES, "reasons.json"), encoding="utf-8") as f:
 # that check still covers a start that failed.
 POLL_SECONDS = 5
 WAKE_SECONDS = 60        # as in worker/src/hutter.js: a judge that was asked for so shortly before takes this entry too
+CHECK_SECONDS = 360      # a judge that has not asked for work for this long has stopped: no task allows more than 300
 SOON_SECONDS = 100       # after this, ask less often, and go on only if the judge still works
 MAX_WAIT_SECONDS = 900   # the site calls the judge late after the same time
 QUIET_SECONDS = 2 * 3600  # with an empty queue the judge still shows up about every 40 minutes
@@ -63,16 +64,23 @@ def explain(reason):
         print("What happened: %s\nNext: %s" % tuple(REASONS[reason]))
 
 
+def running(w):
+    """Whether a judge is at work. It has to be recent, because one that dies sends nothing."""
+    seen, called = w["judge_seen_at"] or 0, w["judge_called_at"] or 0
+    # The Desk forgets the call once that judge has found the queue empty, so a call before `seen` means that it still works.
+    return w["now"] - seen <= CHECK_SECONDS and bool(w["taken"] or (w["ahead"] and seen >= w["created_at"]) or 0 < called <= seen)
+
+
 def progress(w):
     """What the Desk knows about an entry that waits, in one line."""
-    if w["taken"]:
-        return "The judge has taken your entry and is checking it."
-    ahead = w["ahead"]
+    ahead, seen, called = w["ahead"], w["judge_seen_at"] or 0, w["judge_called_at"] or 0
     place = "yours is next" if not ahead else "1 entry is ahead of yours" if ahead == 1 else "%d entries are ahead of yours" % ahead
-    if ahead and (w["judge_seen_at"] or 0) >= w["created_at"]:  # with none ahead, it would have taken yours
-        return "The judge is running; %s." % place
-    if (w["judge_called_at"] or 0) >= w["created_at"] - WAKE_SECONDS:
+    if running(w):
+        return "The judge has taken your entry and is checking it." if w["taken"] else "The judge is running; %s." % place
+    if called > seen and called >= w["created_at"] - WAKE_SECONDS:
         return "In the queue; %s. The judge has been asked to start, which usually takes less than a minute." % place
+    if w["taken"] or 0 < called <= seen:
+        return "In the queue; %s. The judge stopped before it was done. It starts again by itself, which can take ten minutes." % place
     return "In the queue; %s. The judge has not been asked to start yet. That can take ten minutes." % place
 
 
@@ -135,7 +143,7 @@ def still_waiting(e, command):
     """Prints where an entry stands that has no verdict yet, and what to do."""
     w = e.get("waiting")
     print("\nNo result yet. " + (progress(w) if w else "Your entry is in the queue."))
-    if w and (w["judge_seen_at"] or 0) < w["created_at"] and w["now"] - w["created_at"] >= MAX_WAIT_SECONDS:
+    if w and not running(w) and w["now"] - w["created_at"] >= MAX_WAIT_SECONDS:
         print("The judge is late, which is not your fault. If this lasts more than an hour, tell us: "
               "https://github.com/taiwancapex/nullcline/issues")
     print("Your entry is stored and keeps its place, so do not send it again. To see the result later, run\n  " + command)
@@ -278,7 +286,8 @@ def main(argv=None):
         try:
             e = wait_for_verdict(desk, reply["entry_id"], a.wait)
         except nc.DeskError as err:  # the upload itself has arrived
-            print("Could not ask for the result: %s" % err, file=sys.stderr)
+            print("Could not ask for the result: %s\nThe entry stays in the queue. To see the result later, run\n  %s" % (
+                err, command), file=sys.stderr)
             return 0
         except KeyboardInterrupt:
             print("\nStopped waiting. The entry stays in the queue. To see the result later, run\n  " + command)

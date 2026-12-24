@@ -395,6 +395,8 @@ export async function wakeJudge(env) {
     if (!res.ok) throw new Error(`status ${res.status}`);
   } catch (err) {
     console.error(JSON.stringify({ judge_wake: "failed", error: String(err) }));
+    // Nothing is on its way: nobody may be told so, and the next upload may ask again.
+    await env.DB.prepare("UPDATE hutter_wake SET last_sent_at = 0 WHERE last_sent_at = ?1").bind(now).run();
   }
 }
 

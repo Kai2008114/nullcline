@@ -9,7 +9,7 @@ import { CARD, card } from "./card.js";
 import { speed } from "../public/life/engine.js";
 import { ROUNDS_MIN_GAIN } from "./rounds.js";
 import notes, { attempts, hosts } from "./notes.js";
-import reasons from "../../causes/reasons.json";
+import reasons from "./reasons.json";
 import { reportWithLinks, reportsBy, reportsUsedBy } from "./reports.js";
 
 const SITE = "https://nullcline.taiwancapex.com";

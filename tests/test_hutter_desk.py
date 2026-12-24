@@ -386,6 +386,9 @@ class HutterDesk(HutterBase, unittest.TestCase):
             time.sleep(0.1)
         self.assertIn("judge_wake", log)
         self.assertNotIn("test-actions-token", log)
+        time.sleep(0.5)  # the failed request is forgotten, so an upload now asks again
+        cron("UPDATE hutter_wake SET last_sent_at = last_sent_at")
+        self.wait_for_dispatches(1)
         github.dispatch_status = 204
         cron("UPDATE hutter_wake SET last_sent_at = 0")
         self.wait_for_dispatches(1)
@@ -1891,7 +1894,7 @@ class SubmitClient(unittest.TestCase):
         self.assertEqual(out.count("\n"), 1)
         self.assertIn("That can take ten minutes.", out)
         # The one that was asked for just before the upload takes it too.
-        self.assertIn("has been asked", self.wait((0, self.pending(judge_called_at=9980)), (9, {"status": "verified"}))[0])
+        self.assertIn("has been asked", self.wait((0, self.pending(judge_seen_at=9000, judge_called_at=9980)), (9, {"status": "verified"}))[0])
         # A judge that looked while the file was still on its way has not taken it, and is no longer running.
         self.assertIn("has not been asked", self.wait((0, self.pending(judge_seen_at=10001)), (9, {"status": "verified"}))[0])
 
@@ -1900,14 +1903,32 @@ class SubmitClient(unittest.TestCase):
         self.assertEqual(waited, 900)
         for text in ("No result yet.", "The judge is late", "do not send it again", "COMMAND"):
             self.assertIn(text, out)
-        # While the judge checks a slow entry nothing is late, and a judge that stopped long ago is not worth the wait.
-        self.assertNotIn("The judge is late", self.wait((0, self.pending(taken=True, judge_seen_at=10005)))[0])
+        # While a judge works through a long queue nothing is late, and one that stopped long ago is not worth the wait.
+        busy = [(at, self.pending(ahead=5, judge_seen_at=10000 + at)) for at in range(5, 900, 200)]
+        self.assertNotIn("The judge is late", self.wait((0, self.pending()), *busy)[0])
         for gone in (None, 1000):
             self.assertEqual(self.wait((0, self.pending(judge_seen_at=gone)))[1], 100)
         self.assertEqual(self.wait((0, self.pending()), seconds=7)[1], 7)
         out, waited, _ = self.wait((0, {"status": "pending"}))  # a Desk from before this change
         self.assertEqual(waited, 900)
         self.assertIn("Your entry is in the queue.", out)
+
+    def test_a_judge_that_died(self):
+        """It sends nothing, and the Desk still says that it took the entry."""
+        died = self.pending(taken=True, judge_seen_at=10030, judge_called_at=10001)
+        out, waited, _ = self.wait((0, died))
+        lines = out.splitlines()
+        self.assertEqual((waited, lines[0]), (900, "The judge has taken your entry and is checking it."))
+        self.assertIn("The judge stopped before it was done.", lines[1])
+        self.assertIn("The judge is late", out)
+        out = self.wait((0, died), (600, self.pending(taken=True, judge_seen_at=10030, judge_called_at=10600)),
+                        (630, self.pending(taken=True, judge_seen_at=10630, judge_called_at=10600)), (660, {"status": "verified"}))[0]
+        self.assertEqual([line.split(".")[-2].strip() for line in out.splitlines()], [
+            "The judge has taken your entry and is checking it", "It starts again by itself, which can take ten minutes",
+            "The judge has been asked to start, which usually takes less than a minute", "The judge has taken your entry and is checking it"])
+        # One that works on somebody else's entry since before the upload is at work, too.
+        self.assertIn("The judge is running; 1 entry", self.wait((0, self.pending(
+            ahead=1, judge_seen_at=9995, judge_called_at=9980)), (9, {"status": "verified"}))[0])
 
     def test_every_reason_is_explained(self):
         """All codes that the judge of an open cause or the Desk can give, and no other."""

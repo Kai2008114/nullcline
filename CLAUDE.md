@@ -44,7 +44,7 @@ Read `README.md` first for what the API and the scoring do.
 | `worker/public/flow.js` | The live phase portrait near the end of the front page: real model, both nullclines, pauses when off the screen |
 | `worker/DEPLOY.md`, `worker/set_judge_token.mjs` | First deploy, checks, rollback; creates the judge secret |
 | `cli/hutter_submit.py` | Verifies a bundle locally, uploads it and waits for the verdict; `SubmitClient` in `tests/test_hutter_desk.py` tests the wait |
-| `causes/reasons.json` | What each reject code means and what to do next, for that script and `/u/<github_id>`. A new code needs a line there; a test checks |
+| `worker/src/reasons.json` | What each reject code means and what to do next, for that script and `/u/<github_id>`. A new code needs a line there; a test checks |
 | `cli/overnight.py`, `worker/public/hutter/overnight.txt` | Clock and guide of an unattended run: 30 minutes or 5 rounds, no uploads |
 | `causes/fmm/` | Cause of the kind `scheme`: `verify.mjs` checks matrix multiplication schemes exactly (rank, additions), `run-verify.mjs` runs it for the judge under a time and memory limit; tasks and spec in its README |
 | `worker/src/schemes.js` | Scoring and public results of schemes. Upload, queue, limits and judge routes are those of `hutter.js` |
