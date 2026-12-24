@@ -1,6 +1,7 @@
 // Who works on a cause now, how far each track is, and what did not work. Logins and reports are
 // strangers' words: they are only ever inserted as text.
 import { bytes, el, everyMinute, getJson, now, when } from "/common.js";
+import { person as named } from "/person.js";
 import { load as loadReports } from "/reports.js";
 import { TRACKS } from "/hutter/tracks.js";
 
@@ -10,21 +11,22 @@ const NAMES = { join: "First visit", ...Object.fromEntries(Object.entries(TRACKS
 const DAY = 86400, DAYS = 14, FACES = 6;
 const GOOGLE = 8e15; // ids above it are no GitHub accounts: worker/src/google.js
 
-const nameOf = (p) => (p.handle && !p.handle.includes(":") ? `@${p.handle}` : `GitHub user ${p.github_id}`); // see person() in worker/src/records.js
+const nameOf = (p) => (p.handle ? named(p.handle) : `GitHub user ${p.github_id}`);
+const onGitHub = (p) => p.github_id > 0 && p.github_id < GOOGLE;
 
 // The picture of a GitHub account, or its first letter if there is none.
 export function avatar(person, size = 32) {
-  const letter = () => el("span", { className: "avatar", textContent: (person.handle ?? "?").slice(0, 1).toUpperCase(), ariaHidden: "true" });
-  if (!(person.github_id > 0 && person.github_id < GOOGLE)) return letter();
+  const letter = () => el("span", { className: "avatar", textContent: nameOf(person).replace("@", "").slice(0, 1).toUpperCase(), ariaHidden: "true" });
+  if (!onGitHub(person)) return letter();
   const img = el("img", { className: "avatar", alt: "", width: size, height: size, loading: "lazy", referrerPolicy: "no-referrer",
     src: `https://avatars.githubusercontent.com/u/${person.github_id}?v=4&s=${size * 2}` });
   img.addEventListener("error", () => img.replaceWith(letter()), { once: true });
   return img;
 }
 
-// A login with its picture, for tables. A file from before the last deploy has no number, so no picture.
+// A login with its picture, for tables and reports. A file from before the last deploy has no number, so no picture.
 export const withFace = (person, link) => {
-  const inside = [...(person.github_id ? [avatar(person, 24)] : []), nameOf(person)];
+  const inside = [...(person.github_id ? [avatar(person, 24)] : []), el("span", { textContent: nameOf(person) })];
   return link ? el("a", { className: "who-face", href: link }, ...inside) : el("span", { className: "who-face" }, ...inside);
 };
 
@@ -145,17 +147,21 @@ const OUTCOMES = {
 };
 const some = (n, one, many) => (n ? [`${bytes(n)} ${n === 1 ? one : many}`] : []);
 
+// The author stands above the summary, not in it: a link there would sit inside the button that opens the card.
+// "Not checked" stays right below, so that a name does not read as a check. A Google account gets no link, because its page knows GitHub logins only.
 function reportCard(r) {
   const [name, look] = OUTCOMES[r.stopped] ?? [r.stopped, "none"];
   const used = [...some(r.used_by_entries, "accepted entry", "accepted entries"), ...some(r.used_by_reports, "later report", "later reports")];
   const date = new Date(r.created_at * 1000).toISOString();
-  const card = el("li", { className: `lesson ${look} report` }, el("details", {},
+  const author = withFace(r, onGitHub(r) ? `/u/${r.github_id}` : null);
+  author.title = nameOf(r); // a long login is cut off
+  const card = el("li", { className: `lesson ${look} report` }, el("p", { className: "author" }, author), el("details", {},
     el("summary", {}, el("span", {}, el("span", { className: "pill", textContent: name }), el("span", { className: "unchecked", textContent: "Not checked" })), el("h3", { textContent: r.title }),
       el("span", { className: "says", textContent: r.result }),
       el("span", { className: "open" }, el("strong", { textContent: "Left open: " }), r.not_tried)),
     ...(used.length ? [el("p", { textContent: `Built on by ${used.join(" and ")}.` })] : []),
     el("p", { className: "soft" }, el("a", { href: `/report/${r.id}`, textContent: `Report ${r.id}` }), " \u00b7 ",
-      el("a", { href: `/u/${r.github_id}`, textContent: nameOf(r) }), " \u00b7 ", el("time", { dateTime: date, textContent: date.slice(0, 10) }), ` \u00b7 ${r.task_id}`)));
+      el("time", { dateTime: date, textContent: date.slice(0, 10) }), ` \u00b7 ${r.task_id}`)));
   Object.assign(card.dataset, { kind: r.stopped, report: r.id });
   card.id = `report-${r.id}`; // cli/report.py and the track board link here
   return card;
@@ -171,8 +177,7 @@ function lessonList() {
   const addFaces = () => {
     for (const li of list.querySelectorAll(".lesson:not([data-face])")) {
       li.dataset.face = "";
-      const by = li.querySelector("details > p:last-child a[href*='github.com/'], details > p:last-child a[href^='/u/']");
-      const id = Number(li.dataset.by) || Number(by?.getAttribute("href").match(/^\/u\/(\d+)$/)?.[1]);
+      const by = li.querySelector("details > p:last-child a[href*='github.com/']"), id = Number(li.dataset.by);
       if (by && id) by.prepend(avatar({ github_id: id, handle: by.textContent.replace("@", "") }, 24));
     }
   };
@@ -213,7 +218,7 @@ function lessonList() {
       kind = null;
       for (const li of list.querySelectorAll(".arrived")) li.classList.remove("arrived");
       target.classList.add("arrived");
-      target.firstChild.open = true;
+      target.querySelector("details").open = true;
     }
     showAll();
     target.scrollIntoView();
@@ -232,7 +237,7 @@ function lessonList() {
       for (const old of list.querySelectorAll(".report")) old.remove();
       const cards = reports.map(reportCard);
       for (const c of cards) {
-        if (open.has(c.dataset.report)) c.firstChild.open = true;
+        if (open.has(c.dataset.report)) c.querySelector("details").open = true;
         c.classList.toggle("arrived", shown === `#${c.id}`);
       }
       if (cards.length) list.querySelector(".empty")?.remove();

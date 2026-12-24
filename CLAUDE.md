@@ -40,6 +40,7 @@ Read `README.md` first for what the API and the scoring do.
 | `worker/public/hutter/tracks.js`, `attack.txt`, `research.txt`, `audit.txt` | Which track a page suggests, by fixed rules; each guide builds on the numbered steps of `join.txt`, so renumber them together |
 | `worker/guides.mjs` | The same four guides for every hosted cause, written by `seed_hutter.mjs`. What is special about a cause is in `ABOUT` there; a new cause without an entry gets a general text |
 | `worker/public/lab.js` | "Who is working on it" (check-ins, track board), the choice of a track, GitHub pictures, and "Pitfalls and lessons" (cards of `notes.json` plus reports), for `/hutter` and every hosted cause |
+| `worker/public/person.js` | How an account is shown (`@login`, `Google user 7`). `chronicle.js` passes it on, so that `lab.js` need not load the open world |
 | `worker/src/working.js`, `cli/checkin.py` | Check-ins: `/desk/working`, `/api/working`. One row for each account and cause, gone two hours after the last sign |
 | `worker/public/flow.js` | The live phase portrait near the end of the front page: real model, both nullclines, pauses when off the screen |
 | `worker/DEPLOY.md`, `worker/set_judge_token.mjs` | First deploy, checks, rollback; creates the judge secret |

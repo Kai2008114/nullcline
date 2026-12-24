@@ -317,6 +317,7 @@ const page = (c, parts = PARTS[c.kind ?? "bundle"]) => `<!doctype html>
 <link rel="modulepreload" href="/common.js">
 <link rel="modulepreload" href="/next.js">
 <link rel="modulepreload" href="/holder.js">
+<link rel="modulepreload" href="/person.js">
 <link rel="modulepreload" href="/reports.js">
 <link rel="modulepreload" href="/steps.js">
 <link rel="modulepreload" href="/lab.js">

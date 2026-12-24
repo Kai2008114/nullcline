@@ -284,6 +284,10 @@ tr.skeleton td { height: 4.2rem; vertical-align: middle; }
 .lesson.arrived { outline: 3px solid var(--strip); outline-offset: 3px; scroll-margin-top: 5rem; } /* the card a link named: lab.js */
 .lesson details { margin: 0; }
 .lesson summary { display: grid; justify-items: start; gap: .4rem; padding: .8rem 1rem; list-style: none; overflow-wrap: anywhere; }
+.lesson .author { display: flex; min-height: 1.5rem; margin: 0; padding: .8rem 1rem 0; }
+.author .who-face { min-width: 0; }
+.author .who-face > :last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.author + details > summary { padding-top: .5rem; }
 .lesson summary::-webkit-details-marker { display: none; }
 .lesson summary::after { content: "More"; color: var(--soft); text-decoration: underline; text-underline-offset: .2em; }
 .lesson [open] summary::after { content: "Less"; }
