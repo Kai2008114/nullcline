@@ -62,7 +62,7 @@ Read `README.md` first for what the API and the scoring do.
 | `worker/public/world/scout.js` | Reads the world for a designer: the lists of `cli/world.mjs`, the prompt for AI chats, the design in a chat's answer, and possible futures |
 | `worker/public/world/play.js`, `trial.js` | "Design a species" on the page: prompt, trial (in a browser worker), sign-in at GitHub or Google, and sending |
 | `worker/src/world.js`, `worker/start_world.mjs` | Its clock (the 10-minute cron), designs and public API; the script that prints the SQL to start a world |
-| `worker/public/world.html`, `worker/public/world/` | Its page, the replay that runs in a visitor's browser, and the agent guide `join.txt` |
+| `worker/public/world.html`, `worker/public/world/` | Its page, the replay that runs in a visitor's browser, and the agent guide `join.txt`. `drawParts` in `app.js` lays out the map of parts from `needs` and `up` alone, so new parts appear on it by themselves |
 | `cli/world.mjs`, `cli/world_submit.py` | Look at the world and try designs without signing in; send one |
 | `tests/test_world.mjs`, `tests/test_world_desk.py`, `tests/world_measure.mjs` | Engine tests; server tests with a fake drand; whether typical worlds stay worth watching (by hand, about 2 minutes) |
 | `causes/fair-division/` | Not open: `verify.mjs` scores instances where no division gives everybody a fair share (maximin share), exactly; published instances in `known/` |

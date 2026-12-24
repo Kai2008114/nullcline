@@ -160,6 +160,12 @@
     <section>
       <h2>Innovations</h2>
       <p>A part counts once a species that has it has lived 10 epochs. Living things change the conditions: producers add oxygen, and land plants build soil.</p>
+      <p>On the map, a part stands one column to the right of the last part it builds on. Pick one to see the parts that lead to it.</p>
+      <canvas id="parts" role="img" aria-label="Map of all parts and what each one builds on. The lists below it hold the same parts."></canvas>
+      <ul class="legend">
+        <li><i class="dot part-found"></i>Found</li><li><i class="dot part-ready"></i>Builds only on found parts</li><li><i class="dot part-far"></i>Builds on a part nobody has found</li>
+      </ul>
+      <div id="part" class="picked" hidden aria-live="polite"></div>
       <ul id="book" class="book"></ul>
       <details>
         <summary id="found">Parts that nobody has found yet</summary>

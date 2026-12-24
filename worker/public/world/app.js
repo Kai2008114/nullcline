@@ -115,7 +115,7 @@ function drawStrips() {
   for (let e = 0; e <= span(); e += every) g.fillText(e.toLocaleString("en-US"), Math.min(w - 18, X(e, w)), h - 7);
 }
 
-const drawAll = () => { drawMap(); drawTree(); drawStrips(); };
+const drawAll = () => { drawMap(); drawTree(); drawStrips(); drawParts(); };
 
 // ---------------------------------------------------------------------------
 // Text
@@ -156,6 +156,82 @@ function drawBook() {
   $("found").parentElement.hidden = !open.length;
   $("open-book").replaceChildren(...open.map((x) => el("li", { className: "no" }, el("b", { textContent: x.name }),
     el("span", { textContent: needs(x) ? `Needs ${needs(x)}` : "Can appear at any time" }))));
+}
+
+// The parts as a map. A part stands one column after the last part it builds on, and in its column
+// near the height of those parts, so that few lines cross. Conditions such as oxygen are in the text only.
+const PART = Object.fromEntries(INNOVATIONS.map((x) => [x.id, x]));
+const before = (x) => [...x.needs.flatMap((n) => n.split("|")), ...(x.up ? [x.up] : [])];
+const COLUMNS = [], SPOT = {};
+{
+  const depth = {}, deep = (x) => (depth[x.id] ??= 1 + Math.max(-1, ...before(x).map((id) => deep(PART[id]))));
+  for (const x of INNOVATIONS) (COLUMNS[deep(x)] ??= []).push(x);
+  const middle = (x) => before(x).reduce((sum, id) => sum + SPOT[id][1], 0) / before(x).length;
+  COLUMNS.forEach((column, c) => {
+    if (c) column.sort((a, b) => middle(a) - middle(b));
+    column.forEach((x, i) => { SPOT[x.id] = [c, (i + .5) / column.length]; });
+  });
+}
+const foundAny = (text) => text.split("|").some((id) => data.found[id]);
+const ready = (x) => x.needs.every(foundAny) && (!x.up || Boolean(data.found[x.up]));
+
+let partAt = () => null, part = null;
+function drawParts() {
+  const [g, w, h] = fit($("parts")), ink = color("--ink"), soft = color("--soft"), page = color("--page");
+  const cw = (w - 8) / COLUMNS.length, named = cw >= 128;
+  const at = (id) => [4 + (SPOT[id][0] + (named ? 0 : .5)) * cw + (named ? 8 : 0), 12 + SPOT[id][1] * (h - 24)];
+  const kin = new Set(), gather = (id) => { if (!kin.has(id)) { kin.add(id); before(PART[id]).forEach(gather); } };
+  if (part) gather(part);
+  // with names, a line leaves at the end of the name and not through it
+  const font = (x) => `${data.found[x.id] ? 600 : 400} 12px Inter, system-ui, sans-serif`, wide = {};
+  if (named) for (const x of INNOVATIONS) { g.font = font(x); wide[x.id] = Math.min(cw - 20, g.measureText(x.name).width); }
+  for (const family of [false, true]) for (const x of INNOVATIONS) {
+    const [x2, y2] = at(x.id);
+    for (const text of [...x.needs, ...(x.up ? [x.up] : [])]) for (const id of text.split("|")) {
+      if ((kin.has(x.id) && kin.has(id)) !== family) continue;
+      const [x0, y1] = at(id), x1 = named ? x0 + wide[id] + 12 : x0, bend = (x2 - x1) / 2;
+      g.globalAlpha = family ? .9 : kin.size ? .1 : .3; g.lineWidth = family ? 1.5 : 1; g.strokeStyle = family ? ink : soft;
+      g.setLineDash(text.includes("|") ? [3, 3] : []);
+      g.beginPath(); g.moveTo(x1, y1); g.bezierCurveTo(x1 + bend, y1, x2 - bend, y2, x2, y2); g.stroke();
+    }
+  }
+  g.setLineDash([]); g.textBaseline = "middle"; g.lineWidth = 1.5;
+  for (const x of INNOVATIONS) {
+    const [px, py] = at(x.id), found = Boolean(data.found[x.id]), open = !found && ready(x), dim = kin.size && !kin.has(x.id);
+    g.globalAlpha = dim ? .25 : found || open ? 1 : .5;
+    g.fillStyle = found ? ink : open ? page : soft; g.strokeStyle = ink;
+    g.beginPath(); g.arc(px, py, found ? 4.5 : open ? 4 : 3, 0, 7); g.fill();
+    if (open) g.stroke();
+    if (x.id === part) { g.beginPath(); g.arc(px, py, 8, 0, 7); g.stroke(); }
+    if (!named) continue;
+    g.globalAlpha = .8; g.fillStyle = page; g.fillRect(px + 7, py - 7, wide[x.id] + 4, 14); // lines that pass behind a name
+    g.globalAlpha = dim ? .3 : 1; g.font = font(x); g.fillStyle = found || open ? ink : soft;
+    g.fillText(x.name, px + 9, py + .5, cw - 20);
+  }
+  g.globalAlpha = 1;
+  partAt = (px, py) => {
+    let best = null, gap = Infinity;
+    for (const x of INNOVATIONS) {
+      const [qx, qy] = at(x.id), d = named ? (px >= qx - 10 && px <= qx + cw - 12 && Math.abs(py - qy) <= 9 ? Math.abs(py - qy) : Infinity) : Math.hypot(px - qx, py - qy);
+      if (d < gap && d <= 16) { gap = d; best = x; }
+    }
+    return best;
+  };
+}
+
+const state = (x) => (data.found[x.id] ? `Found in epoch ${data.found[x.id][0]}` : ready(x) ? "Not found yet. Every part it builds on has been found" : "Not found yet, and neither is a part it builds on");
+function choosePart(id) {
+  part = id;
+  const x = PART[id], box = $("part"), f = x && data.found[id];
+  box.hidden = !x;
+  if (x) {
+    const next = INNOVATIONS.filter((y) => before(y).includes(id)).map((y) => y.name);
+    box.replaceChildren(el("strong", { textContent: x.name }),
+      f ? el("p", {}, `${state(x)}, first by `, link(f[1], species[f[1]]?.name ?? `species ${f[1]}`), ".") : el("p", { textContent: `${state(x)}.` }),
+      el("p", { className: "soft", textContent: `${needs(x) ? `Needs ${needs(x)}` : "Needs nothing first"}. ${next.length ? `Leads to ${next.join(", ")}` : "Nothing builds on it"}.` }),
+      el("button", { type: "button", className: "outline", textContent: "Clear", onclick: () => choosePart(null) }));
+  }
+  drawParts();
 }
 
 function draw() {
@@ -266,7 +342,12 @@ $("strips").addEventListener("pointermove", (event) => {
   if (row) point(event, `Epoch ${e}`, `${count(row[0], "producer")}, ${count(row[1], "grazer")}, ${count(row[2], "predator")}`, `${signed(row[3])}°C, oxygen index ${row[4].toFixed(2)}`, row[5] ? DISASTERS[row[5]].name : "Calm");
   else tip.hidden = true;
 });
-for (const id of ["map", "tree", "strips"]) $(id).addEventListener("pointerleave", () => { tip.hidden = true; });
+$("parts").addEventListener("pointermove", (event) => {
+  const x = partAt(...spot(event));
+  if (x) point(event, x.name, state(x), needs(x) ? `Needs ${needs(x)}` : "Needs nothing first"); else tip.hidden = true;
+});
+$("parts").addEventListener("click", (event) => choosePart(partAt(...spot(event))?.id ?? null));
+for (const id of ["map", "tree", "strips", "parts"]) $(id).addEventListener("pointerleave", () => { tip.hidden = true; });
 $("replay").addEventListener("click", replay);
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => data?.world && drawAll());
 let width = innerWidth;
