@@ -165,10 +165,23 @@ dd { margin: 0; }
   .wave :is(.cell, .shade) { animation: cell .4s cubic-bezier(.2, .8, .2, 1) calc(var(--i) * 35ms) backwards; transform-box: fill-box; transform-origin: center; }
   /* One result is there and the cell waits for a second person: three slow beats, then still */
   .cell.received rect { animation: waits 1.6s ease-in-out .9s 3; }
+  .feedback-tab { transform: translateY(8px); transition: opacity .2s, visibility .2s, transform .2s cubic-bezier(.2, .8, .2, 1), box-shadow .2s; }
+  .feedback-tab.up { transform: none; }
+  .feedback-panel[open] { animation: rise .2s cubic-bezier(.2, .8, .2, 1); }
+  .feedback-panel[open]::backdrop { animation: dim .2s; }
+  /* A link to a place on the same page moves there, so the reader sees where it went */
+  html { scroll-behavior: smooth; interpolate-size: allow-keywords; }
+  details::details-content { block-size: 0; overflow: clip; transition: block-size .25s cubic-bezier(.2, .8, .2, 1), content-visibility .25s allow-discrete; }
+  details[open]::details-content { block-size: auto; }
+  /* What is still loading breathes for ten seconds, then keeps still: an offline page must not move for ever */
+  .wait, .skeleton i, .lead .blank { animation: glow 1.25s ease-in-out 8; }
   @view-transition { navigation: auto; }
   header { view-transition-name: header; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: .18s; }
 }
+@keyframes glow { 50% { opacity: .5; } }
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+@keyframes dim { from { opacity: 0; } }
 @keyframes squeeze { from { width: 100%; } }
 @keyframes arrive { from { opacity: 0; transform: translateX(-12px); } }
 @keyframes pop { 40% { transform: scale(1.08); } }
@@ -412,6 +425,14 @@ footer p { max-width: 75ch; }
 .feedback p { margin: .5rem 0 .75rem; font-size: .95rem; }
 .feedback-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
 .feedback-row [role=status] { margin: 0; color: var(--ink); }
+#feedback-ask { color: var(--ink); font-weight: 600; }
+.feedback-tab { position: fixed; right: 1rem; bottom: 1rem; z-index: 4; visibility: hidden; opacity: 0; box-shadow: inset 0 0 0 1px var(--ink), 0 6px 18px rgb(0 0 0 / .18); }
+.feedback-tab.up { visibility: visible; opacity: 1; }
+.feedback-panel { width: min(34rem, calc(100% - 2rem)); padding: 1.25rem; border: 1px solid var(--line); border-radius: 0 12px 12px 0; background: var(--page); color: var(--soft); }
+.feedback-panel::backdrop { background: rgb(4 14 30 / .55); }
+.feedback-panel .feedback { margin: 0; }
+.feedback-panel .close { float: right; margin: -.5rem -.5rem .5rem 1rem; box-shadow: none; text-decoration: underline; }
+@media print { .feedback, .feedback-tab { display: none; } }
 
 /* Phase maps */
 .notice { border-left: 4px solid var(--strip); background: var(--sheet); padding: .9rem 1.1rem; margin: 1.5rem 0; max-width: none; }

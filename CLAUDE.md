@@ -13,7 +13,7 @@ Read `README.md` first for what the API and the scoring do.
 | `worker/src/auth.js` (190) | GitHub sign-in (device flow, and by redirect for `/world`), sessions, account identity |
 | `worker/src/google.js` | Google sign-in for `/world` by redirect, and which account ids are Google's |
 | `worker/src/http.js` (80) | Shared helpers: errors, JSON replies, body reading, rate limiting, IP → /64 |
-| `worker/src/feedback.js`, `worker/public/feedback.js` | Anonymous feedback on a page: `common.js` adds the button to every footer. How to read it: `worker/DEPLOY.md` |
+| `worker/src/feedback.js`, `worker/public/feedback.js` | Anonymous feedback on a page: `common.js` adds the question to every footer and a button in the corner of long pages. How to read it: `worker/DEPLOY.md` |
 | `worker/public/speculation.json` | Named by a header in `_headers`: browsers prerender a page of ours while the pointer rests on its link |
 | `worker/schema.sql` (72) | D1 tables. `github_id` is the identity; `handle` is display only |
 | `worker/seed_tasks.py` (75) | Builds the 200-cell parameter grid; regenerates `worker/seed.sql` and `worker/public/sim/grid.json` |
@@ -176,6 +176,8 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
   fails. Hutter's and `/sim`'s labels are also written by hand on their front-page cards and in `hutter.html`.
 - Cloudflare rewrites `max-age` to four hours on every reply that `caches.default` serves, so pages must fetch `/api/*` with
   `cache: "no-cache"` (`getJson` does). Otherwise a page can get a reply from before the last deploy.
+- Browsers keep `.css` and `.js` for five minutes (`_headers`), so for that long after a deploy a new page can run with an old script. A change that
+  needs both at once (an element one of them removes) must work with either for one deploy. Files in `/brand/fonts/` need a new name instead.
 - **Old Blue.** Any change to what `old-blue/engine.js` computes needs a new `VERSION` and `node cli/old_blue.mjs map` (15 minutes or more). Never write that two
   founders are enough, that it is about people, or that its endling line is a nullcline.
 - **Candidates.** Look up every number in `BEST` again before a candidate becomes a cause: Hadamard order 668 was still listed as open by many

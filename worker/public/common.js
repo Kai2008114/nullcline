@@ -251,16 +251,58 @@ export function agentCard(box, commands) {
   };
 }
 
-// Every page ends with a way to say what is wrong with it. The form itself is loaded on demand.
-const feedback = el("button", { type: "button", textContent: "Send feedback on this page" });
-const feedbackBox = el("div", { className: "feedback" }, feedback);
-feedback.addEventListener("click", async () => {
-  feedback.disabled = true;
+// Every page ends with a question about itself, and a long page keeps a button in the corner, because
+// few visitors reach the end. The form and the sending are loaded when somebody asks for them.
+const feedbackBox = el("div", { className: "feedback" });
+const feedbackTab = el("button", { type: "button", className: "feedback-tab", textContent: "Feedback" });
+async function feedbackIn(box, button, open) {
+  button.disabled = true;
   try {
-    (await import("/feedback.js")).openFeedback(feedbackBox);
+    (await import("/feedback.js"))[open](box, () => feedbackTab.remove());
   } catch {
-    feedback.disabled = false;
-    feedback.textContent = "The form could not be loaded. Try again";
+    button.disabled = false;
+    button.textContent = "That did not work. Try again";
   }
-});
-document.querySelector("footer")?.append(feedbackBox);
+}
+function askFeedback() {
+  const yes = el("button", { type: "button", textContent: "Yes" });
+  const no = el("button", { type: "button", textContent: "No, something is unclear" });
+  yes.addEventListener("click", () => feedbackIn(feedbackBox, yes, "sayClear"));
+  no.addEventListener("click", () => feedbackIn(feedbackBox, no, "openFeedback"));
+  const group = el("div", { className: "feedback-row" }, el("span", { id: "feedback-ask", textContent: "Was this page clear?" }), yes, no);
+  group.setAttribute("role", "group");
+  group.setAttribute("aria-labelledby", "feedback-ask");
+  feedbackBox.append(group);
+  document.querySelector("footer").append(feedbackBox);
+
+  // The corner button is there once the top of the page is gone, and leaves when the question at the end shows.
+  const top = document.querySelector("main > :first-child") ?? feedbackBox;
+  const away = new Map([[top, false], [feedbackBox, true]]);
+  const watch = new IntersectionObserver((all) => {
+    for (const { target, isIntersecting } of all) away.set(target, !isIntersecting);
+    feedbackTab.classList.toggle("up", away.get(top) && away.get(feedbackBox));
+  });
+  for (const node of away.keys()) watch.observe(node);
+  let panel;
+  feedbackTab.addEventListener("click", async () => {
+    if (!panel) {
+      const close = el("button", { type: "button", className: "close", textContent: "Close" });
+      const box = el("div", { className: "feedback" });
+      panel = el("dialog", { className: "feedback-panel" }, close, box);
+      panel.setAttribute("aria-label", "Feedback on this page");
+      close.addEventListener("click", () => panel.close());
+      panel.addEventListener("click", (event) => { if (event.target === panel) panel.close(); }); // the dark part around it
+      document.body.append(panel);
+      await feedbackIn(box, feedbackTab, "openFeedback");
+      feedbackTab.disabled = false;
+      if (!box.firstChild) { // not loaded: the button says so
+        panel.remove();
+        panel = null;
+        return;
+      }
+    }
+    panel.showModal();
+  });
+  document.body.append(feedbackTab);
+}
+if (document.querySelector("footer")) askFeedback();

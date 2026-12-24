@@ -403,6 +403,8 @@ class Test3Desk(DeskHarness, unittest.TestCase):
         sql("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 199) "
             "INSERT INTO feedback (page, message, created_at) SELECT '/', 'x', unixepoch() FROM n")
         self.assertEqual(send(good), (429, "feedback_full"))
+        # The answer "Yes" has a count of its own, so taps cannot use up the room for written messages.
+        self.assertEqual(send({"page": "/", "message": "Clear"}), (201, {"ok": True}))
 
     # unittest runs methods alphabetically; these steps build on each other.
 

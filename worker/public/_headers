@@ -5,6 +5,10 @@
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   Permissions-Policy: camera=(), microphone=(), geolocation=()
   Speculation-Rules: "/speculation.json"
+/*.css
+  Cache-Control: public, max-age=300
+/*.js
+  Cache-Control: public, max-age=300
 /brand/*
   Cache-Control: public, max-age=604800
 /brand/fonts/*
