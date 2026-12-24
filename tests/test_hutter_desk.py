@@ -916,7 +916,7 @@ class ReportDesk(HutterBase, unittest.TestCase):
             self.assertEqual(self.report("mallory", **changes)[1].get("error"), want, changes)
         self.assertEqual(self.call("GET", "/api/reports?cause=nope")[0], 404)
         self.assertEqual(self.page("/report/99")[0], 404)
-        for i in range(10):
+        for i in range(30):
             status, r = self.report("mallory", title="Attempt %d" % i)
             self.assertEqual(status, 201)
         # Withdrawing one does not make room.
