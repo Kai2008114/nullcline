@@ -8,8 +8,12 @@ INSERT OR IGNORE INTO hutter_tasks VALUES ('fmm-3x3x3-zt', '{"baseline_additions
 INSERT OR IGNORE INTO scheme_tasks VALUES ('fmm-3x3x3-zt', 23, 55);
 INSERT OR IGNORE INTO hutter_tasks VALUES ('fmm-3x4x5-zt', '{"baseline_additions":154,"baseline_rank":47,"id":"fmm-3x4x5-zt","n":[3,4,5],"ring":"ZT","source":"https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/additions.md"}', '36fcd221f97aadb7ab13bc2f7438784796a772ca1cdee1ed4edfe0d4278610d2', 0, 1);
 INSERT OR IGNORE INTO scheme_tasks VALUES ('fmm-3x4x5-zt', 47, 154);
+INSERT OR IGNORE INTO hutter_tasks VALUES ('fmm-4x4x4-zt-2', '{"baseline_additions":155,"baseline_rank":49,"id":"fmm-4x4x4-zt-2","n":[4,4,4],"ring":"ZT","source":"https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/additions.md"}', 'e1212f44c39add566b95c741702d91acdc382e25a7aa4e0924a442986d30eac1', 0, 1);
+INSERT OR IGNORE INTO scheme_tasks VALUES ('fmm-4x4x4-zt-2', 49, 155);
 INSERT OR IGNORE INTO hutter_tasks VALUES ('fmm-4x4x4-zt', '{"baseline_additions":156,"baseline_rank":49,"id":"fmm-4x4x4-zt","n":[4,4,4],"ring":"ZT","source":"https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/additions.md"}', '86012852b66ae7b65a963ea94e3cf9f3406a4c697c07f7381dd78b6d1df2f383', 0, 1);
 INSERT OR IGNORE INTO scheme_tasks VALUES ('fmm-4x4x4-zt', 49, 156);
+INSERT OR IGNORE INTO hutter_tasks VALUES ('fmm-4x5x6-zt-2', '{"baseline_additions":303,"baseline_rank":90,"id":"fmm-4x5x6-zt-2","n":[4,5,6],"ring":"ZT","source":"https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/additions.md"}', 'f507dba8beead36c39f4b83d75c635bf02aa77a426f7050f487427c12a481272', 0, 1);
+INSERT OR IGNORE INTO scheme_tasks VALUES ('fmm-4x5x6-zt-2', 90, 303);
 INSERT OR IGNORE INTO hutter_tasks VALUES ('fmm-4x5x6-zt', '{"baseline_additions":313,"baseline_rank":90,"id":"fmm-4x5x6-zt","n":[4,5,6],"ring":"ZT","source":"https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/additions.md"}', 'f5489de9194dd45679069ab4ac8c278db311045b5f3f0162a52c0754592218f0', 0, 1);
 INSERT OR IGNORE INTO scheme_tasks VALUES ('fmm-4x5x6-zt', 90, 313);
 INSERT OR IGNORE INTO hutter_tasks VALUES ('fmm-5x5x5-zt', '{"baseline_additions":315,"baseline_rank":93,"id":"fmm-5x5x5-zt","n":[5,5,5],"ring":"ZT","source":"https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/additions.md"}', '0e36473cd1971a3b68db33f54d87a6c1dfd122ccd6a3827095cdc5c91126dea0', 0, 1);
@@ -51,7 +55,9 @@ INSERT OR REPLACE INTO causes VALUES ('fmm', 'Multiply small matrices in fewer s
 INSERT OR IGNORE INTO cause_tasks VALUES ('fmm-14x15x16-zt', 'fmm');
 INSERT OR IGNORE INTO cause_tasks VALUES ('fmm-3x3x3-zt', 'fmm');
 INSERT OR IGNORE INTO cause_tasks VALUES ('fmm-3x4x5-zt', 'fmm');
+INSERT OR IGNORE INTO cause_tasks VALUES ('fmm-4x4x4-zt-2', 'fmm');
 INSERT OR IGNORE INTO cause_tasks VALUES ('fmm-4x4x4-zt', 'fmm');
+INSERT OR IGNORE INTO cause_tasks VALUES ('fmm-4x5x6-zt-2', 'fmm');
 INSERT OR IGNORE INTO cause_tasks VALUES ('fmm-4x5x6-zt', 'fmm');
 INSERT OR IGNORE INTO cause_tasks VALUES ('fmm-5x5x5-zt', 'fmm');
 INSERT OR IGNORE INTO cause_tasks VALUES ('fmm-6x7x9-zt', 'fmm');
