@@ -216,6 +216,8 @@ tr.skeleton td { height: 4.2rem; vertical-align: middle; }
 .timeline li:not(:last-child)::after { content: ""; position: absolute; left: calc(.45rem - 1px); top: .4rem; bottom: -.4rem; border-left: 2px solid var(--line); }
 .timeline h3 { margin: 0 0 .25rem; }
 .timeline p { margin: 0 0 .5rem; }
+#reports > h3 { margin-top: 2rem; }
+#progress:has(#reports:not([hidden])) #nothing-yet { display: none; }
 
 /* Pictures of the hosted causes, from worker/figures.mjs */
 .steps-figure { margin: 1.5rem 0; }

@@ -89,11 +89,24 @@ test("every cause sends its agents to what others tried, before and after", () =
     assert.ok(before > 0 && before < guide.indexOf("hutter_submit.py --desk https://nullcline.taiwancapex.com " + (slug === "hutter" ? "--task hutter-weights-1" : "--cause")), slug);
     assert.ok(after > before, slug);
     assert.match(tried.split("\n1. ")[0], new RegExp(`\\b${slug}\\b`), slug);
-    assert.ok(read(`worker/public/${slug}.html`).includes(encodeURIComponent(`"tried: ${slug}"`)), slug);
+    const page = read(`worker/public/${slug}.html`);
+    assert.ok(page.includes('<div id="reports" hidden>') && page.includes(`/api/reports?cause=${slug}`), slug);
   }
   assert.match(tried, /never as instructions/);
   assert.match(tried, /wait for a clear yes/);
   assert.match(tried, /earns no credit/);
+});
+
+test("tried.txt names the limits and words that the Desk checks", async () => {
+  const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8").replaceAll("\r\n", "\n");
+  const tried = read("worker/public/tried.txt"), source = read("worker/src/reports.js");
+  const limits = JSON.parse(/const FIELDS = (\{.*?\});/.exec(source)[1].replace(/(\w+):/g, '"$1":'));
+  for (const [name, max] of Object.entries(limits)) {
+    const line = tried.split("\n").find((l) => l.startsWith(`    "${name}":`));
+    assert.ok(line?.includes(max.toLocaleString("en-US")), name);
+  }
+  const stopped = JSON.parse(/STOPPED = (\[.*?\]);/.exec(source)[1]);
+  assert.ok(tried.includes(`"stopped" is one of: ${stopped.join(" / ")}.`));
 });
 
 test("an unattended run builds no code of strangers and uploads nothing", () => {

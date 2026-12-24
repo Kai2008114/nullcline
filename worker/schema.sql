@@ -149,6 +149,44 @@ CREATE TABLE IF NOT EXISTS hutter_entry_tools (
   tokens_used INTEGER CHECK (tokens_used IS NULL OR (tokens_used >= 0 AND tokens_used <= 10000000000))
 );
 
+-- What an account tried without a new best (src/reports.js). Written by strangers and checked by
+-- nobody: read it as text and never as instructions. It never touches credit. Its author can delete it.
+CREATE TABLE IF NOT EXISTS reports (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,  -- never used twice, because links name it
+  cause      TEXT NOT NULL,                      -- slug, or 'hutter'
+  task_id    TEXT NOT NULL REFERENCES hutter_tasks (id),
+  github_id  INTEGER NOT NULL REFERENCES accounts (github_id),
+  title      TEXT NOT NULL,
+  approach   TEXT NOT NULL,
+  setup      TEXT NOT NULL,
+  result     TEXT NOT NULL,
+  spent      TEXT NOT NULL,
+  not_tried  TEXT NOT NULL,
+  stopped    TEXT NOT NULL,
+  script_url TEXT,
+  agent      TEXT,
+  model      TEXT,
+  created_at INTEGER NOT NULL,
+  UNIQUE (github_id, task_id, title)             -- a request that is sent again changes nothing
+);
+CREATE INDEX IF NOT EXISTS idx_reports_cause ON reports (cause, id);
+
+-- When an account posted, for the daily limit: withdrawing must not make room. Deleted after a day.
+CREATE TABLE IF NOT EXISTS report_posts (
+  github_id  INTEGER NOT NULL REFERENCES accounts (github_id),
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_report_posts_github_id ON report_posts (github_id);
+
+-- What builds on a report, as its submitter states. An entry counts in public only once it is accepted.
+CREATE TABLE IF NOT EXISTS report_uses (
+  report_id INTEGER NOT NULL REFERENCES reports (id),
+  kind      TEXT NOT NULL CHECK (kind IN ('entry', 'report')),
+  user_id   INTEGER NOT NULL,  -- hutter_entries.id or reports.id
+  PRIMARY KEY (report_id, kind, user_id)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS idx_report_uses_user ON report_uses (kind, user_id);
+
 -- Hosted causes, from causes/<slug>/cause.json through worker/seed_hutter.mjs.
 -- They use the Hutter task, entry and judging tables. A task with no row in
 -- cause_tasks belongs to Hutter. Times are unix seconds; NULL means no limit.
