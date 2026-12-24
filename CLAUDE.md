@@ -142,8 +142,8 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
   copy could be credited first. Warm-up solutions (`warmup-*` ids) are never published.
 - Record pages and badges address accounts by `github_id`, never by handle, and never add simulation runs to
   compression records. `credit_bytes` is already multiplied by `copies`.
-- `/u/<github_id>` exists once an account has an entry for a main task, accepted or not, because the page of the cause lists it too. Entries for
-  warm-ups that were not accepted, and accounts that only signed in, must stay invisible. Its "Attempts" may count and date, never score or rank.
+- `/u/<github_id>` exists once the judge has decided an entry of the account for a main task, accepted or not, because the page of the cause lists it too. Entries for
+  warm-ups that were not accepted, accounts whose entries all still wait, and accounts that only signed in, must stay invisible. Its "Attempts" may count and date, never score or rank.
 - Credit exists only for accepted entries. An idea's author gets a 25% share of an entry that names it
   (`hutter_idea_uses`); `hutter_entries.credit_bytes` is the whole credit, so boards must subtract the share.
   Audits and dead ends earn nothing, and no page may promise otherwise. A dead end only names its finder (`by`).

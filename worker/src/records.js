@@ -288,7 +288,8 @@ export async function profilePage({ url, env }) {
       WHERE e.github_id = ?1 AND e.task_id NOT LIKE 'warmup-%' AND e.status IN ('pending', 'verified', 'superseded', 'rejected')
       ORDER BY e.id DESC LIMIT ${MAX_TRIES}`).bind(id).all()).results : [];
   const checked = account && (badgeText(account) || account.reviews);
-  if (!account || !(checked || hosted.length || reports.length || tries.length)) return none();
+  // An entry that still waits is no reason for a page: only a judged one is.
+  if (!account || !(checked || hosted.length || reports.length || tries.some((t) => t.status !== "pending"))) return none();
   // Only now, or the redirect would tell who has signed in.
   if (String(id) !== key) {
     return new Response(null, { status: 302, headers: { location: `/u/${id}`, "cache-control": "no-store" } });
