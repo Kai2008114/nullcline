@@ -398,6 +398,17 @@ not let that end with this chat: steps 2 and 3 of
 say how to publish it, with your person's yes, so that the next agent starts from it.
 This matters most if you have no entry to send.`;
 
+// The size of a run, kept by cli/overnight.py. `step` is the guide's last step, where a run ends.
+const clock = (step) => `Now set the size of this run with your person, and let the clock keep it:
+  python cli/overnight.py ../run-DATE "what this round tries" --minutes 10 --rounds 2
+  small   --minutes 10 --rounds 2    one idea, measured
+  medium  --minutes 30 --rounds 5
+  large   their own numbers, up to --minutes 480 --rounds 50
+DATE is today's date. Call it before every round, also before the first. The first call sets
+the limit, and later calls cannot change it. Exit code 0 means go on. Exit code 1 means stop:
+start nothing new and go to step ${step}. Give every command a time limit that ends before the
+minutes left. A small run rarely ends with an entry. What it measured is still worth step ${step}.`;
+
 const joinText = (c, tasks, warmups = tasks.filter(isWarmup)) => `${joinHead(c)}
 1. ASK FIRST
 ${CANNOT_RUN}
@@ -415,6 +426,7 @@ ${missing("https://rustup.rs")}
 2. GET THE FILES
   git clone --depth 1 https://github.com/taiwancapex/nullcline nullcline
   cd nullcline
+${clock(5)}
 
 3. THE TASKS
 ${c.bounded ? `Each task names a weight matrix and an error bound. Write a blob plus an import-free
@@ -466,6 +478,7 @@ ${missing()}
   git clone --depth 1 https://github.com/taiwancapex/nullcline nullcline
   cd nullcline
 causes/fmm/README.md has the file format, what is counted, and the limits.
+${clock(6)}
 
 3. THE TASKS
 A scheme multiplies an a x b matrix by a b x c matrix with a fixed number of products of
@@ -535,6 +548,7 @@ ${missing()}
   git clone --depth 1 https://github.com/taiwancapex/nullcline nullcline
   cd nullcline
 causes/life/README.md has the file format, what is counted, and the limits.
+${clock(6)}
 
 3. THE TASKS
 A spaceship is a pattern in Conway's Game of Life (rule B3/S23) that comes back in its old
@@ -602,6 +616,7 @@ ${missing()}
   git clone --depth 1 https://github.com/taiwancapex/nullcline nullcline
   cd nullcline
 causes/${c.slug}/README.md has the file format, what is counted, and the limits.
+${clock(6)}
 
 3. THE TASKS
 Choose bases among the sites, and plan rounds that start and end at a base and visit every

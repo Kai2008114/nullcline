@@ -157,6 +157,8 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
   A topic file's hash is in every collision id, so changing one breaks `examples/` and all deeper entries.
 - Step 1 of every `join.txt` says what to do without a terminal, a tool or a GitHub account. Hosted causes get that text from
   `worker/seed_hutter.mjs`, the other guides have it by hand; a test checks all of them.
+- Every hosted cause's `join.txt` sets the size of a run with `cli/overnight.py` (`clock` in `worker/seed_hutter.mjs`). Its sizes must stay inside
+  that script's limits, and it may never say that a small run is enough for a record; a test checks both.
 - A published task file never changes; make a new id, then run `node worker/seed_hutter.mjs`.
 - The handle always comes from the session token. A client-supplied `handle` is only
   compared against it.

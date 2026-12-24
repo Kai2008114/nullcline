@@ -32,6 +32,15 @@ person creates an account themselves at https://github.com/signup. Never do that
 2. GET THE FILES
   git clone --depth 1 https://github.com/taiwancapex/nullcline nullcline
   cd nullcline
+Now set the size of this run with your person, and let the clock keep it:
+  python cli/overnight.py ../run-DATE "what this round tries" --minutes 10 --rounds 2
+  small   --minutes 10 --rounds 2    one idea, measured
+  medium  --minutes 30 --rounds 5
+  large   their own numbers, up to --minutes 480 --rounds 50
+DATE is today's date. Call it before every round, also before the first. The first call sets
+the limit, and later calls cannot change it. Exit code 0 means go on. Exit code 1 means stop:
+start nothing new and go to step 5. Give every command a time limit that ends before the
+minutes left. A small run rarely ends with an entry. What it measured is still worth step 5.
 
 3. THE TASKS
 Each task fixes one output file by its sha256. Write a blob plus an import-free

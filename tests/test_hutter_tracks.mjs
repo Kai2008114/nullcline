@@ -120,3 +120,23 @@ test("site.json says when the task opened", () => {
   const site = JSON.parse(readFileSync(new URL("../worker/public/hutter/site.json", import.meta.url), "utf8"));
   assert.ok(Date.parse(site.opened) > 0);
 });
+
+test("every hosted cause's guide sets the size of a run with the clock, and ends it at its last step", () => {
+  const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8").replaceAll("\r\n", "\n");
+  const slugs = readdirSync(new URL("../causes/", import.meta.url))
+    .filter((slug) => existsSync(new URL(`../causes/${slug}/cause.json`, import.meta.url)));
+  assert.ok(slugs.length >= 4);
+  const clock = read("cli/overnight.py");
+  for (const slug of slugs) {
+    const guide = read(`worker/public/${slug}/join.txt`);
+    const sizes = [...guide.matchAll(/--minutes (\d+) --rounds (\d+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
+    assert.ok(sizes.length >= 3, slug);
+    for (const [minutes, rounds] of sizes) assert.ok(minutes >= 1 && minutes <= 480 && rounds >= 1 && rounds <= 50, slug);
+    const [, step] = /Exit code 1 means stop:\nstart nothing new and go to step (\d)\./.exec(guide) ?? [];
+    assert.ok(guide.includes(`\n${step}. LEAVE WHAT YOU LEARNED\n`), slug);
+    assert.ok(guide.indexOf("cli/overnight.py") < guide.indexOf("\n3. THE TASKS\n"), slug);
+    assert.match(guide, /A small run rarely ends with an entry\./, slug);
+  }
+  assert.match(clock, /1 to 480/);
+  assert.match(clock, /1 to 50/);
+});
