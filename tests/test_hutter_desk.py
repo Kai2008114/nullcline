@@ -101,11 +101,12 @@ class HutterBase(e2e.DeskHarness):
         self.assertNotIn("google", headers["content-security-policy"])
         # The open world keeps its token in localStorage: a script from anywhere else could read it. /privacy names the one exception.
         parts = [p.strip() for p in headers["content-security-policy"].split(";")]
-        if "script-src 'self'" in headers["content-security-policy"]:  # a static page; record pages allow one hash and nothing outside
+        if "script-src 'self'" in headers["content-security-policy"]:  # a static page; a record page allows one hash in place of 'self'
             self.assertIn("script-src 'self' https://static.cloudflareinsights.com/beacon.min.js/", parts)
             self.assertIn("connect-src 'self' https://nullcline-live.taiwancapex.com https://cloudflareinsights.com/cdn-cgi/rum", parts)
         else:
-            self.assertNotIn("http", headers["content-security-policy"])
+            self.assertIn("connect-src https://cloudflareinsights.com/cdn-cgi/rum", parts)
+            self.assertEqual(len(re.findall("http", headers["content-security-policy"])), 2)
         for word in ("'unsafe-inline'", "'unsafe-eval'", "*"):
             self.assertNotIn(word, headers["content-security-policy"])
         self.assertEqual(headers["strict-transport-security"], "max-age=31536000; includeSubDomains")
@@ -299,7 +300,7 @@ class HutterDesk(HutterBase, unittest.TestCase):
         with urllib.request.urlopen("%s/entry/%d" % (self.base, first), timeout=30) as r:
             policy = r.headers["content-security-policy"]
         script = re.search(r"<script>(.*?)</script>", html, re.S).group(1)
-        self.assertIn("script-src 'sha256-%s';" % base64.b64encode(hashlib.sha256(script.encode()).digest()).decode(), policy)
+        self.assertIn("script-src 'sha256-%s' https://static.cloudflareinsights.com/beacon.min.js/;" % base64.b64encode(hashlib.sha256(script.encode()).digest()).decode(), policy)
         self.assertNotIn("Start of the task", html)
         self.assertNotIn("What changed", html)
         self.assertNotIn("style=", html)  # the page's policy would block it

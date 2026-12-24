@@ -214,7 +214,7 @@ ${body}
     headers: {
       "content-type": "text/html; charset=utf-8",
       "cache-control": status === 200 ? "public, max-age=60" : "no-store",
-      "content-security-policy": `default-src 'none'; script-src 'sha256-${copyHash}'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+      "content-security-policy": `default-src 'none'; script-src 'sha256-${copyHash}' https://static.cloudflareinsights.com/beacon.min.js/; style-src 'self'; font-src 'self'; img-src 'self'; connect-src https://cloudflareinsights.com/cdn-cgi/rum; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
       "x-content-type-options": "nosniff",
       ...(!index && { "x-robots-tag": "noindex" }),
       "referrer-policy": "strict-origin-when-cross-origin",
