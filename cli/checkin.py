@@ -46,7 +46,7 @@ def main(argv=None):
             desk.token = token
         if a.stop:
             desk.call("POST", "/desk/working/stop", {"task": a.task}, attempts=2)
-            print("The page no longer shows this run.")
+            print("This run is over. The page drops it within about ten minutes, mostly at once.")
             return 0
         body = {"task": a.task, "track": a.track, "step": a.step}
         if a.round is not None or a.rounds is not None:

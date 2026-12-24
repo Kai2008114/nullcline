@@ -61,6 +61,7 @@ test("each track of each cause has a guide that asks first and quotes real files
     const guide = readFileSync(new URL(`../worker/public/${slug}/${id}.txt`, import.meta.url), "utf8").replaceAll("\r\n", "\n");
     assert.match(guide, new RegExp(`/${slug}/join\\.txt\\s+and\\s+do\\s+its\\s+steps\\s+1\\s+to\\s+3`), `${slug}/${id}`);
     assert.match(guide, /do\s+nothing\s+before\s+a\s+clear\s+yes/);
+    assert.match(guide, /[Dd]o\s+not\s+(download,\s+)?build\s+or\s+run\s/, `${slug}/${id}`); // code of strangers
     assert.match(guide, new RegExp(`--track\\s+${id}\\s+where\\s+step\\s+3`));
     assert.match(guide, new RegExp(`"track":\\s+"${id}"`));
     for (const other of guide.matchAll(/nullcline\.taiwancapex\.com\/([a-z]+)\/\w+\.txt/g)) assert.equal(other[1], slug);

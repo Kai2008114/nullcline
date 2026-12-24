@@ -9,6 +9,7 @@ export const STEPS = ["reading", "measuring", "building", "verifying", "writing"
 export const HERE_SECONDS = 2 * 3600; // after its last sign an account is no longer shown, and its row is deleted
 const MAX_ROUNDS = 50; // as in cli/overnight.py
 const LISTED = 100;
+const PUBLISH_SECONDS = 10; // for each account and cause, so that a loop cannot fill the bucket with writes
 
 const gone = (env, now) => env.DB.prepare("DELETE FROM working WHERE seen_at <= ?1").bind(now - HERE_SECONDS);
 
@@ -67,6 +68,8 @@ export async function postWorking({ request, env, ctx, session }) {
     throw new HttpError(400, "bad_checkin", `round and rounds go together: 1 to ${MAX_ROUNDS}, and round is not larger than rounds`);
   }
   const cause = await causeOf(env, body.task), now = nowSeconds();
+  const last = await env.DB.prepare("SELECT seen_at FROM working WHERE github_id = ?1 AND cause = ?2")
+    .bind(session.github_id, cause).first("seen_at");
   // One row for each account and cause. A run that is still going keeps the time it started.
   await env.DB.batch([gone(env, now), env.DB.prepare(
     `INSERT INTO working (github_id, cause, task_id, track, step, round, rounds, started_at, seen_at)
@@ -74,14 +77,15 @@ export async function postWorking({ request, env, ctx, session }) {
      ON CONFLICT (github_id, cause) DO UPDATE SET task_id = excluded.task_id, track = excluded.track, step = excluded.step,
        round = excluded.round, rounds = excluded.rounds, seen_at = excluded.seen_at`,
   ).bind(session.github_id, cause, body.task, track, step, round, rounds, now)]);
-  ctx.waitUntil(publishWorking(env));
+  // A sign that follows too soon reaches the public copy with the next one, or with the cron run.
+  if (!(last > now - PUBLISH_SECONDS)) ctx.waitUntil(publishWorking(env));
   return json({ cause, shown_until: now + HERE_SECONDS });
 }
 
 // POST /desk/working/stop?task=
-export async function stopWorking({ url, env, ctx, session }) {
+export async function stopWorking({ url, env, session }) {
   const cause = await causeOf(env, url.searchParams.get("task"));
   const { meta } = await env.DB.prepare("DELETE FROM working WHERE github_id = ?1 AND cause = ?2").bind(session.github_id, cause).run();
-  if (meta.changes) ctx.waitUntil(publishWorking(env));
+  if (meta.changes) await publishWorking(env);
   return json({ cause, stopped: true });
 }
