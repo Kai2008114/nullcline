@@ -24,7 +24,7 @@ const MAX_DECODER_BYTES = 1024 * 1024; // compiling a module costs far more memo
 export const MIN_GAIN = 64; // bytes, so one saving cannot be split into many entries
 const IDEA_SHARE = 25; // percent of an entry's credit that goes to the author of the idea it uses
 const GHOST = 10137; // the account GitHub shows as the author when the real one was deleted
-const WAKE_SECONDS = 60; // at most one request to start the judge in this time
+const WAKE_SECONDS = 60; // at most one request to start the judge in this time, until that judge has found the queue empty
 const IDLE_SECONDS = 30 * 60; // with an empty queue the judge still runs this often; the page warns after an hour
 const UPLOAD_SECONDS = 15 * 60; // an upload still unfinished after this is dead
 const KEEP_BROKEN_SECONDS = 7 * 86400; // a judge_error may be the judge's fault: DEPLOY.md says how to queue it again
@@ -326,6 +326,17 @@ export async function hutterSubmit({ request, url, env, ctx, session }) {
   }
 }
 
+// What happens to an entry that waits. For its submitter only: public pages show the queue without this.
+// The times are the Desk's, so that nobody has to compare them with a clock of their own. The judge asks for work
+// and takes an entry in one request, so `taken` with a fresh `judge_seen_at` means that it checks this entry now.
+const waitingOf = (env, id) => env.DB.prepare(
+  `SELECT (SELECT COUNT(*) FROM hutter_entries p WHERE p.status = 'pending' AND p.queue_no < e.queue_no) AS ahead,
+          e.judge_attempts > 0 AS taken, e.created_at,
+          (SELECT last_seen_at FROM hutter_judge) AS judge_seen_at,
+          (SELECT last_sent_at FROM hutter_wake) AS judge_called_at, ?2 AS now
+     FROM hutter_entries e WHERE e.id = ?1`,
+).bind(id, nowSeconds()).first().then((w) => ({ ...w, taken: Boolean(w.taken) }));
+
 // GET /desk/hutter/entry?id=  (the submitter's own entry, in any state)
 export async function hutterEntry({ url, env, session }) {
   const row = await env.DB.prepare(
@@ -334,6 +345,7 @@ export async function hutterEntry({ url, env, session }) {
        FROM ${WITH_IDEA} WHERE e.id = ?1 AND e.github_id = ?2`,
   ).bind(count(url.searchParams.get("id"), "id"), session.github_id).first();
   if (!row) throw new HttpError(404, "no_entry", "no such entry");
+  if (row.status === "pending") return json({ ...row, waiting: await waitingOf(env, row.entry_id) });
   return json({ ...row, ...await schemeOf(env, row.entry_id), ...await lifeOf(env, row.entry_id), ...await roundsOf(env, row.entry_id),
     ...(row.status === "verified" && { ...shareLinks(session.github_id), ...await placeOf(env, row.entry_id) }) });
 }
@@ -383,6 +395,8 @@ export async function wakeJudge(env) {
     if (!res.ok) throw new Error(`status ${res.status}`);
   } catch (err) {
     console.error(JSON.stringify({ judge_wake: "failed", error: String(err) }));
+    // Nothing is on its way: nobody may be told so, and the next upload may ask again.
+    await env.DB.prepare("UPDATE hutter_wake SET last_sent_at = 0 WHERE last_sent_at = ?1").bind(now).run();
   }
 }
 
@@ -401,6 +415,10 @@ export async function judgeNext({ env, ctx }) {
       `SELECT e.id AS entry_id, e.decoder_bytes, e.total_bytes, e.bundle_sha256, t.task_json,
               ${kindOf("e.task_id")} AS kind
          FROM hutter_entries e JOIN hutter_tasks t ON t.id = e.task_id WHERE e.id = ${NEXT_PENDING}`),
+    // An empty queue ends this judge, so the next upload has to start another one, however soon it comes. In the same
+    // transaction as the look at the queue: an entry is either seen here, or finds this row at 0.
+    env.DB.prepare(
+      "UPDATE hutter_wake SET last_sent_at = 0 WHERE NOT EXISTS (SELECT 1 FROM hutter_entries WHERE status = 'pending')"),
   ]);
   for (const { id } of dropped.results) {
     console.error(JSON.stringify({ judge_error: id })); // its bundle stays for KEEP_BROKEN_SECONDS

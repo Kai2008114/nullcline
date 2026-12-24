@@ -82,6 +82,8 @@ Then run `node worker/seed_hutter.mjs`, which writes the database rows, `/<slug>
 - There are five checks: exact reproduction of a file by a smaller decoder and blob, the same within
   an error bound (only for causes/quantize), exact matrix multiplication schemes, spaceships, and plans
   of service rounds.
+- A verifier rejects with a short code. `worker/src/reasons.json` says in plain words what each code means and what to do
+  next, for the submit script and `/u/<github_id>`; a new code needs its line there, and a test checks that.
 - Credit is what an entry saves against the best one so far (bytes, or multiplications and
   additions), so an entry built on a published one earns only its own gain. Accepted work is
   published at once.

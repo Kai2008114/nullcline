@@ -3,9 +3,11 @@
 python tests/test_hutter_desk.py   (about 3 minutes; needs Node 24 and wrangler 4)
 """
 import base64
+import contextlib
 import hashlib
 import html
 import http.client
+import io
 import json
 import math
 import os
@@ -21,9 +23,13 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import zlib
+from unittest import mock
 from xml.etree import ElementTree
 
 import test_e2e as e2e
+
+sys.path.insert(0, os.path.join(e2e.ROOT, "cli"))
+import hutter_submit as submit  # noqa: E402
 
 JUDGE_TOKEN = "judge-token-for-tests-0123456789abcdef"
 JUDGE = os.path.join(e2e.ROOT, "causes", "hutter", "judge.mjs")
@@ -158,6 +164,19 @@ class HutterDesk(HutterBase, unittest.TestCase):
                                    token=e2e.token_for("bob"))[0], 404)
         self.assertEqual(self.upload("zoe", big, b"A" * 500)[1]["error"], "duplicate")
 
+        # The submitter alone sees how the queue stands, and an account whose entries all wait has no page.
+        w = self.entry("mallory", wrong)["waiting"]
+        self.assertEqual((w["ahead"], w["taken"], w["judge_seen_at"]), (2, False, None))
+        self.assertGreaterEqual(w["judge_called_at"], self.entry("alice", first)["waiting"]["created_at"])
+        self.assertGreaterEqual(w["now"], w["created_at"])
+        self.assertEqual(self.raw("GET", "/judge/hutter/next", token=JUDGE_TOKEN)[1]["entry"]["entry_id"], first)
+        seen = [self.entry(h, n)["waiting"] for h, n in (("alice", first), ("bob", worse), ("mallory", wrong))]
+        self.assertEqual([(w["ahead"], w["taken"]) for w in seen], [(0, True), (1, False), (2, False)])
+        self.assertGreaterEqual(seen[2]["judge_seen_at"], seen[0]["created_at"])
+        for word in ("ahead", "taken", "judge_called_at"):
+            self.assertNotIn('"%s"' % word, json.dumps(self.call("GET", "/api/hutter")[1]))
+        self.assertEqual(self.page("/u/3")[0], 404)
+
         # The judge routes need the judge's own token.
         for token in (None, "wrong", e2e.token_for("alice")):
             for path in ("next", "bundle?entry=%d" % first):
@@ -183,6 +202,13 @@ class HutterDesk(HutterBase, unittest.TestCase):
         self.assertEqual(self.entry("bob", worse)["status"], "superseded")
         self.assertEqual((self.entry("mallory", wrong)["status"], self.entry("mallory", wrong)["reason"]),
                          ("rejected", "wrong_output"))
+        # The submit script and the account's page explain a rejection with the same words.
+        self.assertNotIn("waiting", self.entry("mallory", wrong))
+        shown, mine = self.status_text("mallory", wrong), html.unescape(self.page("/u/3")[2])
+        for text in submit.REASONS["wrong_output"]:
+            self.assertIn(text, shown)
+            self.assertIn(text, mine)
+        self.assertIn("earlier one left too little to gain", self.status_text("bob", worse))
 
         self.assertEqual(self.raw("GET", "/api/hutter/bundle?entry=%d" % first), (200, big + b"A" * 500))
         for hidden in (worse, wrong):
@@ -360,6 +386,9 @@ class HutterDesk(HutterBase, unittest.TestCase):
             time.sleep(0.1)
         self.assertIn("judge_wake", log)
         self.assertNotIn("test-actions-token", log)
+        time.sleep(0.5)  # the failed request is forgotten, so an upload now asks again
+        cron("UPDATE hutter_wake SET last_sent_at = last_sent_at")
+        self.wait_for_dispatches(1)
         github.dispatch_status = 204
         cron("UPDATE hutter_wake SET last_sent_at = 0")
         self.wait_for_dispatches(1)
@@ -369,6 +398,17 @@ class HutterDesk(HutterBase, unittest.TestCase):
         self.assertEqual(len(github.dispatches), 1)
         cron("UPDATE hutter_judge SET last_seen_at = 4102444800; UPDATE hutter_wake SET last_sent_at = 0")
         self.wait_for_dispatches(1)
+        # That judge ends with an empty queue. An upload after it starts another one at once, also within the minute.
+        self.judge()
+        late = self.accept("erin", self.decoder, b"AB", task="warmup-fixture")
+        self.wait_for_dispatches(2)
+        w = self.entry("erin", late)["waiting"]
+        self.assertGreaterEqual(w["judge_called_at"], w["created_at"])
+        # While that one is on its way or at work, more uploads need no other.
+        self.assertIsNotNone(self.raw("GET", "/judge/hutter/next", token=JUDGE_TOKEN)[1]["entry"])
+        self.accept("frank", self.decoder, b"AB", task="warmup-fixture")
+        time.sleep(1)
+        self.assertEqual(len(github.dispatches), 2)
 
     def test_b_bad_uploads(self):
         d, blob = self.decoder, b"A" * 300
@@ -474,6 +514,7 @@ class HutterDesk(HutterBase, unittest.TestCase):
             entry_id = int(out.split("--status ")[1])
             shown = self.status_text("grace", entry_id)
             self.assertIn("warmup-fixture: pending, ", shown)
+            self.assertIn("In the queue; 1 entry is ahead of yours.", shown)  # the one for the main task
             self.assertNotIn("/u/", shown)
             self.assertEqual(run("good", source=())[0], 2)
 
@@ -532,6 +573,7 @@ class HutterDesk(HutterBase, unittest.TestCase):
         self.assertEqual(self.upload("mallory", self.decoder, b"A", source="")[1]["error"], "bad_source_url")
 
     def test_j_submit_client_waits_for_the_judge(self):
+        self.judge()  # leave an empty queue
         with tempfile.TemporaryDirectory() as tmp:
             paths = [os.path.join(tmp, n) for n in ("credentials.json", "d.wasm", "one", "two")]
             for path, data in zip(paths, (json.dumps({self.base: e2e.token_for("mallory")}).encode(), self.decoder, b"A" * 3, b"A" * 2)):
@@ -546,7 +588,8 @@ class HutterDesk(HutterBase, unittest.TestCase):
             with start(paths[2], "1") as client:
                 out = client.communicate(timeout=100)[0].decode("utf-8", "replace")
             self.assertEqual(client.returncode, 0, out)
-            self.assertIn("Not judged yet", out)
+            self.assertIn("No result yet. In the queue; yours is next.", out)
+            self.assertIn("do not send it again", out)
             with start(paths[3], "60") as client:
                 for line in client.stdout:
                     if b"Waiting up to 60 seconds" in line:
@@ -555,6 +598,7 @@ class HutterDesk(HutterBase, unittest.TestCase):
                 out = client.communicate(timeout=100)[0].decode("utf-8", "replace")
             self.assertEqual(client.returncode, 0, out)
             self.assertIn("warmup-fixture: verified", out)
+            self.assertNotIn("No result yet", out)
             self.assertNotIn("NEW RECORD", out)  # a warm-up has no public record
             self.assertIn("WARM-UP SOLVED: ", out)
 
@@ -1804,6 +1848,111 @@ class Site(unittest.TestCase):
             task = json.load(f)
         self.assertIn("{:,}".format(task["target_bytes"]), join)
         self.assertIn('"total_bytes": %d' % task["baseline_bytes"], join)
+
+
+class SubmitClient(unittest.TestCase):
+    """The wait of cli/hutter_submit.py, with a Desk and a clock of its own."""
+
+    def wait(self, *steps, seconds=900):
+        """What the script prints, how long it waited, and the status it ended with. A step is (from second, reply)."""
+        clock = [0.0]
+
+        class Desk:
+            def call(self, *_):
+                reply = [r for at, r in steps if at <= clock[0]][-1]
+                if "waiting" not in reply:
+                    return reply
+                return dict(reply, waiting=dict({"ahead": 0, "taken": False, "created_at": 10000, "judge_seen_at": 9990,
+                                                 "judge_called_at": 0, "now": 10000 + int(clock[0])}, **reply["waiting"]))
+        time_ = mock.Mock(monotonic=lambda: clock[0], sleep=lambda s: clock.__setitem__(0, clock[0] + s))
+        out = io.StringIO()
+        with mock.patch.object(submit, "time", time_), contextlib.redirect_stdout(out):
+            e = submit.wait_for_verdict(Desk(), 7, seconds)
+            if e["status"] == "pending":
+                submit.still_waiting(e, "COMMAND")
+        return out.getvalue(), clock[0], e["status"]
+
+    def pending(self, **waiting):
+        return {"status": "pending", "waiting": waiting}
+
+    def test_a_line_for_every_change(self):
+        out, waited, status = self.wait(
+            (0, self.pending(ahead=2, judge_called_at=10001)), (20, self.pending(ahead=2, judge_seen_at=10019)),
+            (30, self.pending(ahead=1, judge_seen_at=10029)), (40, self.pending(taken=True, judge_seen_at=10039)),
+            (60, {"status": "verified"}))
+        self.assertEqual((waited, status), (60, "verified"))
+        self.assertEqual(out.splitlines(), [
+            "In the queue; 2 entries are ahead of yours. The judge has been asked to start, which usually takes less than a minute.",
+            "The judge is running; 2 entries are ahead of yours.", "The judge is running; 1 entry is ahead of yours.",
+            "The judge has taken your entry and is checking it."])
+
+    def test_waits_through_the_ten_minute_gap(self):
+        # As measured before the Desk started a judge for every upload that needs one, and as after a failed start: 528 seconds.
+        out, waited, status = self.wait((0, self.pending()), (528, {"status": "verified"}))
+        self.assertEqual(status, "verified")
+        self.assertLess(waited, 550)
+        self.assertEqual(out.count("\n"), 1)
+        self.assertIn("That can take ten minutes.", out)
+        # The one that was asked for just before the upload takes it too.
+        self.assertIn("has been asked", self.wait((0, self.pending(judge_seen_at=9000, judge_called_at=9980)), (9, {"status": "verified"}))[0])
+        # So does one that was asked for in the second in which the last one ended.
+        self.assertIn("has been asked", self.wait((0, self.pending(judge_seen_at=10000, judge_called_at=10000)), (9, {"status": "verified"}))[0])
+        # A judge that looked while the file was still on its way has not taken it, and is no longer running.
+        self.assertIn("has not been asked", self.wait((0, self.pending(judge_seen_at=10001)), (9, {"status": "verified"}))[0])
+
+    def test_when_to_stop(self):
+        out, waited, _ = self.wait((0, self.pending()))
+        self.assertEqual(waited, 900)
+        for text in ("No result yet.", "The judge is late", "do not send it again", "COMMAND"):
+            self.assertIn(text, out)
+        # While a judge works through a long queue nothing is late, and one that stopped long ago is not worth the wait.
+        busy = [(at, self.pending(ahead=5, judge_seen_at=10000 + at)) for at in range(5, 900, 200)]
+        self.assertNotIn("The judge is late", self.wait((0, self.pending()), *busy)[0])
+        for gone in (None, 1000):
+            self.assertEqual(self.wait((0, self.pending(judge_seen_at=gone)))[1], 100)
+        self.assertEqual(self.wait((0, self.pending()), seconds=7)[1], 7)
+        out, waited, _ = self.wait((0, {"status": "pending"}))  # a Desk from before this change
+        self.assertEqual(waited, 900)
+        self.assertIn("Your entry is in the queue.", out)
+
+    def test_a_judge_that_died(self):
+        """It sends nothing, and the Desk still says that it took the entry."""
+        died = self.pending(taken=True, judge_seen_at=10030, judge_called_at=10001)
+        out, waited, _ = self.wait((0, died))
+        lines = out.splitlines()
+        self.assertEqual((waited, lines[0]), (900, "The judge has taken your entry and is checking it."))
+        self.assertIn("The judge stopped before it was done.", lines[1])
+        self.assertIn("The judge is late", out)
+        out = self.wait((0, died), (600, self.pending(taken=True, judge_seen_at=10030, judge_called_at=10600)),
+                        (630, self.pending(taken=True, judge_seen_at=10630, judge_called_at=10600)), (660, {"status": "verified"}))[0]
+        self.assertEqual([line.split(".")[-2].strip() for line in out.splitlines()], [
+            "The judge has taken your entry and is checking it", "It starts again by itself, which can take ten minutes",
+            "The judge has been asked to start, which usually takes less than a minute", "The judge has taken your entry and is checking it"])
+        # One that works on somebody else's entry since before the upload is at work, too.
+        self.assertIn("The judge is running; 1 entry", self.wait((0, self.pending(
+            ahead=1, judge_seen_at=9995, judge_called_at=9980)), (9, {"status": "verified"}))[0])
+
+    def test_every_reason_is_explained(self):
+        """All codes that the judge of an open cause or the Desk can give, and no other."""
+        found = {"upload_failed", "bad_idea", "judge_error", "decoder_crash"}
+        for path in ("causes/hutter/verify.mjs", "causes/quantize/verify.mjs", "causes/fmm/verify.mjs", "causes/fmm/run-verify.mjs",
+                     "causes/life/verify.mjs", "causes/rounds/verify.mjs", "worker/public/life/engine.js", "worker/public/rounds/engine.js"):
+            with open(os.path.join(e2e.ROOT, *path.split("/")), encoding="utf-8") as f:
+                text = f.read()
+            found.update(re.findall(r'new (?:Rejected|NoShip|NoPlan)\("([a-z_]+)"', text))
+            for table in re.findall(r"RUNNER_ERRORS = \{(.*?)\}", text):
+                found.update(re.findall(r'"([a-z_]+)"', table))
+        self.assertEqual(sorted(submit.REASONS), sorted(found))
+        for code, said in submit.REASONS.items():
+            self.assertEqual(len(said), 2, code)
+            for text in said:
+                self.assertRegex(text, r"^[A-Z].{10,160}\.$", code)
+                self.assertNotIn("credit", text)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            submit.explain("from_the_future")
+            submit.explain(None)
+        self.assertEqual(out.getvalue(), "")
 
 
 class Overnight(unittest.TestCase):
