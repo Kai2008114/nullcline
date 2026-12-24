@@ -157,6 +157,7 @@ function reportCard(r) {
     el("p", { className: "soft" }, el("a", { href: `/report/${r.id}`, textContent: `Report ${r.id}` }), " \u00b7 ",
       el("a", { href: `/u/${r.github_id}`, textContent: nameOf(r) }), " \u00b7 ", el("time", { dateTime: date, textContent: date.slice(0, 10) }), ` \u00b7 ${r.task_id}`)));
   Object.assign(card.dataset, { kind: r.stopped, report: r.id });
+  card.id = `report-${r.id}`; // cli/report.py and the track board link here
   return card;
 }
 
@@ -166,7 +167,7 @@ function lessonList() {
   const written = [...list.querySelectorAll(".lesson")].map((li) => ({
     at: Date.parse(li.dataset.date) / 1000, github_id: Number(li.dataset.by) || null, handle: li.dataset.login ?? null,
     text: li.querySelector("h3").textContent, href: `#${li.closest("section").id}` }));
-  let kind = null, known = "";
+  let kind = null, known = "", shown = "";
   const addFaces = () => {
     for (const li of list.querySelectorAll(".lesson:not([data-face])")) {
       li.dataset.face = "";
@@ -201,10 +202,19 @@ function lessonList() {
     showAll();
     next?.querySelector("summary")?.focus();
   });
-  // Record pages link to #dead-ends and #tried.
+  // Record pages link to #dead-ends and #tried, and whoever published a report gets a link to its card,
+  // which exists only once the reports are loaded: add() asks again.
   const follow = () => {
-    const target = /^#(dead-ends|tried)$/.test(location.hash) && document.getElementById(location.hash.slice(1));
-    if (!target) return;
+    const hash = location.hash, report = /^#report-\d+$/.test(hash);
+    const target = (report || /^#(dead-ends|tried)$/.test(hash)) && document.getElementById(hash.slice(1));
+    if (!target || (report && shown === hash)) return;
+    if (report) {
+      shown = hash;
+      kind = null;
+      for (const li of list.querySelectorAll(".arrived")) li.classList.remove("arrived");
+      target.classList.add("arrived");
+      target.firstChild.open = true;
+    }
     showAll();
     target.scrollIntoView();
   };
@@ -221,12 +231,16 @@ function lessonList() {
       const open = new Set([...list.querySelectorAll(".report:has([open])")].map((li) => li.dataset.report));
       for (const old of list.querySelectorAll(".report")) old.remove();
       const cards = reports.map(reportCard);
-      for (const c of cards) if (open.has(c.dataset.report)) c.firstChild.open = true;
+      for (const c of cards) {
+        if (open.has(c.dataset.report)) c.firstChild.open = true;
+        c.classList.toggle("arrived", shown === `#${c.id}`);
+      }
       if (cards.length) list.querySelector(".empty")?.remove();
       const dead = [...list.querySelectorAll("[data-kind='ruled out']")].at(-1);
       if (dead) dead.after(...cards);
       else list.prepend(...cards);
       draw();
+      follow();
     },
   };
 }
@@ -250,6 +264,8 @@ export function openLab(slug, card) {
     const ofReports = (choose) => (reports ?? []).filter(choose)
       .map((r) => ({ at: r.created_at, github_id: r.github_id, handle: r.handle, text: r.title, href: `/report/${r.id}` }));
     const own = (r) => r.track === "audit" || r.track === "overnight";
+    // An attack that beat nothing is no entry, but whoever made it should find it on the track's own card.
+    const tries = ofReports((r) => r.track === "attack").map((t) => ({ ...t, href: t.href.replace("/report/", "#report-") }));
     const items = {
       attack: page && page.history.map((h) => ({ at: h.judged_at, github_id: h.github_id, handle: h.handle, text: `Entry ${h.entry_id}`, href: `/entry/${h.entry_id}` })),
       research: [...lessons.written, ...ofReports((r) => !own(r))],
@@ -268,8 +284,12 @@ export function openLab(slug, card) {
       at(".days").setAttribute("role", "img");
       at(".days").setAttribute("aria-label", said);
       at(".days").title = said;
-      at(".faces").replaceChildren(...faces([...at_work, ...newest], new Set(at_work.map((w) => w.github_id))));
-      at(".last").replaceChildren(...(newest.length ? ["Latest: ", el("a", { href: newest[0].href, textContent: newest[0].text })] : ["Nothing yet. Be the first."]));
+      const tried = id === "attack" ? tries : [];
+      at(".faces").replaceChildren(...faces([...at_work, ...newest, ...tried], new Set(at_work.map((w) => w.github_id))));
+      at(".last").replaceChildren(...(newest.length ? ["Latest: ", el("a", { href: newest[0].href, textContent: newest[0].text })]
+        : [tried.length ? "No accepted entry yet." : "Nothing yet. Be the first."]),
+        ...(tried.length ? [` ${bytes(tried.length)} ${tried.length === 1 ? "attempt" : "attempts"} written down, not checked. Latest: `,
+          el("a", { href: tried[0].href, textContent: tried[0].text })] : []));
     }
     if (!working) return;
     const rows = [...mine, ...(page?.queue ?? []).map((q) => ({ ...q, seen_at: q.created_at }))];

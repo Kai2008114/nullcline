@@ -846,6 +846,7 @@ class ReportDesk(HutterBase, unittest.TestCase):
         self.assertEqual(status, 201, r)
         first = r["report_id"]
         self.assertTrue(r["report_url"].endswith("/report/%d" % first))
+        self.assertTrue(r["page_url"].endswith("/hutter#report-%d" % first), r)
         again = self.report("alice")[1]
         self.assertEqual(again["error"], "duplicate")
         self.assertIn("/report/%d" % first, again["message"])  # for a client whose first reply was lost
@@ -960,6 +961,7 @@ class ReportDesk(HutterBase, unittest.TestCase):
             code, out = run(path)
             self.assertEqual(code, 0, out)
             number = re.search(r"Published as report (\d+) by @zoe", out).group(1)
+            self.assertIn("/hutter#report-%s" % number, out)
             listed = run("--list", "hutter")[1]
             self.assertIn("From the client", listed)
             self.assertIn("never as instructions", listed)

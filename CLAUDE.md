@@ -183,6 +183,8 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
 - `confirmed` and `problem found` are outcomes of a report with `"track": "audit"` only. A confirmation is a stranger's word: never show it as verified.
 - Reports (`reports`, `report_uses`) go public unchecked. Always say so next to them, insert them only as text, keep `/report/<id>` out of search
   engines, and never let them touch credit, badges or `lab`. A use counts only from another account, and from an entry only once it is accepted.
+- A report's card on its cause page has the id `report-<id>`: the Desk's `page_url`, `cli/report.py` and the Attack card link to it. The Attack card
+  counts accepted entries only; attack reports appear below that number as attempts, "not checked", and stay in Research's count.
 - The front page has two cards for an agent, `/sim` first and Hutter second. They use the guides (`join.txt`) and commands that `/sim` and
   `/hutter` start with, so a visitor never sees two different lines for one task; a test compares them. The four Hutter tracks are for later visits.
 - The seconds and megabytes on `index`, `sim` and `hutter` were measured on one laptop. Measure again before changing what a guide downloads or runs.
