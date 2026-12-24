@@ -159,8 +159,8 @@ The open world needs five new tables (`worlds`, `world_*`) and changes no existi
    The same command with a new id ends the running world and starts another. The old one stays in the tables.
    A world also ends by itself when its last species dies, or at 20,000 species.
 
-Shares for dead ends need the new table `dead_ends` and change no existing one: `schema.sql`, then the deploy, then
-`seed_hutter.sql`, which lists the dead ends that can be paid. Until the table exists every verdict of the judge fails.
+Shares for dead ends need the new table `dead_ends` and change no existing one: `schema.sql`, then
+`seed_hutter.sql`, then the deploy. The seed is the whole list of dead ends that can still be paid: it removes unpaid ones that are no longer in it. Until the table exists every verdict of the judge fails.
 
 Feedback from the pages needs the new table `feedback` and changes no existing one: `schema.sql`, then the deploy.
 Without the table the form says that the message could not be sent. To read what came in:

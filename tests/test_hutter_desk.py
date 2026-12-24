@@ -774,6 +774,10 @@ class IdeaCredit(HutterBase, unittest.TestCase):
                  "('d-carol', 'hutter', %d, 'carol', '2000-01-01'), ('d-finder', 'hutter', 5550001, 'Finder', '2000-01-01'), "
                  "('d-own', 'hutter', %d, 'alice', '2000-01-01'), ('d-late', 'hutter', %d, 'carol', '2999-01-01'), "
                  "('d-other', 'another-cause', %d, 'carol', '2000-01-01')" % (ids["carol"], ids["alice"], ids["carol"], ids["carol"]))
+        # One that reaches the Desk only after the entries were sent, whatever date its note claims.
+        self.sql("INSERT INTO dead_ends (id, cause, github_id, handle, day, seeded_at) VALUES ('d-unseen', 'hutter', %d, 'carol', '2000-01-01', 4102444800)" % ids["carol"])
+        # Somebody else held the finder's login once. The finder still gets a row, or the share would be on no board.
+        self.sql("INSERT INTO accounts VALUES (5550002, 'finder', 0)")
 
         def paid():
             public = self.call("GET", "/api/hutter")[1]
@@ -792,6 +796,7 @@ class IdeaCredit(HutterBase, unittest.TestCase):
         self.assertEqual((status, final), (200, "/u/5550001"))
         self.assertIn("1 dead end that this account ruled out", html)
         self.assertIn("share of that credit is 5 bytes", html)
+        self.assertEqual(self.page("/u/@renamed:5550002")[0], 404)  # the old holder has nothing to show
 
         second = self.accept("bob", self.decoder, b"A" * (best - len(self.decoder) - 200))
         self.judge()

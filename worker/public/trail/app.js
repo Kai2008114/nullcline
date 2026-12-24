@@ -213,7 +213,10 @@ function listAll() {
   }));
 }
 
+// The map changes a few times a day, and loading it asks for the reports of every cause.
+let loaded = 0;
 async function refresh() {
+  if (Date.now() - loaded < 10 * 60_000) return;
   try {
     const trail = await getJson("/trail.json"), reports = {};
     await Promise.all(trail.causes.map(async (c) => { reports[c.slug] = (await loadReports(c.slug).catch(() => ({ reports: [] }))).reports; }));
@@ -227,6 +230,7 @@ async function refresh() {
       + (builds || used ? `${count(builds, "report builds", "reports build")} on an earlier one.` : "No report has been built on yet. The first is still open.");
     listAll();
     choose(chosen);
+    loaded = Date.now();
   } catch {
     if (!nodes.length) { badge($("state"), "Offline"); $("count").textContent = "The map could not be loaded. The page tries again every minute."; }
   }

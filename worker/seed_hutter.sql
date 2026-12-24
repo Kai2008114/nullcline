@@ -75,3 +75,4 @@ INSERT OR REPLACE INTO causes VALUES ('rounds', 'Plan shorter service rounds', '
 INSERT OR IGNORE INTO cause_tasks VALUES ('rounds-electronics', 'rounds');
 INSERT OR IGNORE INTO cause_tasks VALUES ('rounds-taiwan', 'rounds');
 INSERT OR IGNORE INTO cause_tasks VALUES ('warmup-rounds-hsinchu', 'rounds');
+DELETE FROM dead_ends WHERE entry_id IS NULL;

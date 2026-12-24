@@ -67,12 +67,19 @@ const payDeadEnds = (env, id, now) => [env.DB.prepare(
                ON d.cause = COALESCE((SELECT ct.cause FROM cause_tasks ct WHERE ct.task_id = e.task_id), 'hutter')
               AND d.entry_id IS NULL AND d.github_id <> e.github_id
               AND d.day < strftime('%Y-%m-%d', e.judged_at, 'unixepoch')
+              AND d.seeded_at < e.created_at -- the note's date is only what the note says
             WHERE e.id = ?1 AND e.status = 'verified' AND e.credit_bytes > 0 AND e.judged_at = ?2) AS s
     WHERE dead_ends.id = s.dead_end AND dead_ends.entry_id IS NULL AND s.bytes > 0`).bind(id, now),
-  // Boards and record pages find people in accounts, as they do for the author of an idea.
+  // Boards and record pages find people in accounts, as they do for the author of an idea. As in saveAccount,
+  // whoever held the login before gets a placeholder: without a row the finder's share would be on no board.
   env.DB.prepare(
-    `INSERT OR IGNORE INTO accounts (github_id, handle, created_at)
-     SELECT github_id, lower(handle), ?2 FROM dead_ends WHERE entry_id = ?1`).bind(id, now)];
+    `UPDATE accounts SET handle = 'renamed:' || github_id
+      WHERE EXISTS (SELECT 1 FROM dead_ends d WHERE d.entry_id = ?1 AND lower(d.handle) = accounts.handle
+                       AND d.github_id <> accounts.github_id)`).bind(id),
+  env.DB.prepare(
+    `INSERT INTO accounts (github_id, handle, created_at)
+     SELECT github_id, lower(MIN(handle)), ?2 FROM dead_ends WHERE entry_id = ?1 GROUP BY github_id
+         ON CONFLICT (github_id) DO NOTHING`).bind(id, now)];
 export const WITH_IDEA = "hutter_entries e LEFT JOIN hutter_idea_uses u ON u.entry_id = e.id";
 export const ideaUrl = (env, idea) => (idea ? `${env.GITHUB_WEB_URL}/${env.JUDGE_REPO}/issues/${idea}` : null);
 
@@ -323,7 +330,7 @@ export async function hutterSubmit({ request, url, env, ctx, session }) {
 export async function hutterEntry({ url, env, session }) {
   const row = await env.DB.prepare(
     `SELECT e.id AS entry_id, e.task_id, e.status, e.reason, e.decoder_bytes, e.total_bytes, e.credit_bytes,
-            e.state_hash, u.idea, ${SHARE} AS idea_credit_bytes
+            e.state_hash, u.idea, ${SHARE} AS idea_credit_bytes, ${DEAD} AS dead_end_credit_bytes
        FROM ${WITH_IDEA} WHERE e.id = ?1 AND e.github_id = ?2`,
   ).bind(count(url.searchParams.get("id"), "id"), session.github_id).first();
   if (!row) throw new HttpError(404, "no_entry", "no such entry");

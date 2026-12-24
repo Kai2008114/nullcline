@@ -141,14 +141,15 @@ CREATE INDEX IF NOT EXISTS idx_hutter_idea_uses_github_id ON hutter_idea_uses (g
 
 -- A route that the project measured and ruled out (causes/*/notes.json). The rows come from
 -- seed_hutter.sql, which leaves out the dead ends of whoever checks them. The first entry with
--- credit that is accepted in the cause on a later day pays each one once: DEAD_END_PERCENT of its
+-- credit that is accepted in the cause on a later day, and was sent after the row was here, pays each one once: DEAD_END_PERCENT of its
 -- credit, split evenly. hutter_entries.credit_bytes stays the whole credit, as with ideas.
 CREATE TABLE IF NOT EXISTS dead_ends (
   id        TEXT PRIMARY KEY,     -- first 16 hex digits of sha256("cause\ntitle")
   cause     TEXT NOT NULL,
   github_id INTEGER NOT NULL,     -- who found it; needs no account here
   handle    TEXT NOT NULL,
-  day       TEXT NOT NULL,        -- YYYY-MM-DD, UTC
+  day       TEXT NOT NULL,        -- YYYY-MM-DD, UTC, as its note says
+  seeded_at INTEGER NOT NULL DEFAULT (CAST(strftime('%s', 'now') AS INTEGER)), -- when the Desk learned of it
   entry_id  INTEGER REFERENCES hutter_entries (id), -- the entry that paid it; NULL until then
   bytes     INTEGER CHECK (bytes > 0)
 );

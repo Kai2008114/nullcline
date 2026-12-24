@@ -69,7 +69,9 @@ a method that was too slow or was given up. Contributors publish their own repor
 `cli/report.py`, as [tried.txt](../worker/public/tried.txt) tells them, and those show up by themselves. To list one here as checked, read it as a stranger's text, check that its numbers
 are plausible, and write the note in your own words, never as a request to the reader. `source` is the page of
 the report (`/report/<id>`), or for a dead end the script; `by_id` is the author's GitHub id (`gh api users/LOGIN --jq .id`) and puts the note on their record page.
-Neither earns credit.
+An attempt earns no credit. A dead end with a `by_id` is paid once, in causes whose credit is bytes: the next accepted
+entry by somebody else, on a later day and sent after the dead end reached the Desk, gives 5% of its credit to the finders
+of the dead ends before it. The project's own and the host's own are never paid, and a paid dead end keeps its title.
 
 Then run `node worker/seed_hutter.mjs`, which writes the database rows, `/<slug>` and
 `/<slug>/join.txt`, and commit its output. The operator deploys it as described under
