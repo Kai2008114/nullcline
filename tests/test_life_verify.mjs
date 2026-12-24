@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { verifyApart } from "../causes/fmm/run-verify.mjs";
 import { MAX_BYTES, Rejected, VERIFIER_VERSION, checkTask, verify } from "../causes/life/verify.mjs";
 import { cut, misfit, parseBox, paste, toRle } from "../cli/life_patch.mjs";
+import { delayed, follow, scan } from "../cli/life_phase.mjs";
 import { COPPERHEAD, cell, direction, fly, parseRle, place, speed, step } from "../worker/public/life/engine.js";
 
 const file = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
@@ -206,4 +207,44 @@ test("the patch tool writes the whole ship and gives the verifier's verdict", ()
     assert.ok(r.status === 2 && r.stderr.includes("still.rle"), r.stderr);
     assert.equal(readFileSync(at("ship.rle"), "utf8"), PAIR);
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("a part of a ship can run behind the rest, and the smallest generation is counted again", () => {
+  // Two light ships, 15 cells apart, each with 9 and 12 cells in turn. One generation apart, 9 never meets 9.
+  const pair = parseRle(PAIR), box = parseBox("15,0,5,4"), { ship, part, found } = scan(pair, box);
+  assert.deepEqual([ship.cells, ship.period, part], [18, 4, 9]);
+  assert.deepEqual(found.map(({ delay, cells }) => [delay, cells]), [[1, 21], [2, 18], [3, 21]]);
+  // The delayed ship is the same pattern two generations on, where it was then: nothing else moves.
+  const late = delayed(pair, ship, follow(pair, ship, box), 2), first = [...pair].filter((c) => place(c)[0] < 15);
+  assert.ok(first.every((c) => late.has(c)));
+  assert.deepEqual(fly(late), { cells: 18, period: 4, dx: -2, dy: 0 });
+  // An empty box delays nothing.
+  assert.deepEqual(scan(pair, parseBox("40,40,5,5")).found.map(({ cells }) => cells), [18, 18, 18]);
+});
+
+test("a part takes a resting block with it, and a block that rests in the box is not the part", () => {
+  // A glider that will hit a block: no ship, but the glider is followed and the block changes hands.
+  const cells = parseRle("bo$2bo$3o3$6b2o$6b2o!"), ship = { period: 8, dx: 0, dy: 0 };
+  const { part, taken } = follow(cells, ship, parseBox("0,0,9,9"));
+  assert.equal(part[0].size, 5);
+  assert.deepEqual(taken.map(({ cells: block }) => block.length), [4]);
+  assert.ok(taken[0].at > 0 && part[taken[0].at + 1].size > 5);
+});
+
+test("the phase tool lists the delays and exits with 1 when none is smaller", () => {
+  const dir = mkdtempSync(join(tmpdir(), "life-")), at = (name) => join(dir, name);
+  const cli = (...args) => spawnSync(process.execPath, [file("cli/life_phase.mjs"), ...args], { encoding: "utf8" });
+  try {
+    writeFileSync(at("ship.rle"), PAIR);
+    writeFileSync(at("task.json"), JSON.stringify(task([1, 0], 18)));
+    const r = cli("--base", at("ship.rle"), "--box", "15,0,5,4", "--task", at("task.json"), "--out", at("new.rle"));
+    const lines = r.stdout.trim().split("\n");
+    assert.deepEqual([r.status, lines.slice(0, 3).map((line) => JSON.parse(line))], [1, [{ delay: 1, cells: 21 }, { delay: 2, cells: 18 }, { delay: 3, cells: 21 }]], r.stderr);
+    assert.deepEqual(JSON.parse(lines.slice(3).join("")), { base_cells: 18, cells_in_part: 9, delays_tried: 3, ships: 3, best: { delay: 2, cells: 18 }, verdict: "no_gain" });
+    assert.equal(verify(task([1, 0], 18), readFileSync(at("new.rle"))).result.cells, 18);
+    for (const args of [[], ["--base", at("ship.rle")], ["--base", at("ship.rle"), "--box", "0,0,5,4", "--out", at("x")], ["--base", at("none"), "--box", "0,0,5,4"],
+      ["--base", at("ship.rle"), "--box", "0,0,5,4", "--task", at("task.json"), "--out", at("ship.rle")]]) assert.equal(cli(...args).status, 2, args.join(" "));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

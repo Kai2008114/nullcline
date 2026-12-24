@@ -113,6 +113,36 @@ export const attempts = {
       "cause": "hutter",
       "title": "Compiling the decoder for speed",
       "date": "2026-12-23"
+    },
+    {
+      "kind": "Dead end",
+      "cause": "life",
+      "title": "Running the block-trail cleanup of the 1,414-cell ship earlier or later",
+      "date": "2026-12-24"
+    },
+    {
+      "kind": "Dead end",
+      "cause": "life",
+      "title": "Running the tail of the 1,414-cell ship earlier or later",
+      "date": "2026-12-24"
+    },
+    {
+      "kind": "Tried",
+      "cause": "life",
+      "title": "Delaying the three end groups of the 1,414-cell ship together",
+      "date": "2026-12-24"
+    },
+    {
+      "kind": "Tried",
+      "cause": "life",
+      "title": "Shorter streams of gliders in the 1,414-cell ship",
+      "date": "2026-12-24"
+    },
+    {
+      "kind": "Tried",
+      "cause": "life",
+      "title": "Another known cleanup for the block trail",
+      "date": "2026-12-24"
     }
   ]
 };

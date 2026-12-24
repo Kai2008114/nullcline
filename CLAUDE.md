@@ -47,6 +47,7 @@ Read `README.md` first for what the API and the scoring do.
 | `causes/life/`, `worker/public/life/engine.js` | Cause of the kind `life`: spaceships in the Game of Life, scored by living cells. The engine is shared by verifier, page and tests; `causes/fmm/run-verify.mjs` runs the verifier for the judge |
 | `worker/src/life.js` | Scoring and public results of spaceships, as `schemes.js` does for schemes |
 | `cli/life_patch.mjs` | Cuts a box out of a spaceship, puts a changed piece back and verifies the whole ship. There are no separate tasks for parts: a smaller part already makes a smaller ship |
+| `cli/life_phase.mjs` | Runs one group of a spaceship earlier or later and lists the ships that gives. What it ruled out for the record ship is in `causes/life/notes.json` |
 | `tests/test_life_verify.mjs` | That engine, verifier and tool |
 | `causes/rounds/`, `worker/public/rounds/` | Cause of the kind `rounds`: bases and service rounds for factory sites in Taiwan, scored in metres. `engine.js` is shared by verifier, page and tests; `*.txt` are the sites (open data, see its README), `start.mjs` makes the starting plans |
 | `worker/src/rounds.js` | Scoring and public results of plans, as `life.js` does for spaceships |

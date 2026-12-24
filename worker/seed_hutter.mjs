@@ -566,8 +566,14 @@ number of cells saved against it.
 4. WHERE TO START
 ${readTried(c)}
 - https://conwaylife.com/wiki/List_of_spaceships lists the known ships and who found them.
-- The smallest known slope-3 ship is a version of the solifuge. Its parts, and how they are
-  held together, are the obvious place to look for cells to save.
+- The smallest known slope-3 ship is a version of the solifuge. It has no fixed parts such as
+  reflectors. Eight groups of reactions travel with it and hand each other blocks, gliders and
+  light ships. Its builders saved cells in two ways: by running a group some generations earlier
+  or later, and by building a group in a new way. The first way looks used up, as those lists
+  show; a new group, or a new way to make the light ships, is where cells may still be.
+    node cli/life_phase.mjs --base SHIP --box X,Y,W,H --task TASKFILE --out NEW
+  tries every delay of the group in the box and writes the smallest ship it finds. Use it on a
+  ship that you changed: a new group seldom sits in its best phase.
 - You may work on one part and leave the rest of a ship alone. An entry is always the whole
   ship, but one cell fewer anywhere in it is enough, and the next entry can start from yours.
     node cli/life_patch.mjs cut --base SHIP --box X,Y,W,H --out PIECE
