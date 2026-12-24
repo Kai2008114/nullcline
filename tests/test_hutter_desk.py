@@ -99,6 +99,15 @@ class HutterBase(e2e.DeskHarness):
     def check_security_headers(self, headers):
         self.assertIn("default-src 'none'", headers["content-security-policy"])
         self.assertNotIn("google", headers["content-security-policy"])
+        # The open world keeps its token in localStorage: a script from anywhere else could read it. /privacy names the one exception.
+        parts = [p.strip() for p in headers["content-security-policy"].split(";")]
+        if "script-src 'self'" in headers["content-security-policy"]:  # a static page; record pages allow one hash and nothing outside
+            self.assertIn("script-src 'self' https://static.cloudflareinsights.com/beacon.min.js/", parts)
+            self.assertIn("connect-src 'self' https://nullcline-live.taiwancapex.com https://cloudflareinsights.com/cdn-cgi/rum", parts)
+        else:
+            self.assertNotIn("http", headers["content-security-policy"])
+        for word in ("'unsafe-inline'", "'unsafe-eval'", "*"):
+            self.assertNotIn(word, headers["content-security-policy"])
         self.assertEqual(headers["strict-transport-security"], "max-age=31536000; includeSubDomains")
         self.assertEqual(headers["permissions-policy"], "camera=(), microphone=(), geolocation=()")
 

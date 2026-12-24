@@ -185,7 +185,7 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
 - **Open world.** While a world runs, never change `VERSION`, a rule in `engine.js`, or an existing line of `innovations.js`: the
   history could no longer be replayed. New parts may be added at the end with a `since` that lies in the future. Any other
   change needs a new `VERSION` and a new world. Contributors write no text there, and designs stay secret until their epoch closes.
-- The page's sign-in keeps its Desk token in `localStorage`, so `_headers` must go on allowing scripts from this site only, and
+- The page's sign-in keeps its Desk token in `localStorage`, so `_headers` allows scripts from this site and Cloudflare's analytics script only (a test names both; `/privacy` names the script), and
   `play.js` may insert text only as text. It sends `parent`, `change` and `region`, and drops whatever else a chat wrote.
 - GitHub accepts 50 device codes an hour for the whole app. `/world` therefore signs in by redirect when the secret `GITHUB_CLIENT_SECRET`
   exists, with `state` and the PKCE verifier in `sessionStorage`; codes are its fallback. `SIGN_IN_PAGE` must equal the app's callback URL.
