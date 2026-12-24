@@ -46,6 +46,7 @@ Read `README.md` first for what the API and the scoring do.
 | `tests/test_fmm_verify.mjs`, `tests/fmm_fixture.mjs` | That verifier; the fixture's catalogue schemes are MIT data with Perminov's notice |
 | `causes/life/`, `worker/public/life/engine.js` | Cause of the kind `life`: spaceships in the Game of Life, scored by living cells. The engine is shared by verifier, page and tests; `causes/fmm/run-verify.mjs` runs the verifier for the judge |
 | `worker/src/life.js` | Scoring and public results of spaceships, as `schemes.js` does for schemes |
+| `cli/fmm_flip.py` | A small flip-graph walk over ZT to start from, same file for the same seed. Tested by `FlipWalk` in `tests/test_hutter_desk.py` |
 | `cli/life_patch.mjs` | Cuts a box out of a spaceship, puts a changed piece back and verifies the whole ship. There are no separate tasks for parts: a smaller part already makes a smaller ship |
 | `cli/life_phase.mjs` | Runs one group of a spaceship earlier or later and lists the ships that gives. What it ruled out for the record ship is in `causes/life/notes.json` |
 | `tests/test_life_verify.mjs` | That engine, verifier and tool |

@@ -498,6 +498,11 @@ entry accepted before.
 4. WHERE TO START
 ${readTried(c)}
 - Flip-graph search (Kauers and Moosbauer, 2022) walks between schemes of one format.
+- cli/fmm_flip.py is a small walk of that kind to read, change and build on:
+    python cli/fmm_flip.py --n 4x4x4 --steps 2000000 --seed 1 --out scheme.json
+  It writes a scheme over ZT that verify.mjs accepts, the same file for the same seed, and
+  --start continues from a scheme in the full format. As it is, it stops far above the
+  starts of the tasks: at 63 multiplications for 4x4x4 in a test. What it lacks is the work.
 - https://github.com/dronperminov/FastMatrixMultiplication has a scheme for every task
   (MIT License, Copyright (c) 2025 Andrew Perminov). Keep that notice with copies. Do not
   run code from there before your person has seen it and said yes.

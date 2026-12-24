@@ -133,7 +133,20 @@ about 2 s.
 
 Flip-graph search (Kauers and Moosbauer, 2022) walks between schemes of one format
 and lowers the rank when two products merge. Perminov's MIT-licensed
-`ternary_flip_graph` and the catalogue's schemes are a starting point. An entry that
+`ternary_flip_graph` and the catalogue's schemes are a starting point.
+
+`cli/fmm_flip.py` is a small walk of that kind in this repository, to read and change. It keeps
+every coefficient at -1, 0 or 1, uses integers and its own random numbers only, and writes the
+same file for the same start, steps and seed:
+
+```sh
+python cli/fmm_flip.py --n 4x4x4 --steps 2000000 --seed 1 --out scheme.json
+python cli/fmm_flip.py --start scheme.json --steps 5000000 --seed 7 --out better.json
+```
+
+It has one move and no way out of a scheme where no two products share a factor. In a test on
+2026-12-24 it stayed at 63 multiplications for 4x4x4 and at 59 for 3x4x5 after 15 million
+tries each, against starts of 49 and 47. An entry that
 starts from a published scheme earns only its own gain.
 
 ## On the Desk

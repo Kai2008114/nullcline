@@ -1696,6 +1696,52 @@ class Overnight(unittest.TestCase):
             self.assertEqual(self.run_clock(tmp, "--minutes", "0")[0], 2)
 
 
+class FlipWalk(unittest.TestCase):
+    """cli/fmm_flip.py: the same file on every computer, and a scheme that the verifier accepts."""
+
+    def flip(self, *args):
+        r = subprocess.run([sys.executable, os.path.join(e2e.ROOT, "cli", "fmm_flip.py"), *args],
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120)
+        return r.returncode, r.stdout.decode()
+
+    def measure(self, path):
+        r = subprocess.run(["node", os.path.join(e2e.ROOT, "causes", "fmm", "verify.mjs"), "--ring", "ZT", "--scheme", path],
+                           stdout=subprocess.PIPE, timeout=60)
+        return json.loads(r.stdout)
+
+    def test_walk_is_exact_and_the_same_everywhere(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "s.json")
+            code, text = self.flip("--n", "2x2x2", "--steps", "20000", "--out", out)
+            self.assertEqual(code, 0, text)
+            self.assertEqual(json.loads(text), {"n": [2, 2, 2], "seed": 1, "steps": 20000, "moves": 714,
+                                                "start_rank": 8, "best_rank": 7, "last_rank": 7})
+            with open(out, "rb") as f:
+                self.assertEqual(hashlib.sha256(f.read()).hexdigest(), "4c64282ed3bf9633e4deeb3b99e734aaa09fecc98c1747d6df51a1557526bdd3")
+            found = self.measure(out)
+            self.assertEqual((found["verdict"], found["rank"], found["n"]), ("valid", 7, [2, 2, 2]))
+            # From a scheme instead of a format, and with another seed: still exact, never worse.
+            again = os.path.join(tmp, "t.json")
+            code, text = self.flip("--start", out, "--steps", "5000", "--seed", "9", "--out", again)
+            self.assertEqual((code, json.loads(text)["start_rank"], json.loads(text)["best_rank"]), (0, 7, 7), text)
+            self.assertEqual(self.measure(again)["rank"], 7)
+            code, text = self.flip("--n", "2x3x4", "--steps", "30000", "--seed", "3", "--out", again)
+            self.assertEqual(code, 0, text)
+            found = self.measure(again)
+            self.assertEqual((found["verdict"], found["rank"]), ("valid", json.loads(text)["best_rank"]))
+            self.assertLessEqual(found["rank"], 24)
+
+    def test_bad_input_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out, start = os.path.join(tmp, "s.json"), os.path.join(tmp, "start.json")
+            with open(start, "w", encoding="utf-8") as f:
+                json.dump({"n": [1, 1, 1], "m": 1, "u": [[2]], "v": [[1]], "w": [[1]]}, f)
+            for args in (("--n", "3x3"), ("--n", "0x2x2"), ("--n", "2x2x33"), ("--n", "2x2x2", "--steps", "0"),
+                         ("--n", "2x2x2", "--seed", "-1"), ("--start", start), ("--start", os.path.join(tmp, "none.json"))):
+                self.assertEqual(self.flip(*args, "--out", out)[0], 2, args)
+            self.assertFalse(os.path.exists(out))
+
+
 class HostedCause(e2e.DeskHarness, unittest.TestCase):
     extra_sql = "".join("INSERT INTO hutter_tasks VALUES ('%s', '%s', '%s', 1000, %d);\n" % (
         t["id"], text, hashlib.sha256(text.encode()).hexdigest(), t["copies"]) for t, text in TASKS) + (
