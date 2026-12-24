@@ -5,7 +5,7 @@ import { bytes, el, getJson } from "/common.js";
 const SHOWN = 5;
 
 // In production a file in R2, which costs no Worker requests. A cause without a report has none.
-async function load(cause) {
+export async function load(cause) {
   const api = `/api/reports?cause=${cause}`;
   if (location.hostname !== "nullcline.taiwancapex.com") return getJson(api);
   return getJson(`https://nullcline-live.taiwancapex.com/reports/${cause}.json`).catch(() => getJson(api));

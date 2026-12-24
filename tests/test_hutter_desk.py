@@ -764,6 +764,46 @@ class IdeaCredit(HutterBase, unittest.TestCase):
         self.assertEqual(entries[max(entries)], (None, None, 0))
         self.assertTrue(public["entries"][-1]["idea_url"].endswith("/owner/repo/issues/1"))
 
+    def test_the_finders_of_dead_ends_share_the_next_entry(self):
+        """Runs after the test above, in the same database: the board there has to stay as it was."""
+        ids = {h: e2e.HANDLES.index(h) + 1 for h in ("alice", "bob", "carol")}
+        before = self.call("GET", "/api/hutter")[1]
+        best = before["tasks"][0]["best_bytes"]
+        was = {r["handle"]: r["credit_bytes"] for r in before["leaderboard"]}
+        self.sql("INSERT INTO dead_ends (id, cause, github_id, handle, day) VALUES "
+                 "('d-carol', 'hutter', %d, 'carol', '2000-01-01'), ('d-finder', 'hutter', 5550001, 'Finder', '2000-01-01'), "
+                 "('d-own', 'hutter', %d, 'alice', '2000-01-01'), ('d-late', 'hutter', %d, 'carol', '2999-01-01'), "
+                 "('d-other', 'another-cause', %d, 'carol', '2000-01-01')" % (ids["carol"], ids["alice"], ids["carol"], ids["carol"]))
+
+        def paid():
+            public = self.call("GET", "/api/hutter")[1]
+            return ({r["handle"]: r["credit_bytes"] for r in public["leaderboard"]},
+                    {e["entry_id"]: e["dead_end_credit_bytes"] for e in public["entries"]}, public["tasks"][0]["best_bytes"])
+        first = self.accept("alice", self.decoder, b"A" * (best - len(self.decoder) - 100))
+        self.judge()
+        credit = 2 * 100
+        board, shares, _ = paid()
+        # 5% for the two that somebody else found on an earlier day. Her own, the later one and another cause's wait.
+        self.assertEqual(shares[first], credit * 5 // 100)
+        self.assertEqual((board["alice"] - was["alice"], board["carol"], board["finder"]), (credit - 10, 5, 5))
+        html = self.page("/entry/%d" % first)[2]
+        self.assertIn("2 routes had been ruled out before this entry. Whoever found them shares 5% of the credit, 10 bytes", html)
+        status, final, html = self.page("/u/5550001")  # never signed in, like the author of an idea
+        self.assertEqual((status, final), (200, "/u/5550001"))
+        self.assertIn("1 dead end that this account ruled out", html)
+        self.assertIn("share of that credit is 5 bytes", html)
+
+        second = self.accept("bob", self.decoder, b"A" * (best - len(self.decoder) - 200))
+        self.judge()
+        board2, shares, now = paid()
+        # Each dead end is paid once: only alice's own is still open, and bob's entry pays it.
+        self.assertEqual((shares[first], shares[second]), (10, 10))
+        self.assertEqual((board2["carol"], board2["finder"], board2["alice"] - board["alice"]), (5, 5, 10))
+        self.assertEqual(board2["bob"] - was["bob"], credit - 10)
+        self.assertNotIn("ruled out before", self.page("/entry/%d" % max(e for e in shares if e < first))[2])
+        # Nothing is created or lost by the split.
+        self.assertEqual(sum(board2.values()), 2 * (1000 - now))
+
 
 SCHEME = {"id": "scheme-222", "n": [2, 2, 2], "ring": "ZT", "baseline_rank": 8, "baseline_additions": 17,
           "source": "https://example.com/"}

@@ -20,7 +20,7 @@ const causesDir = join(root, "causes");
 const publicDir = join(root, "worker", "public");
 
 const SITE = "https://nullcline.taiwancapex.com";
-const PAGES = ["", "nullcline", "hutter", "sim", "old-blue", "how-many-founders", "world", "candidates", "privacy"]; // written by hand; hosted causes are added to the sitemap below
+const PAGES = ["", "nullcline", "hutter", "sim", "old-blue", "how-many-founders", "world", "candidates", "trail", "privacy"]; // written by hand; hosted causes are added to the sitemap below
 const RESERVED = ["nullcline", "hutter", "api", "auth", "brand", "cause", "desk", "entry", "index", "judge", "records", "style", "favicon", "common", "home", "sim", "u", "world", "old-blue", "how-many-founders", "candidates", "privacy", "tried", "report", "reports"];
 const FIELDS = { title: 80, summary: 600, host: 39, prize: 600, license: 40 };
 
@@ -685,6 +685,9 @@ const causes = [];
 const notes = {}; // bundle sha256 -> paragraphs
 const attempts = {}; // GitHub id -> what that account tried or ruled out
 const hosts = {}; // GitHub id -> the causes it hosts
+const deadRows = []; // dead ends that an accepted entry can still pay
+const PROJECT_ID = 84448966; // github.com/taiwancapex, which merges every dead end
+const trail = []; // every cause with its records, dead ends and attempts, for /trail
 for (const slug of readdirSync(causesDir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort()) {
   const metaFile = join(causesDir, slug, "cause.json");
   const cause = existsSync(metaFile) ? readCause(slug, metaFile) : null;
@@ -717,6 +720,17 @@ for (const slug of readdirSync(causesDir, { withFileTypes: true }).filter((d) =>
   const labels = readLabels(slug, tasks);
   const told = readNotes(slug);
   for (const p of told.progress) notes[p.bundle_sha256] = p.text;
+  // The same notes for /trail, which draws all causes on one map. A record needs no text there: its page has it.
+  const short = ({ title, text, source, by, by_id: id, date }) => ({ title, text, date, ...(source && { source }), ...(by && { by }), ...(id && { by_id: id }) });
+  trail.push({ slug, title: cause?.title ?? "Hutter Prize", records: told.progress.map(({ entry, by, date, title }) => ({ entry, by, date, title })),
+    dead_ends: told.dead.map(short), tried: told.tried.map(short) });
+  // The Desk pays a dead end once, from the next accepted entry of its cause. Whoever checks dead ends
+  // before they are merged gets nothing for their own: the project's account, and the host of the cause.
+  for (const d of told.dead) {
+    if (!d.by_id || d.by_id === PROJECT_ID || d.by_id === cause?.host_id) continue;
+    const row = [sha256(`${slug}\n${d.title}`).slice(0, 16), slug, d.by_id, d.by, d.date];
+    deadRows.push(`INSERT OR IGNORE INTO dead_ends (id, cause, github_id, handle, day) VALUES (${row.map(quote).join(", ")});\n`);
+  }
   for (const [kind, list] of [["Dead end", told.dead], ["Tried", told.tried]]) {
     for (const { by_id: id, title, date } of list) if (id) (attempts[id] ??= []).push({ kind, cause: slug, title, date });
   }
@@ -761,7 +775,8 @@ export const attempts = ${JSON.stringify(attempts, null, 2)};
 // Hosted causes, by the GitHub id of the host: a login can be renamed and then taken by somebody else.
 export const hosts = ${JSON.stringify(hosts, null, 2)};
 `);
-writeFileSync(join(root, "worker", "seed_hutter.sql"), [...taskRows, ...causeRows].join(""));
+writeFileSync(join(publicDir, "trail.json"), `${JSON.stringify({ causes: trail }, null, 1)}\n`);
+writeFileSync(join(root, "worker", "seed_hutter.sql"), [...taskRows, ...causeRows, ...deadRows].join(""));
 
 writeFileSync(join(publicDir, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

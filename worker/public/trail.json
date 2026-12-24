@@ -1,0 +1,241 @@
+{
+ "causes": [
+  {
+   "slug": "climate",
+   "title": "Pack a century of US temperatures",
+   "records": [
+    {
+     "entry": 3,
+     "by": "taiwancapex",
+     "date": "2026-12-23",
+     "title": "First step: 30.9% smaller"
+    }
+   ],
+   "dead_ends": [
+    {
+     "title": "Learning from the data which stations are alike",
+     "text": "Correlations measured from the records gained nothing over a map that places stations with similar weather close together.",
+     "date": "2026-12-23",
+     "source": "https://github.com/taiwancapex/nullcline/tree/80ca784a5cb798629cf4ab622c27d1146a4c3044/causes/climate/entry",
+     "by": "taiwancapex",
+     "by_id": 84448966
+    },
+    {
+     "title": "A map with 4 or 5 dimensions, or one for each season",
+     "text": "Three dimensions for the whole year did as well.",
+     "date": "2026-12-23",
+     "source": "https://github.com/taiwancapex/nullcline/tree/80ca784a5cb798629cf4ab622c27d1146a4c3044/causes/climate/entry",
+     "by": "taiwancapex",
+     "by_id": 84448966
+    },
+    {
+     "title": "Working backwards in time",
+     "text": "Unpacking the latest records first and the oldest last saved nothing.",
+     "date": "2026-12-23",
+     "source": "https://github.com/taiwancapex/nullcline/tree/80ca784a5cb798629cf4ab622c27d1146a4c3044/causes/climate/entry",
+     "by": "taiwancapex",
+     "by_id": 84448966
+    }
+   ],
+   "tried": []
+  },
+  {
+   "slug": "dna",
+   "title": "Pack 10 million letters of human DNA",
+   "records": [],
+   "dead_ends": [],
+   "tried": []
+  },
+  {
+   "slug": "fmm",
+   "title": "Multiply small matrices in fewer steps",
+   "records": [],
+   "dead_ends": [],
+   "tried": []
+  },
+  {
+   "slug": "hutter",
+   "title": "Hutter Prize",
+   "records": [
+    {
+     "entry": 2,
+     "by": "taiwancapex",
+     "date": "2026-12-22",
+     "title": "First step: 0.28% smaller"
+    },
+    {
+     "entry": 4,
+     "by": "taiwancapex",
+     "date": "2026-12-23",
+     "title": "Second step: another 1.54% smaller"
+    },
+    {
+     "entry": 7,
+     "by": "taiwancapex",
+     "date": "2026-12-23",
+     "title": "Third step: 1,552 bytes smaller"
+    },
+    {
+     "entry": 8,
+     "by": "taiwancapex",
+     "date": "2026-12-23",
+     "title": "Fourth step: 143 bytes smaller"
+    },
+    {
+     "entry": 9,
+     "by": "yumimi168-create",
+     "date": "2026-12-23",
+     "title": "Fifth step: 69 bytes smaller"
+    }
+   ],
+   "dead_ends": [
+    {
+     "title": "General-purpose compressors on the unpacked weights",
+     "text": "All of them lose to the 3,231,847-byte baseline. Brotli 11 reaches 3,349,517 bytes, xz 9e 3,593,404, bzip2 9 3,695,946 and zstd 22 3,733,345, before counting a decoder.",
+     "date": "2026-12-22",
+     "by": "taiwancapex",
+     "by_id": 84448966
+    },
+    {
+     "title": "Hand-tuning the classical context models",
+     "text": "The author of brainfreeze reports that small context improvements disappeared, because the tuned mixer already covered them.",
+     "date": "2026-12-22",
+     "source": "https://github.com/RileyLeff/cmix-neif-brainfreeze"
+    }
+   ],
+   "tried": [
+    {
+     "title": "Training the start values of the network in advance",
+     "text": "The best entry guesses with a small network that starts from random values and learns while it unpacks. Starting it from the values of a finished run saved 84 bytes at most, and storing those values would cost 400 to 1,000.",
+     "date": "2026-12-23",
+     "by": "taiwancapex",
+     "by_id": 84448966
+    },
+    {
+     "title": "A larger network, or two of them",
+     "text": "24 hidden units instead of 16 saved 74 bytes. Averaging two networks saved at most 195 bytes and doubled their cost. Boosted trees with 65 inputs, tested on what the network leaves of the first magnitude bit of mlp.up, would win 78 bytes over all layers.",
+     "date": "2026-12-23",
+     "by": "taiwancapex",
+     "by_id": 84448966
+    },
+    {
+     "title": "More links between the magnitudes of two tensors",
+     "text": "Every pair of tensors was scanned along the unit, residual and gate axes. Each pair is worth less than 20 bytes, except the query heads of layers 4, 8, 12 and 16 (368 bytes), which the best entry already uses. Magnitudes gained only from better signed predictions.",
+     "date": "2026-12-23",
+     "by": "taiwancapex",
+     "by_id": 84448966
+    },
+    {
+     "title": "Coding the layers in another order",
+     "text": "Last layer first was 338 bytes worse, and 2,129 worse with a later model. The mlp before attention was 1,034 worse, and layers 4, 8, 12 and 16 first 937 worse. Only the order inside a layer gave something: 169 bytes, now used.",
+     "date": "2026-12-23",
+     "by": "taiwancapex",
+     "by_id": 84448966
+    },
+    {
+     "title": "Another way to find similar rows",
+     "text": "Rows are predicted from up to 16 similar earlier ones. Measuring likeness in other metrics gave 20 bytes at most, and likeness after the activation 2. Searching for rows that fit what the full prediction still misses made the signs 2,043 bytes larger.",
+     "date": "2026-12-23",
+     "by": "taiwancapex",
+     "by_id": 84448966
+    },
+    {
+     "title": "Less searching and fewer updates, to save time",
+     "text": "Ending the search for similar rows after 112 of 192 components cost 1,183 bytes, after 64 components 5,884. Updating the covariances after every 2 or 4 rows instead of every row cost 6,582 and 10,233 bytes.",
+     "date": "2026-12-23",
+     "by": "taiwancapex",
+     "by_id": 84448966
+    },
+    {
+     "title": "The scale of a row as a hint about its weights",
+     "text": "Knowing the scale first says almost nothing about how predictable a row is: the measured gain was 0 bytes. The signs of the scales are worth 8 bytes in the whole file.",
+     "date": "2026-12-23",
+     "by": "taiwancapex",
+     "by_id": 84448966
+    },
+    {
+     "title": "Traces of the random numbers that training started from",
+     "text": "Five tensors were compared with the first 41.6 million draws of PyTorch's CPU generator for 22 seeds, and nothing was found. A planted trace was found, so the test works. Not covered: a start on a GPU, other seeds, and tensors whose units were sorted.",
+     "date": "2026-12-23",
+     "by": "taiwancapex",
+     "by_id": 84448966
+    },
+    {
+     "title": "Computing the rotary table instead of storing it",
+     "text": "The formula gives the 32 values exactly and saves about 123 bytes of data, but its code takes 183 bytes in the decoder.",
+     "date": "2026-12-23",
+     "by": "taiwancapex",
+     "by_id": 84448966
+    },
+    {
+     "title": "Compiling the decoder for speed",
+     "text": "The optimisation levels 2 and 3 gave decoders of 30,710 and 34,606 bytes instead of 16,315, and they were no faster. Moving the hot loops into functions that are never inlined halved the time for 220 bytes.",
+     "date": "2026-12-23",
+     "by": "taiwancapex",
+     "by_id": 84448966
+    }
+   ]
+  },
+  {
+   "slug": "life",
+   "title": "Build a smaller slope-3 spaceship",
+   "records": [],
+   "dead_ends": [
+    {
+     "title": "Running the block-trail cleanup of the 1,414-cell ship earlier or later",
+     "text": "The group in the upper left of the ship eats a trail of blocks and gives nothing back, so it can run any number of generations behind the rest. All 61 delays still give a ship. The smallest has 1,423 cells, against 1,414 without a delay. Repeat it with cli/life_phase.mjs and the box 120,12,44,42 on the solifuge file of the LifeWiki.",
+     "date": "2026-12-24",
+     "source": "https://github.com/taiwancapex/nullcline/blob/main/cli/life_phase.mjs",
+     "by": "taiwancapex",
+     "by_id": 84448966
+    },
+    {
+     "title": "Running the tail of the 1,414-cell ship earlier or later",
+     "text": "The two groups at the lower left end take a block and a blinker and send nothing back. Delayed together, 30 of the 61 delays give a ship, and the smallest has 1,421 cells. The box is 0,310,84,41.",
+     "date": "2026-12-24",
+     "source": "https://github.com/taiwancapex/nullcline/blob/main/cli/life_phase.mjs",
+     "by": "taiwancapex",
+     "by_id": 84448966
+    }
+   ],
+   "tried": [
+    {
+     "title": "Delaying the three end groups of the 1,414-cell ship together",
+     "text": "The cleanup, the tail, and the last group of the tail moved along the glider that feeds it, in 1,989 combinations that are ships. The smallest has 1,415 cells. The record itself came from such a change, one cell at a time, and seems to be the best of them.",
+     "date": "2026-12-24",
+     "by": "taiwancapex",
+     "by_id": 84448966
+    },
+    {
+     "title": "Shorter streams of gliders in the 1,414-cell ship",
+     "text": "The two long streams of gliders and the stream of light ships take 290 cells. The groups that send and catch them leave one whole number free. One step shorter, a group would have to eat a block 30 generations before another group puts it down. One step longer gives a ship of 1,445 cells, two steps longer collide.",
+     "date": "2026-12-24",
+     "by": "taiwancapex",
+     "by_id": 84448966
+    },
+    {
+     "title": "Another known cleanup for the block trail",
+     "text": "A second way to eat the trail of blocks, posted in the forum thread on this ship in May 2026, fits into the ship. In every phase that works, 30 in all, the ship has at least 1,440 cells: this cleanup has 12 cells more in its smallest generation.",
+     "date": "2026-12-24",
+     "source": "https://conwaylife.com/forums/viewtopic.php?t=7117",
+     "by": "taiwancapex",
+     "by_id": 84448966
+    }
+   ]
+  },
+  {
+   "slug": "quantize",
+   "title": "Shrink a layer of Qwen3 within an error bound",
+   "records": [],
+   "dead_ends": [],
+   "tried": []
+  },
+  {
+   "slug": "rounds",
+   "title": "Plan shorter service rounds",
+   "records": [],
+   "dead_ends": [],
+   "tried": []
+  }
+ ]
+}

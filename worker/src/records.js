@@ -3,7 +3,7 @@
 // Only numbers and handles that are already public appear here. Addresses use the GitHub
 // id, because a login can be renamed and then registered by someone else.
 
-import { MIN_GAIN, SHARE, WITH_IDEA, ideaUrl, inCause, solvedWarmups, warmup } from "./hutter.js";
+import { DEAD, DEAD_END_PERCENT, MIN_GAIN, SHARE, WITH_IDEA, ideaUrl, inCause, solvedWarmups, warmup } from "./hutter.js";
 import { nowSeconds } from "./http.js";
 import { CARD, card } from "./card.js";
 import { speed } from "../public/life/engine.js";
@@ -37,9 +37,10 @@ function savedText({ saved_multiplications: m, saved_additions: a }) {
   return m ? `${plural(m, "multiplication")} saved` : a ? `${plural(a, "addition")} saved` : "";
 }
 
-function badgeText({ records, ideas, credit_bytes, schemes, ships, saved_cells, plans, saved_metres, runs, warmups, ...saved }) {
+function badgeText({ records, ideas, paid_dead_ends: deadEnds, credit_bytes, schemes, ships, saved_cells, plans, saved_metres, runs, warmups, ...saved }) {
   if (records) return `${plural(records, "record")} · ${plural(credit_bytes, "byte")} saved`;
   if (ideas) return `${plural(ideas, "idea")} used · ${plural(credit_bytes, "byte")} saved`;
+  if (deadEnds) return `${plural(deadEnds, "dead end")} ruled out · ${plural(credit_bytes, "byte")} of credit`;
   if (schemes) return [plural(schemes, "matrix scheme"), savedText(saved)].filter(Boolean).join(" · ");
   if (ships) return `${plural(ships, "spaceship")} · ${plural(saved_cells, "cell")} saved`;
   if (plans) return `${plural(plans, "service plan")} · ${plural(saved_metres, "metre")} saved`;
@@ -63,12 +64,13 @@ function badgeSvg(text) {
 }
 
 // credit_bytes is what the boards show: the account's own entries without the shares of
-// idea authors, plus its shares as an idea author. saved_bytes is the whole of its entries.
+// idea authors and of the finders of dead ends, plus its own shares of both kinds. saved_bytes is the whole of its entries.
 async function achievements(env, githubIds) {
   const { results } = await env.DB.prepare(
     `SELECT a.github_id, a.handle, COALESCE(h.records, 0) AS records, COALESCE(h.saved_bytes, 0) AS saved_bytes,
-            COALESCE(h.credit_bytes, 0) + COALESCE(i.credit_bytes, 0) AS credit_bytes, COALESCE(i.ideas, 0) AS ideas,
+            COALESCE(h.credit_bytes, 0) + COALESCE(i.credit_bytes, 0) + COALESCE(k.credit_bytes, 0) AS credit_bytes, COALESCE(i.ideas, 0) AS ideas,
             COALESCE(i.credit_bytes, 0) AS idea_credit_bytes,
+            COALESCE(k.dead_ends, 0) AS paid_dead_ends, COALESCE(k.credit_bytes, 0) AS dead_end_credit_bytes,
             COALESCE(h.schemes, 0) AS schemes, COALESCE(h.saved_multiplications, 0) AS saved_multiplications,
             COALESCE(h.saved_additions, 0) AS saved_additions,
             COALESCE(h.ships, 0) AS ships, COALESCE(h.saved_cells, 0) AS saved_cells,
@@ -82,7 +84,7 @@ async function achievements(env, githubIds) {
                               SUM(r.saved_multiplications) AS saved_multiplications, SUM(r.saved_additions) AS saved_additions,
                               SUM(e.task_id NOT LIKE 'warmup-%' AND s.entry_id IS NOT NULL) AS ships, SUM(s.saved_cells) AS saved_cells,
                               SUM(e.task_id NOT LIKE 'warmup-%' AND p.entry_id IS NOT NULL) AS plans, SUM(p.saved_metres) AS saved_metres,
-                              SUM(e.credit_bytes) AS saved_bytes, SUM(e.credit_bytes - ${SHARE}) AS credit_bytes,
+                              SUM(e.credit_bytes) AS saved_bytes, SUM(e.credit_bytes - ${SHARE} - ${DEAD}) AS credit_bytes,
                               COUNT(DISTINCT CASE WHEN e.task_id LIKE 'warmup-%' THEN e.task_id END) AS warmups
                          FROM ${WITH_IDEA} LEFT JOIN scheme_results r ON r.entry_id = e.id
                               LEFT JOIN life_results s ON s.entry_id = e.id LEFT JOIN rounds_results p ON p.entry_id = e.id
@@ -93,6 +95,10 @@ async function achievements(env, githubIds) {
                         WHERE e.status = 'verified' AND u.share_percent > 0
                           AND u.github_id IN (SELECT value FROM json_each(?1))
                         GROUP BY u.github_id) i ON i.github_id = a.github_id
+            LEFT JOIN (SELECT d.github_id, COUNT(*) AS dead_ends, SUM(d.bytes) AS credit_bytes
+                         FROM dead_ends d JOIN hutter_entries e ON e.id = d.entry_id
+                        WHERE e.status = 'verified' AND d.github_id IN (SELECT value FROM json_each(?1))
+                        GROUP BY d.github_id) k ON k.github_id = a.github_id
       WHERE a.github_id IN (SELECT value FROM json_each(?1))`).bind(JSON.stringify(githubIds)).all();
   return results;
 }
@@ -121,7 +127,8 @@ export async function publishEntryBadges(env, entryId) {
   try {
     const { results } = await env.DB.prepare(
       `SELECT github_id FROM hutter_entries WHERE id = ?1
-        UNION SELECT github_id FROM hutter_idea_uses WHERE entry_id = ?1 AND share_percent > 0`).bind(entryId).all();
+        UNION SELECT github_id FROM hutter_idea_uses WHERE entry_id = ?1 AND share_percent > 0
+        UNION SELECT github_id FROM dead_ends WHERE entry_id = ?1`).bind(entryId).all();
     await publishBadges(env, results.map((r) => r.github_id));
   } catch (err) {
     console.error(JSON.stringify({ badges_of_entry: entryId, error: String(err?.message ?? err) }));
@@ -139,6 +146,8 @@ export async function refreshRecentBadges(env) {
     `SELECT github_id FROM hutter_entries WHERE status = 'verified' AND judged_at > ?1
       UNION SELECT u.github_id FROM hutter_idea_uses u JOIN hutter_entries e ON e.id = u.entry_id
              WHERE e.status = 'verified' AND e.judged_at > ?1 AND u.share_percent > 0
+      UNION SELECT d.github_id FROM dead_ends d JOIN hutter_entries e ON e.id = d.entry_id
+             WHERE e.status = 'verified' AND e.judged_at > ?1
       UNION SELECT github_id FROM leaderboard WHERE updated_at > ?1 LIMIT 200`,
   ).bind(nowSeconds() - BADGE_RETRY_SECONDS).all();
   await publishBadges(env, results.map((r) => r.github_id));
@@ -353,6 +362,12 @@ ${account.records > entries.length ? `    <p class="soft">The latest ${entries.l
     <p>${plural(account.ideas, "idea")} used by accepted entries of others. The author's share of their credit is ${plural(account.idea_credit_bytes, "byte")}.</p>
   </section>`);
   }
+  if (account.paid_dead_ends) {
+    parts.push(`  <section>
+    <h2>Dead ends</h2>
+    <p>${plural(account.paid_dead_ends, "dead end")} that this account ruled out came before an accepted entry of somebody else. The finder's share of that credit is ${plural(account.dead_end_credit_bytes, "byte")}.</p>
+  </section>`);
+  }
   if (account.schemes) {
     parts.push(`  <section>
     <h2>Matrix multiplication schemes</h2>
@@ -558,7 +573,8 @@ function gain(e) {
 async function acceptedEntry(env, id) {
   const e = await env.DB.prepare(
     `SELECT e.*, a.handle, t.copies, t.baseline_bytes, t.task_json, u.idea, u.github_id AS idea_by, i.handle AS idea_handle,
-            m.agent, m.model, ${SHARE} AS share, ct.cause, c.license,
+            m.agent, m.model, ${SHARE} AS share, ${DEAD} AS dead_share,
+            (SELECT COUNT(*) FROM dead_ends d WHERE d.entry_id = e.id) AS dead_ends, ct.cause, c.license,
             p.id AS previous_id, p.github_id AS previous_by, pa.handle AS previous_handle,
             (SELECT b.id FROM hutter_entries b WHERE b.task_id = e.task_id AND b.status = 'verified'
               ORDER BY b.queue_no DESC LIMIT 1) AS best_id
@@ -742,6 +758,8 @@ function bundleParts(env, e) {
       e.idea && row("Idea", `<a href="${escape(ideaUrl(env, e.idea))}" rel="nofollow noopener">#${e.idea}</a> by ${
         escape(person({ handle: e.idea_handle, github_id: e.idea_by }))}${
         e.share ? `, who gets ${plural(e.share, "byte")} of the credit` : ""}`),
+      e.dead_ends && row("Dead ends", `${plural(e.dead_ends, "route")} had been ruled out before this entry. Whoever found them shares ${
+        DEAD_END_PERCENT}% of the credit, ${plural(e.dead_share, "byte")}`),
     ],
     best: "Smallest so far",
     file: "Bundle",

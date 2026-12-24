@@ -54,6 +54,25 @@ export const inCause = (column) =>
 // The idea author's part of an entry's credit, rounded down; the submitter keeps the rest.
 // Needs `hutter_entries e LEFT JOIN hutter_idea_uses u`.
 export const SHARE = "COALESCE(e.credit_bytes * u.share_percent / 100, 0)";
+// What an entry gave to the finders of dead ends, in bytes. Needs `hutter_entries e`.
+export const DEAD_END_PERCENT = 5;
+export const DEAD = "COALESCE((SELECT SUM(d.bytes) FROM dead_ends d WHERE d.entry_id = e.id), 0)";
+// Pays the open dead ends of an entry's cause, in the transaction that accepts it: those of an earlier day
+// that somebody else found. Each is paid once, so a later record owes them nothing. The time must be
+// the verdict's own, or an entry accepted long ago could be made to pay.
+const payDeadEnds = (env, id, now) => [env.DB.prepare(
+  `UPDATE dead_ends SET entry_id = s.entry_id, bytes = s.bytes
+     FROM (SELECT e.id AS entry_id, d.id AS dead_end, e.credit_bytes * ${DEAD_END_PERCENT} / 100 / COUNT(*) OVER () AS bytes
+             FROM hutter_entries e JOIN dead_ends d
+               ON d.cause = COALESCE((SELECT ct.cause FROM cause_tasks ct WHERE ct.task_id = e.task_id), 'hutter')
+              AND d.entry_id IS NULL AND d.github_id <> e.github_id
+              AND d.day < strftime('%Y-%m-%d', e.judged_at, 'unixepoch')
+            WHERE e.id = ?1 AND e.status = 'verified' AND e.credit_bytes > 0 AND e.judged_at = ?2) AS s
+    WHERE dead_ends.id = s.dead_end AND dead_ends.entry_id IS NULL AND s.bytes > 0`).bind(id, now),
+  // Boards and record pages find people in accounts, as they do for the author of an idea.
+  env.DB.prepare(
+    `INSERT OR IGNORE INTO accounts (github_id, handle, created_at)
+     SELECT github_id, lower(handle), ?2 FROM dead_ends WHERE entry_id = ?1`).bind(id, now)];
 export const WITH_IDEA = "hutter_entries e LEFT JOIN hutter_idea_uses u ON u.entry_id = e.id";
 export const ideaUrl = (env, idea) => (idea ? `${env.GITHUB_WEB_URL}/${env.JUDGE_REPO}/issues/${idea}` : null);
 
@@ -461,7 +480,7 @@ export async function judgeVerdict({ request, env, ctx }) {
     throw new HttpError(400, "bad_request", "verdict must be exact or rejected");
   }
 
-  const row = (await env.DB.batch(updates)).at(-1).results[0]; // one transaction
+  const row = (await env.DB.batch([...updates, ...payDeadEnds(env, id, now)]))[updates.length - 1].results[0]; // one transaction
   if (!row) throw new HttpError(409, "not_next", "this entry is not the next one to judge");
   ctx.waitUntil(publishCauseOf(env, id));
   if (row.status === "verified") ctx.waitUntil(Promise.all([publishEntryBadges(env, id), publishUsesOf(env, id)]));
@@ -536,20 +555,22 @@ async function summary(env, slug) {
               CASE WHEN e.status = 'verified' THEN i.handle END AS idea_by,
               CASE WHEN e.status = 'verified' THEN m.agent END AS agent,
               CASE WHEN e.status = 'verified' THEN m.model END AS model,
-              ${SHARE} AS idea_credit_bytes
+              ${SHARE} AS idea_credit_bytes, ${DEAD} AS dead_end_credit_bytes
          FROM ${WITH_IDEA} JOIN accounts a ON a.github_id = e.github_id
               LEFT JOIN accounts i ON i.github_id = u.github_id
               LEFT JOIN hutter_entry_tools m ON m.entry_id = e.id
         WHERE e.judged_at IS NOT NULL AND NOT ${warmup("e.task_id")} AND ${inCause("e.task_id")}
         ORDER BY e.judged_at DESC, e.id DESC LIMIT 50`).bind(slug),
     env.DB.prepare(
-      `WITH v AS (SELECT e.*, u.idea, u.github_id AS idea_by, u.share_percent, ${SHARE} AS share,
+      `WITH v AS (SELECT e.*, u.idea, u.github_id AS idea_by, u.share_percent, ${SHARE} AS share, ${DEAD} AS dead,
                          ${warmup("e.task_id")} AS warmup
                     FROM ${WITH_IDEA} WHERE e.status = 'verified' AND ${inCause("e.task_id")}),
-            parts AS (SELECT github_id, credit_bytes - share AS credit, NOT warmup AS entry,
+            parts AS (SELECT github_id, credit_bytes - share - dead AS credit, NOT warmup AS entry,
                              CASE WHEN warmup THEN task_id END AS warmup_id, NULL AS idea, judged_at FROM v
                       UNION ALL
-                      SELECT idea_by, share, 0, NULL, idea, judged_at FROM v WHERE share_percent > 0)
+                      SELECT idea_by, share, 0, NULL, idea, judged_at FROM v WHERE share_percent > 0
+                      UNION ALL
+                      SELECT d.github_id, d.bytes, 0, NULL, NULL, v.judged_at FROM dead_ends d JOIN v ON v.id = d.entry_id)
        SELECT a.handle, SUM(p.credit) AS credit_bytes, SUM(p.entry) AS verified_entries,
               COUNT(DISTINCT p.warmup_id) AS warmups, COUNT(DISTINCT p.idea) AS ideas
          FROM parts p JOIN accounts a ON a.github_id = p.github_id GROUP BY p.github_id

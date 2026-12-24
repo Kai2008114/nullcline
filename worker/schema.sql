@@ -139,6 +139,22 @@ CREATE TABLE IF NOT EXISTS hutter_idea_uses (
 );
 CREATE INDEX IF NOT EXISTS idx_hutter_idea_uses_github_id ON hutter_idea_uses (github_id);
 
+-- A route that the project measured and ruled out (causes/*/notes.json). The rows come from
+-- seed_hutter.sql, which leaves out the dead ends of whoever checks them. The first entry with
+-- credit that is accepted in the cause on a later day pays each one once: DEAD_END_PERCENT of its
+-- credit, split evenly. hutter_entries.credit_bytes stays the whole credit, as with ideas.
+CREATE TABLE IF NOT EXISTS dead_ends (
+  id        TEXT PRIMARY KEY,     -- first 16 hex digits of sha256("cause\ntitle")
+  cause     TEXT NOT NULL,
+  github_id INTEGER NOT NULL,     -- who found it; needs no account here
+  handle    TEXT NOT NULL,
+  day       TEXT NOT NULL,        -- YYYY-MM-DD, UTC
+  entry_id  INTEGER REFERENCES hutter_entries (id), -- the entry that paid it; NULL until then
+  bytes     INTEGER CHECK (bytes > 0)
+);
+CREATE INDEX IF NOT EXISTS idx_dead_ends_entry_id ON dead_ends (entry_id);
+CREATE INDEX IF NOT EXISTS idx_dead_ends_github_id ON dead_ends (github_id);
+
 -- What the submitter says made the entry. Nobody checks it, so pages must call it
 -- self-reported, and it never touches credit. A row exists only if something was stated.
 CREATE TABLE IF NOT EXISTS hutter_entry_tools (

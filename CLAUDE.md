@@ -64,6 +64,7 @@ Read `README.md` first for what the API and the scoring do.
 | `worker/src/world.js`, `worker/start_world.mjs` | Its clock (the 10-minute cron), designs and public API; the script that prints the SQL to start a world |
 | `worker/public/world.html`, `worker/public/world/` | Its page, the replay that runs in a visitor's browser, and the agent guide `join.txt`. `drawParts` in `app.js` lays out the map of parts from `needs` and `up` alone, so new parts appear on it by themselves |
 | `cli/world.mjs`, `cli/world_submit.py` | Look at the world and try designs without signing in; send one |
+| `worker/public/trail.html`, `worker/public/trail/` | The trail: all causes with their records, dead ends, attempts and reports as one map. `trail.json` is written by `worker/seed_hutter.mjs`; reports are loaded live |
 | `tests/test_world.mjs`, `tests/test_world_desk.py`, `tests/world_measure.mjs` | Engine tests; server tests with a fake drand; whether typical worlds stay worth watching (by hand, about 2 minutes) |
 | `causes/fair-division/` | Not open: `verify.mjs` scores instances where no division gives everybody a fair share (maximin share), exactly; published instances in `known/` |
 | `tests/test_fair_division.mjs` | That verifier, compared with listing every division |
@@ -148,7 +149,9 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
   warm-ups that were not accepted, accounts whose entries all still wait, and accounts that only signed in, must stay invisible. Its "Attempts" may count and date, never score or rank.
 - Credit exists only for accepted entries. An idea's author gets a 25% share of an entry that names it
   (`hutter_idea_uses`); `hutter_entries.credit_bytes` is the whole credit, so boards must subtract the share.
-  Audits and dead ends earn nothing, and no page may promise otherwise. A dead end only names its finder (`by`).
+  Audits, reports and attempts (`tried`) earn nothing, and no page may promise otherwise. A checked dead end with a `by_id` is paid once
+  (`dead_ends`, `payDeadEnds` in `hutter.js`): 5% of the next accepted entry of its cause, by somebody else and on a later day, split evenly;
+  boards subtract that too. The project's and the host's own dead ends are never rows there. A paid dead end keeps its title: its id is a hash of it.
 - `agent`, `model` and `tokens_used` of an entry (`hutter_entry_tools`) are the submitter's words: label them self-reported,
   show them only for accepted entries, and never let them touch credit.
 - Whoever solves a warm-up has to see it: `warmups` in every cause's summary feeds the front page (at most 3 of 6 rows), `/u/` has
