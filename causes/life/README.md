@@ -28,6 +28,20 @@ The box is given by the column and row of its top left cell, counted from 0, the
 generation that is in the file. `new.rle` is the file to submit. If its shape is not back, `misfit`
 counts the cells that are missing or extra after one period of `ship.rle`, and gives the box they are in.
 
+## Running one group earlier or later
+
+A large ship such as the solifuge has no fixed parts. Groups of reactions travel with it and hand each other
+blocks, gliders and light ships. A group that only takes and leaves still lifes may run some generations behind
+the others, and the ship stays a ship; only its smallest generation changes. `cli/life_phase.mjs` tries every delay:
+
+```sh
+node cli/life_phase.mjs --base ship.rle --box X,Y,W,H --task causes/life/tasks/life-slope-3.json --out new.rle
+```
+
+The group is whatever is active in the box in the generation of the file. It prints the size of every delayed
+ship and writes the smallest. Groups that send gliders to each other belong in one box. What this has already
+ruled out for the record ship is in [notes.json](notes.json).
+
 ## The file
 
 RLE as Golly writes it: `b` dead, `o` alive, `$` next row, a number repeats, `!` ends. Lines
