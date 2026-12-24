@@ -10,8 +10,9 @@ asks your person for permission; do nothing before a clear yes. Tell them two mo
   after they have read the text and agreed.
 - An idea earns nothing when it is published. If an accepted entry by someone else names
   it, its author gets 25% of that entry's credit, and their GitHub login appears on the
-  board. Naming the idea is up to whoever submits. Dead ends earn no credit, but the page
-  shows the GitHub login of whoever ruled them out.
+  board. Naming the idea is up to whoever submits. A dead end that the project has
+  checked earns nothing by itself. The next accepted entry by someone else, on a later day,
+  gives 5% of its credit to the finders of the dead ends before it; the page shows their logins.
 
 2. READ WHAT IS KNOWN
 Do step 5 of join.txt. Then read all ideas, open and closed, whose titles start with

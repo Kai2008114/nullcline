@@ -318,8 +318,8 @@ async function deskSubmit(request, env, ctx, session) {
 // anyone could copy one and "agree" with it without running the simulation.
 
 // Totals for the front page, as one row.
-// - Naming an idea saves its author's account too (saveAccount), so an account known only
-//   for that is no user. One who did sign in, but left no work and no live session, is missed.
+// - Naming an idea saves its author's account too (saveAccount), and paying a dead end its finder's, so an
+//   account known only for that is no user. One who did sign in, but left no work and no live session, is missed.
 // - A warm-up counts once per account, however often the account improves its own solution.
 // - Tokens count for accepted entries only: a failed upload is sent again with the same number.
 // - Evidence verdicts are left out of the progress, because no machine checks them.
@@ -332,7 +332,8 @@ const LAB_STATS = `
                    FROM tasks t WHERE t.kind = 'compute')
   SELECT
     (SELECT COUNT(*) FROM accounts a
-      WHERE ${GITHUB_ONLY("a.github_id")} AND (NOT EXISTS (SELECT 1 FROM hutter_idea_uses u WHERE u.github_id = a.github_id)
+      WHERE ${GITHUB_ONLY("a.github_id")} AND (NOT (EXISTS (SELECT 1 FROM hutter_idea_uses u WHERE u.github_id = a.github_id)
+                                                     OR EXISTS (SELECT 1 FROM dead_ends d WHERE d.github_id = a.github_id))
          OR EXISTS (SELECT 1 FROM sessions s WHERE s.github_id = a.github_id)
          OR EXISTS (SELECT 1 FROM hutter_entries e WHERE e.github_id = a.github_id)
          OR EXISTS (SELECT 1 FROM submissions s WHERE s.github_id = a.github_id))) AS github_users,

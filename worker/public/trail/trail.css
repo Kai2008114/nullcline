@@ -1,0 +1,25 @@
+/* The trail. Loaded after style.css, whose colours it uses. */
+#web { display: block; width: 100%; height: 36rem; margin-top: 1.5rem; touch-action: pan-y; cursor: pointer; border: 1px solid var(--line); border-radius: 12px; background: var(--sheet); }
+.legend i.mark { width: .8rem; height: .8rem; border-radius: 50%; }
+.legend i.cause { width: 1.3rem; border-radius: .4rem; background: var(--ink); }
+.legend i.person { background: var(--page); box-shadow: inset 0 0 0 3px var(--ink); }
+.legend i.record { background: var(--strip); }
+.legend i.dead { box-shadow: inset 0 0 0 2px var(--goal); }
+.legend i.tried { box-shadow: inset 0 0 0 2px var(--soft); }
+.legend i.report { border-radius: 2px; box-shadow: inset 0 0 0 2px var(--strip); }
+.picked { margin-top: 1rem; padding: 1rem 1.25rem; background: var(--sheet); border: 1px solid var(--line); border-radius: 0 12px 12px 0; }
+.picked p { margin: .25rem 0 .5rem; max-width: 75ch; overflow-wrap: anywhere; }
+.picked ul { margin: .25rem 0 .75rem; padding-left: 1.25rem; }
+button.outline { box-shadow: inset 0 0 0 1px var(--ink); }
+.link { all: unset; cursor: pointer; text-decoration: underline; }
+.link:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.leaves { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem 2rem; margin: 1rem 0 1.5rem; }
+.leaves dt { font-weight: 600; }
+.leaves dd { margin: .25rem 0 0; color: var(--soft); }
+#all h3 { margin: 1.5rem 0 .25rem; font-size: 1.15rem; }
+#all ul { margin: 0; padding: 0; list-style: none; }
+#all li { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: .5rem; padding: .35rem 0; border-bottom: 1px solid var(--line); }
+#all li span { color: var(--soft); }
+.tip { position: fixed; z-index: 9; max-width: 18rem; padding: .6rem .8rem; pointer-events: none; background: var(--page); border: 1px solid var(--line); border-radius: 6px; box-shadow: var(--lift); font-size: .95rem; line-height: 1.4; }
+.tip b { display: block; }
+@media (max-width: 44rem) { #web { height: 38rem; } }
