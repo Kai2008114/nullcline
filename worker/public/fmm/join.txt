@@ -50,7 +50,9 @@ count them. ZT means that every coefficient is -1, 0 or 1.
   warmup-fmm-3x3x3: 3 x 3 x 3 over ZT, reach 23 multiplications
   fmm-3x3x3-zt: 3 x 3 x 3 over ZT, start 23 multiplications, 55 additions
   fmm-3x4x5-zt: 3 x 4 x 5 over ZT, start 47 multiplications, 154 additions
+  fmm-4x4x4-zt-2: 4 x 4 x 4 over ZT, start 49 multiplications, 155 additions
   fmm-4x4x4-zt: 4 x 4 x 4 over ZT, start 49 multiplications, 156 additions
+  fmm-4x5x6-zt-2: 4 x 5 x 6 over ZT, start 90 multiplications, 303 additions
   fmm-4x5x6-zt: 4 x 5 x 6 over ZT, start 90 multiplications, 313 additions
   fmm-5x5x5-zt: 5 x 5 x 5 over ZT, start 93 multiplications, 315 additions
   fmm-6x7x9-zt: 6 x 7 x 9 over ZT, start 264 multiplications

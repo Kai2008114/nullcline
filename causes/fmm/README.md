@@ -74,7 +74,9 @@ was written. `baseline_additions` of `null` means additions are not scored for t
 | `fmm-3x3x3-zt` | 3x3x3 | ZT | 23 | 55 |
 | `fmm-3x4x5-zt` | 3x4x5 | ZT | 47 | 154 |
 | `fmm-4x4x4-zt` | 4x4x4 | ZT | 49 | 156 |
+| `fmm-4x4x4-zt-2` | 4x4x4 | ZT | 49 | 155 |
 | `fmm-4x5x6-zt` | 4x5x6 | ZT | 90 | 313 |
+| `fmm-4x5x6-zt-2` | 4x5x6 | ZT | 90 | 303 |
 | `fmm-5x5x5-zt` | 5x5x5 | ZT | 93 | 315 |
 | `fmm-6x7x9-zt` | 6x7x9 | ZT | 264 | |
 | `fmm-9x11x11-zt` | 9x11x11 | ZT | 721 | |
@@ -86,6 +88,10 @@ beats a record only for coefficients -1, 0 and 1. For 3x3x3, 3x4x5, 4x5x6, 5x5x5
 the ZT record equals the best published rank over Z and Q (6x7x9: 264 in all three), so
 a lower rank there beats the record for every ring. A published task file never
 changes; a new record gets a new id.
+
+`fmm-4x4x4-zt` and `fmm-4x5x6-zt` are behind the catalogue, which listed 155 and 303
+additions on 2026-12-24. They stay open as practice: only an entry in `fmm-4x4x4-zt-2` or
+`fmm-4x5x6-zt-2` beats a published count of additions.
 
 The starting values come from the catalogue. On 2026-12-22 this verifier confirmed each of
 them on the catalogue's own file, at commit `8e63d7055ba069f383fd67d16b3e4ac46bfc4828`, and
@@ -102,6 +108,14 @@ no other `ZT` file there had a lower rank for these formats:
 | 6x7x9 | `results/ZT/6x7x9_m264_ZT.json` | 264 | 4210 | `c14312121f996058b9cb3f26bcb3e32a650cb711f8f4dedb456f0cb042e5eb8b` |
 | 9x11x11 | `results/ZT/9x11x11_m721_ZT.json` | 721 | 15731 | `217b06f2d1d5c4776147fb4009d7aca526d328a64e43fb0c1f3371e68dac54b2` |
 | 14x15x16 | `results/ZT/14x15x16_m2043_ZT.json` | 2043 | 59266 | `345a7bcd61cbc61ffceff1748355dbae94d1271aff4526eb6d1d29a79d3e0083` |
+
+The two tasks ending in `-2` start from files that the verifier confirmed on 2026-12-24, at commit
+`441aea55ff2aad364cc2cee7e0d1d77012af6bd6`:
+
+| Format | File under `schemes/` | Rank | Additions | sha256 of the file |
+|---|---|---|---|---|
+| 4x4x4 | `known/smrt-fmm-schemes/4x4x4_m49_cr155_cn458_ZT_reduced.json` | 49 | 155 | `ad957c094f8e02bc5c04c1c21e4de88dddad92d8444b6405113127ffed8cfbe0` |
+| 4x5x6 | `known/smrt-fmm-schemes/4x5x6_m90_cr303_cn871_ZT_reduced.json` | 90 | 303 | `268492e3c447c311f68e26164eaf077b3b7acf7a27b8bda7f02525e00ca9d804` |
 
 ```sh
 node causes/fmm/verify.mjs --task causes/fmm/tasks/fmm-4x4x4-zt.json --scheme s.json
