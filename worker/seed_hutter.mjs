@@ -132,11 +132,13 @@ ${s.text.map((t) => `        <p>${escape(t)}</p>`).join("\n")}
 
 // What did not work, as cards. Dead ends are ruled out; what was only tried may work in another setup.
 // public/lab.js adds the reports of contributors, with the same classes, and the filters. Record pages
-// link to the two ids.
-const lesson = (r, dead, id) => `      <li class="lesson ${dead ? "dead" : "none"}" data-kind="${dead ? "ruled out" : "no gain"}" data-date="${r.date}"${
-  r.by_id ? ` data-by="${r.by_id}" data-login="${r.by}"` : ""}${id ? ` id="${id}"` : ""}><details>
+// link to the two ids. The author's letter keeps the place of the picture that lab.js puts there. data-face tells
+// an older lab.js, which browsers keep for five minutes after a deploy, to add none under "More".
+const lesson = (r, dead, id) => `      <li class="lesson ${dead ? "dead" : "none"}" data-kind="${dead ? "ruled out" : "no gain"}" data-date="${r.date}"${r.by ? " data-face" : ""}${
+  r.by_id ? ` data-by="${r.by_id}" data-login="${r.by}"` : ""}${id ? ` id="${id}"` : ""}>${
+  r.by ? `<p class="author"><a class="who-face" href="https://github.com/${r.by}" rel="nofollow noopener" title="@${r.by}"><span class="avatar" aria-hidden="true">${r.by[0].toUpperCase()}</span><span>@${r.by}</span></a></p>` : ""}<details>
         <summary><span class="pill">${dead ? "Ruled out" : "No gain"}</span><h3>${escape(r.title)}</h3><span class="says">${escape(r.text)}</span></summary>
-        <p class="soft">${r.by ? `<a href="https://github.com/${r.by}" rel="nofollow noopener">@${r.by}</a> \u00b7 ` : ""}<time datetime="${r.date}">${r.date}</time>${
+        <p class="soft"><time datetime="${r.date}">${r.date}</time>${
   r.source ? ` \u00b7 <a href="${escape(r.source)}" rel="nofollow noopener">Source</a>` : ""}</p>
       </details></li>`;
 const newest = (list) => list.toSorted((a, b) => b.date.localeCompare(a.date));

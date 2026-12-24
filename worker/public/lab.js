@@ -174,13 +174,9 @@ function lessonList() {
     at: Date.parse(li.dataset.date) / 1000, github_id: Number(li.dataset.by) || null, handle: li.dataset.login ?? null,
     text: li.querySelector("h3").textContent, href: `#${li.closest("section").id}` }));
   let kind = null, known = "", shown = "";
-  const addFaces = () => {
-    for (const li of list.querySelectorAll(".lesson:not([data-face])")) {
-      li.dataset.face = "";
-      const by = li.querySelector("details > p:last-child a[href*='github.com/']"), id = Number(li.dataset.by);
-      if (by && id) by.prepend(avatar({ github_id: id, handle: by.textContent.replace("@", "") }, 24));
-    }
-  };
+  for (const li of list.querySelectorAll(".lesson[data-by]")) {
+    li.querySelector(".author .avatar")?.replaceWith(avatar({ github_id: Number(li.dataset.by), handle: li.dataset.login }, 24));
+  }
   const draw = () => {
     const cards = [...list.querySelectorAll(".lesson")];
     for (const li of cards) li.hidden = Boolean(kind) && li.dataset.kind !== kind;
@@ -199,7 +195,6 @@ function lessonList() {
     const cut = !list.classList.contains("all") && cards.at(-1) && getComputedStyle(cards.at(-1)).display === "none";
     all.hidden = !cut;
     all.textContent = `Show all ${bytes(cards.length)}`;
-    addFaces();
   };
   const showAll = () => { list.classList.add("all"); draw(); };
   all.addEventListener("click", () => {
