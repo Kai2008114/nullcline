@@ -1895,6 +1895,8 @@ class SubmitClient(unittest.TestCase):
         self.assertIn("That can take ten minutes.", out)
         # The one that was asked for just before the upload takes it too.
         self.assertIn("has been asked", self.wait((0, self.pending(judge_seen_at=9000, judge_called_at=9980)), (9, {"status": "verified"}))[0])
+        # So does one that was asked for in the second in which the last one ended.
+        self.assertIn("has been asked", self.wait((0, self.pending(judge_seen_at=10000, judge_called_at=10000)), (9, {"status": "verified"}))[0])
         # A judge that looked while the file was still on its way has not taken it, and is no longer running.
         self.assertIn("has not been asked", self.wait((0, self.pending(judge_seen_at=10001)), (9, {"status": "verified"}))[0])
 

@@ -68,7 +68,8 @@ def running(w):
     """Whether a judge is at work. It has to be recent, because one that dies sends nothing."""
     seen, called = w["judge_seen_at"] or 0, w["judge_called_at"] or 0
     # The Desk forgets the call once that judge has found the queue empty, so a call before `seen` means that it still works.
-    return w["now"] - seen <= CHECK_SECONDS and bool(w["taken"] or (w["ahead"] and seen >= w["created_at"]) or 0 < called <= seen)
+    # In the same second it is a new call, just after a judge ended: no machine starts that fast.
+    return w["now"] - seen <= CHECK_SECONDS and bool(w["taken"] or (w["ahead"] and seen >= w["created_at"]) or 0 < called < seen)
 
 
 def progress(w):
@@ -77,9 +78,9 @@ def progress(w):
     place = "yours is next" if not ahead else "1 entry is ahead of yours" if ahead == 1 else "%d entries are ahead of yours" % ahead
     if running(w):
         return "The judge has taken your entry and is checking it." if w["taken"] else "The judge is running; %s." % place
-    if called > seen and called >= w["created_at"] - WAKE_SECONDS:
+    if called >= seen and called >= w["created_at"] - WAKE_SECONDS:
         return "In the queue; %s. The judge has been asked to start, which usually takes less than a minute." % place
-    if w["taken"] or 0 < called <= seen:
+    if w["taken"] or 0 < called < seen:
         return "In the queue; %s. The judge stopped before it was done. It starts again by itself, which can take ten minutes." % place
     return "In the queue; %s. The judge has not been asked to start yet. That can take ten minutes." % place
 
