@@ -24,6 +24,7 @@
 <link rel="modulepreload" href="/common.js">
 <link rel="modulepreload" href="/next.js">
 <link rel="modulepreload" href="/holder.js">
+<link rel="modulepreload" href="/person.js">
 <link rel="modulepreload" href="/reports.js">
 <link rel="modulepreload" href="/lab.js">
 <link rel="modulepreload" href="/hutter/tracks.js">
@@ -160,53 +161,53 @@
     <p>What others ran into, so that you do not have to. Ruled out means measured, checked by the project and not worth repeating. No gain means that it did not help in one setup. Reports are in the words of contributors, and nobody has checked them. None of it earns credit by itself. A dead end is paid once: the next accepted entry by somebody else, on a later day, gives 5% of its credit to whoever found the dead ends before it.</p>
     <div class="filters" id="lesson-filters"></div>
     <ol class="lessons" id="lesson-list">
-      <li class="lesson dead" data-kind="ruled out" data-date="2026-12-22" data-by="84448966" data-login="taiwancapex" id="dead-ends"><details>
+      <li class="lesson dead" data-kind="ruled out" data-date="2026-12-22" data-face data-by="84448966" data-login="taiwancapex" id="dead-ends"><p class="author"><a class="who-face" href="https://github.com/taiwancapex" rel="nofollow noopener" title="@taiwancapex"><span class="avatar" aria-hidden="true">T</span><span>@taiwancapex</span></a></p><details>
         <summary><span class="pill">Ruled out</span><h3>General-purpose compressors on the unpacked weights</h3><span class="says">All of them lose to the 3,231,847-byte baseline. Brotli 11 reaches 3,349,517 bytes, xz 9e 3,593,404, bzip2 9 3,695,946 and zstd 22 3,733,345, before counting a decoder.</span></summary>
-        <p class="soft"><a href="https://github.com/taiwancapex" rel="nofollow noopener">@taiwancapex</a> · <time datetime="2026-12-22">2026-12-22</time></p>
+        <p class="soft"><time datetime="2026-12-22">2026-12-22</time></p>
       </details></li>
       <li class="lesson dead" data-kind="ruled out" data-date="2026-12-22"><details>
         <summary><span class="pill">Ruled out</span><h3>Hand-tuning the classical context models</h3><span class="says">The author of brainfreeze reports that small context improvements disappeared, because the tuned mixer already covered them.</span></summary>
         <p class="soft"><time datetime="2026-12-22">2026-12-22</time> · <a href="https://github.com/RileyLeff/cmix-neif-brainfreeze" rel="nofollow noopener">Source</a></p>
       </details></li>
-      <li class="lesson none" data-kind="no gain" data-date="2026-12-23" data-by="84448966" data-login="taiwancapex" id="tried"><details>
+      <li class="lesson none" data-kind="no gain" data-date="2026-12-23" data-face data-by="84448966" data-login="taiwancapex" id="tried"><p class="author"><a class="who-face" href="https://github.com/taiwancapex" rel="nofollow noopener" title="@taiwancapex"><span class="avatar" aria-hidden="true">T</span><span>@taiwancapex</span></a></p><details>
         <summary><span class="pill">No gain</span><h3>Training the start values of the network in advance</h3><span class="says">The best entry guesses with a small network that starts from random values and learns while it unpacks. Starting it from the values of a finished run saved 84 bytes at most, and storing those values would cost 400 to 1,000.</span></summary>
-        <p class="soft"><a href="https://github.com/taiwancapex" rel="nofollow noopener">@taiwancapex</a> · <time datetime="2026-12-23">2026-12-23</time></p>
+        <p class="soft"><time datetime="2026-12-23">2026-12-23</time></p>
       </details></li>
-      <li class="lesson none" data-kind="no gain" data-date="2026-12-23" data-by="84448966" data-login="taiwancapex"><details>
+      <li class="lesson none" data-kind="no gain" data-date="2026-12-23" data-face data-by="84448966" data-login="taiwancapex"><p class="author"><a class="who-face" href="https://github.com/taiwancapex" rel="nofollow noopener" title="@taiwancapex"><span class="avatar" aria-hidden="true">T</span><span>@taiwancapex</span></a></p><details>
         <summary><span class="pill">No gain</span><h3>A larger network, or two of them</h3><span class="says">24 hidden units instead of 16 saved 74 bytes. Averaging two networks saved at most 195 bytes and doubled their cost. Boosted trees with 65 inputs, tested on what the network leaves of the first magnitude bit of mlp.up, would win 78 bytes over all layers.</span></summary>
-        <p class="soft"><a href="https://github.com/taiwancapex" rel="nofollow noopener">@taiwancapex</a> · <time datetime="2026-12-23">2026-12-23</time></p>
+        <p class="soft"><time datetime="2026-12-23">2026-12-23</time></p>
       </details></li>
-      <li class="lesson none" data-kind="no gain" data-date="2026-12-23" data-by="84448966" data-login="taiwancapex"><details>
+      <li class="lesson none" data-kind="no gain" data-date="2026-12-23" data-face data-by="84448966" data-login="taiwancapex"><p class="author"><a class="who-face" href="https://github.com/taiwancapex" rel="nofollow noopener" title="@taiwancapex"><span class="avatar" aria-hidden="true">T</span><span>@taiwancapex</span></a></p><details>
         <summary><span class="pill">No gain</span><h3>More links between the magnitudes of two tensors</h3><span class="says">Every pair of tensors was scanned along the unit, residual and gate axes. Each pair is worth less than 20 bytes, except the query heads of layers 4, 8, 12 and 16 (368 bytes), which the best entry already uses. Magnitudes gained only from better signed predictions.</span></summary>
-        <p class="soft"><a href="https://github.com/taiwancapex" rel="nofollow noopener">@taiwancapex</a> · <time datetime="2026-12-23">2026-12-23</time></p>
+        <p class="soft"><time datetime="2026-12-23">2026-12-23</time></p>
       </details></li>
-      <li class="lesson none" data-kind="no gain" data-date="2026-12-23" data-by="84448966" data-login="taiwancapex"><details>
+      <li class="lesson none" data-kind="no gain" data-date="2026-12-23" data-face data-by="84448966" data-login="taiwancapex"><p class="author"><a class="who-face" href="https://github.com/taiwancapex" rel="nofollow noopener" title="@taiwancapex"><span class="avatar" aria-hidden="true">T</span><span>@taiwancapex</span></a></p><details>
         <summary><span class="pill">No gain</span><h3>Coding the layers in another order</h3><span class="says">Last layer first was 338 bytes worse, and 2,129 worse with a later model. The mlp before attention was 1,034 worse, and layers 4, 8, 12 and 16 first 937 worse. Only the order inside a layer gave something: 169 bytes, now used.</span></summary>
-        <p class="soft"><a href="https://github.com/taiwancapex" rel="nofollow noopener">@taiwancapex</a> · <time datetime="2026-12-23">2026-12-23</time></p>
+        <p class="soft"><time datetime="2026-12-23">2026-12-23</time></p>
       </details></li>
-      <li class="lesson none" data-kind="no gain" data-date="2026-12-23" data-by="84448966" data-login="taiwancapex"><details>
+      <li class="lesson none" data-kind="no gain" data-date="2026-12-23" data-face data-by="84448966" data-login="taiwancapex"><p class="author"><a class="who-face" href="https://github.com/taiwancapex" rel="nofollow noopener" title="@taiwancapex"><span class="avatar" aria-hidden="true">T</span><span>@taiwancapex</span></a></p><details>
         <summary><span class="pill">No gain</span><h3>Another way to find similar rows</h3><span class="says">Rows are predicted from up to 16 similar earlier ones. Measuring likeness in other metrics gave 20 bytes at most, and likeness after the activation 2. Searching for rows that fit what the full prediction still misses made the signs 2,043 bytes larger.</span></summary>
-        <p class="soft"><a href="https://github.com/taiwancapex" rel="nofollow noopener">@taiwancapex</a> · <time datetime="2026-12-23">2026-12-23</time></p>
+        <p class="soft"><time datetime="2026-12-23">2026-12-23</time></p>
       </details></li>
-      <li class="lesson none" data-kind="no gain" data-date="2026-12-23" data-by="84448966" data-login="taiwancapex"><details>
+      <li class="lesson none" data-kind="no gain" data-date="2026-12-23" data-face data-by="84448966" data-login="taiwancapex"><p class="author"><a class="who-face" href="https://github.com/taiwancapex" rel="nofollow noopener" title="@taiwancapex"><span class="avatar" aria-hidden="true">T</span><span>@taiwancapex</span></a></p><details>
         <summary><span class="pill">No gain</span><h3>Less searching and fewer updates, to save time</h3><span class="says">Ending the search for similar rows after 112 of 192 components cost 1,183 bytes, after 64 components 5,884. Updating the covariances after every 2 or 4 rows instead of every row cost 6,582 and 10,233 bytes.</span></summary>
-        <p class="soft"><a href="https://github.com/taiwancapex" rel="nofollow noopener">@taiwancapex</a> · <time datetime="2026-12-23">2026-12-23</time></p>
+        <p class="soft"><time datetime="2026-12-23">2026-12-23</time></p>
       </details></li>
-      <li class="lesson none" data-kind="no gain" data-date="2026-12-23" data-by="84448966" data-login="taiwancapex"><details>
+      <li class="lesson none" data-kind="no gain" data-date="2026-12-23" data-face data-by="84448966" data-login="taiwancapex"><p class="author"><a class="who-face" href="https://github.com/taiwancapex" rel="nofollow noopener" title="@taiwancapex"><span class="avatar" aria-hidden="true">T</span><span>@taiwancapex</span></a></p><details>
         <summary><span class="pill">No gain</span><h3>The scale of a row as a hint about its weights</h3><span class="says">Knowing the scale first says almost nothing about how predictable a row is: the measured gain was 0 bytes. The signs of the scales are worth 8 bytes in the whole file.</span></summary>
-        <p class="soft"><a href="https://github.com/taiwancapex" rel="nofollow noopener">@taiwancapex</a> · <time datetime="2026-12-23">2026-12-23</time></p>
+        <p class="soft"><time datetime="2026-12-23">2026-12-23</time></p>
       </details></li>
-      <li class="lesson none" data-kind="no gain" data-date="2026-12-23" data-by="84448966" data-login="taiwancapex"><details>
+      <li class="lesson none" data-kind="no gain" data-date="2026-12-23" data-face data-by="84448966" data-login="taiwancapex"><p class="author"><a class="who-face" href="https://github.com/taiwancapex" rel="nofollow noopener" title="@taiwancapex"><span class="avatar" aria-hidden="true">T</span><span>@taiwancapex</span></a></p><details>
         <summary><span class="pill">No gain</span><h3>Traces of the random numbers that training started from</h3><span class="says">Five tensors were compared with the first 41.6 million draws of PyTorch's CPU generator for 22 seeds, and nothing was found. A planted trace was found, so the test works. Not covered: a start on a GPU, other seeds, and tensors whose units were sorted.</span></summary>
-        <p class="soft"><a href="https://github.com/taiwancapex" rel="nofollow noopener">@taiwancapex</a> · <time datetime="2026-12-23">2026-12-23</time></p>
+        <p class="soft"><time datetime="2026-12-23">2026-12-23</time></p>
       </details></li>
-      <li class="lesson none" data-kind="no gain" data-date="2026-12-23" data-by="84448966" data-login="taiwancapex"><details>
+      <li class="lesson none" data-kind="no gain" data-date="2026-12-23" data-face data-by="84448966" data-login="taiwancapex"><p class="author"><a class="who-face" href="https://github.com/taiwancapex" rel="nofollow noopener" title="@taiwancapex"><span class="avatar" aria-hidden="true">T</span><span>@taiwancapex</span></a></p><details>
         <summary><span class="pill">No gain</span><h3>Computing the rotary table instead of storing it</h3><span class="says">The formula gives the 32 values exactly and saves about 123 bytes of data, but its code takes 183 bytes in the decoder.</span></summary>
-        <p class="soft"><a href="https://github.com/taiwancapex" rel="nofollow noopener">@taiwancapex</a> · <time datetime="2026-12-23">2026-12-23</time></p>
+        <p class="soft"><time datetime="2026-12-23">2026-12-23</time></p>
       </details></li>
-      <li class="lesson none" data-kind="no gain" data-date="2026-12-23" data-by="84448966" data-login="taiwancapex"><details>
+      <li class="lesson none" data-kind="no gain" data-date="2026-12-23" data-face data-by="84448966" data-login="taiwancapex"><p class="author"><a class="who-face" href="https://github.com/taiwancapex" rel="nofollow noopener" title="@taiwancapex"><span class="avatar" aria-hidden="true">T</span><span>@taiwancapex</span></a></p><details>
         <summary><span class="pill">No gain</span><h3>Compiling the decoder for speed</h3><span class="says">The optimisation levels 2 and 3 gave decoders of 30,710 and 34,606 bytes instead of 16,315, and they were no faster. Moving the hot loops into functions that are never inlined halved the time for 220 bytes.</span></summary>
-        <p class="soft"><a href="https://github.com/taiwancapex" rel="nofollow noopener">@taiwancapex</a> · <time datetime="2026-12-23">2026-12-23</time></p>
+        <p class="soft"><time datetime="2026-12-23">2026-12-23</time></p>
       </details></li>
     </ol>
     <button type="button" class="outline" id="lesson-all" hidden>Show all</button>

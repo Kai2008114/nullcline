@@ -1971,7 +1971,7 @@ class Generator(unittest.TestCase):
         page = out["demo.html"]
         self.assertIn('<a href="/entry/7">Up &lt;1&gt;</a>', page)
         self.assertRegex(page, r'<li class="lesson dead" [^>]*id="dead-ends">')
-        self.assertRegex(page, r'<li class="lesson none" [^>]*data-by="7" data-login="h" id="tried">')
+        self.assertRegex(page, r'<li class="lesson none" [^>]*data-by="7" data-login="h" id="tried"><p class="author"><a [^>]*href="https://github.com/h"')
         self.assertIn('New best by <a href="https://github.com/h"', page)
         self.assertLess(page.index("No &amp; no"), page.index("Too slow"))
         self.assertNotIn("No &amp; no", page.split('id="progress"')[1])  # what worked is a list of its own
