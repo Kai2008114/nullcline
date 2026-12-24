@@ -24,6 +24,11 @@ export default {
   "b9de45ff89487df85f81ab2c8fcd863cc47d53d278cebaff754c3845ba8bfa8a": [
     "The first accepted entry for this file that is not from the host's account. It changes three constants of the third step and nothing else: how fast one of the two predictions forgets, how sharply the two are weighed against each other, and how fast the guess of plus or minus learns. The data shrank by 212 bytes against the third step, and the program kept its size.",
     "It does not contain the change of the fourth step. Whether the two add up is open."
+  ],
+  "88df640fde6f73ede3564c192d4d85dc4b8109f4eebbac2f63cfd19f93a57b14": [
+    "The starting file writes every weight with 4 bits, and sets the step of each group of 128 weights by its largest weight. This entry picks the step that changes the layer's output least, which often cuts off the few largest weights. With that, three groups in four get by with 3 bits.",
+    "Each group has 2, 3 or 4 bits. Starting from 4 everywhere, the cheapest groups go down one step at a time until the error reaches the bound: 18,170 of 24,576 groups end at 3 bits, 34 at 2. The data shrank from 1,622,016 to 1,330,208 bytes, the unpacking program from 470 to 413.",
+    "Steps and bits were fitted to both public sets of inputs, so on other text the error is somewhat higher than the 0.02099 measured here. It was not measured on a third set."
   ]
 };
 
@@ -142,6 +147,12 @@ export const attempts = {
       "kind": "Tried",
       "cause": "life",
       "title": "Another known cleanup for the block trail",
+      "date": "2026-12-24"
+    },
+    {
+      "kind": "Tried",
+      "cause": "quantize",
+      "title": "Groups with 2 bits next to 3 and 4",
       "date": "2026-12-24"
     }
   ]
