@@ -299,7 +299,8 @@ CREATE TABLE IF NOT EXISTS hutter_judge (
   last_seen_at INTEGER NOT NULL
 );
 
--- When the Desk last asked GitHub to start the judge, so a burst of uploads asks once.
+-- When the Desk last asked GitHub to start the judge, so a burst of uploads asks once. 0 once a judge has found
+-- the queue empty, because it ends then and the next upload needs another one.
 CREATE TABLE IF NOT EXISTS hutter_wake (
   id           INTEGER PRIMARY KEY CHECK (id = 1),
   last_sent_at INTEGER NOT NULL

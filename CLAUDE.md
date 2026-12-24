@@ -43,7 +43,8 @@ Read `README.md` first for what the API and the scoring do.
 | `worker/src/working.js`, `cli/checkin.py` | Check-ins: `/desk/working`, `/api/working`. One row for each account and cause, gone two hours after the last sign |
 | `worker/public/flow.js` | The live phase portrait near the end of the front page: real model, both nullclines, pauses when off the screen |
 | `worker/DEPLOY.md`, `worker/set_judge_token.mjs` | First deploy, checks, rollback; creates the judge secret |
-| `cli/hutter_submit.py` | Verifies a bundle locally and uploads it |
+| `cli/hutter_submit.py` | Verifies a bundle locally, uploads it and waits for the verdict; `SubmitClient` in `tests/test_hutter_desk.py` tests the wait |
+| `causes/reasons.json` | What each reject code means and what to do next, for that script and `/u/<github_id>`. A new code needs a line there; a test checks |
 | `cli/overnight.py`, `worker/public/hutter/overnight.txt` | Clock and guide of an unattended run: 30 minutes or 5 rounds, no uploads |
 | `causes/fmm/` | Cause of the kind `scheme`: `verify.mjs` checks matrix multiplication schemes exactly (rank, additions), `run-verify.mjs` runs it for the judge under a time and memory limit; tasks and spec in its README |
 | `worker/src/schemes.js` | Scoring and public results of schemes. Upload, queue, limits and judge routes are those of `hutter.js` |
@@ -147,6 +148,7 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
   Cells of spaceships live in `life_results` and metres of plans in `rounds_results` in the same way.
 - A pending Hutter entry may show its handle, task and time, never its size, hash or source: a
   copy could be credited first. Warm-up solutions (`warmup-*` ids) are never published.
+- `waiting` in `/desk/hutter/entry` (entries ahead, taken or not, judge last seen and called) is for the submitter alone; no page or public copy may show it.
 - Record pages and badges address accounts by `github_id`, never by handle, and never add simulation runs to
   compression records. `credit_bytes` is already multiplied by `copies`.
 - `/u/<github_id>` exists once the judge has decided an entry of the account for a main task, accepted or not, because the page of the cause lists it too. Entries for
@@ -233,6 +235,7 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
   HTTP/1.0 closes them, which surfaces as a confusing `github_error`.
 - On Windows the suite kills `wrangler` with `taskkill /T /F` and retries deleting its
   temporary directory, because the database file is released late.
+- Verdicts take under 50 seconds (16 entries, 2026-12-24). Two took 9 minutes: they came within `WAKE_SECONDS` of a start whose judge had already ended. So `/judge/hutter/next` sets `hutter_wake` to 0 when the queue is empty; keep that in the transaction that looks at the queue.
 - To see the pages, start `desk` from `.claude/launch.json` after loading the three SQL files.
 - `playwright` is not used here. Tests talk to the Worker over plain HTTP.
 

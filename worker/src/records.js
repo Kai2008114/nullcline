@@ -9,6 +9,7 @@ import { CARD, card } from "./card.js";
 import { speed } from "../public/life/engine.js";
 import { ROUNDS_MIN_GAIN } from "./rounds.js";
 import notes, { attempts, hosts } from "./notes.js";
+import reasons from "../../causes/reasons.json";
 import { reportWithLinks, reportsBy, reportsUsedBy } from "./reports.js";
 
 const SITE = "https://nullcline.taiwancapex.com";
@@ -252,7 +253,12 @@ const MAX_TRIES = 200, TRIES_LISTED = 10;
 const OUTCOME = {
   verified: ["hit", (t) => `Accepted: <a href="/entry/${t.id}">entry ${t.id}</a>`, () => "accepted"],
   superseded: ["miss", () => "Correct, but no new best", () => "correct, no new best"],
-  rejected: ["miss", (t) => `Rejected: ${escape(t.reason ?? "no reason given")}`, () => "rejected"],
+  rejected: ["miss", (t) => {
+    // The same words as the submit script prints. A code without words is shown as it is.
+    if (!Object.hasOwn(reasons, t.reason ?? "")) return `Rejected: ${escape(t.reason ?? "no reason given")}`;
+    const [what, next] = reasons[t.reason];
+    return `Rejected (<code>${escape(t.reason)}</code>). ${escape(what)} <span class="soft">${escape(next)}</span>`;
+  }, () => "rejected"],
   pending: ["wait", () => "Waiting for the judge", () => "waiting for the judge"],
 };
 function attemptsPart(tries) {

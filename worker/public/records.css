@@ -31,6 +31,7 @@
 .tries .hit { fill: var(--strip); }
 .tries .wait { stroke: var(--soft); stroke-dasharray: 3 2; }
 .record .attempts td:nth-child(3) { white-space: normal; }
+.record .attempts td:nth-child(2) { white-space: nowrap; }
 .record .share { display: flex; flex-wrap: wrap; gap: .75rem; margin: 0 0 1rem; }
 .record .overtook { font-weight: 600; }
 .record .card-picture { display: block; width: 100%; max-width: 37.5rem; height: auto; border-radius: 0 12px 12px 0; }
@@ -42,6 +43,10 @@
   .record th[scope="row"] { width: 8rem; }
   .record .entries:not(.warmups) :is(th, td):nth-child(4) { display: none; } /* the entry page has the file size */
   .record .warmups :is(th, td):nth-child(3) { display: none; }
+  /* The outcome may be two sentences long, so it gets a line of its own. */
+  .record .attempts tr { display: grid; grid-template-columns: 1fr auto; }
+  .record .attempts :is(th, td):not(:nth-child(3)) { border: 0; padding-bottom: 0; }
+  .record .attempts :is(th, td):nth-child(3) { grid-column: 1 / -1; padding-top: .1rem; }
   .record :is(.warmups, .hosted) td:first-child { white-space: normal; overflow-wrap: break-word; }
   .record :is(.warmups, .hosted) :is(th, td):not(:last-child) { padding-right: .75rem; }
 }

@@ -125,7 +125,7 @@ checked for a match (403).
 | `GET /api/summary` | Totals, progress, latest 30 submissions, top 50 contributors, and in `lab` the front page's totals: users, sign-in sessions, self-reported tokens, verified work (cached 30 s) |
 | `GET /api/phase-map?scenario=` | Verified parameter points and their phase; for open ones only how many results arrived (cached 30 s) |
 | `POST /desk/hutter/submit?task=&decoder_bytes=&sha256=&source_url=` | Body: decoder, then blob. The decoder has at most 1 MiB. At most 3 open entries and 20 uploads a day per account. For a scheme task the body is the scheme's file, at most 16 MiB (64 KiB for a warm-up), and `decoder_bytes` is left out. The same goes for a spaceship: one RLE file of at most 128 KiB (16 KiB for a warm-up), and for a plan of rounds: one JSON file of at most 256 KiB (16 KiB) |
-| `GET /desk/hutter/entry?id=` | State of your own entry; once verified, also `profile_url` and `badge_markdown` |
+| `GET /desk/hutter/entry?id=` | State of your own entry. While it is `pending`, `waiting` says how many entries are `ahead`, whether the judge has `taken` it, and when the judge was last seen and called. A `reason` is explained in `causes/reasons.json`. Once verified, also `profile_url` and `badge_markdown` |
 | `GET /api/hutter` | Tasks with the current best, judged entries, credit (cached 30 s) |
 | `GET /api/hutter/bundle?entry=` | A verified bundle, scheme, spaceship or plan |
 | `GET /api/cause?slug=` | The same as `/api/hutter` for a hosted cause. `cause.kind` is `bundle`, `scheme`, `life` or `rounds` (cached 30 s) |

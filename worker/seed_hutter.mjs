@@ -415,8 +415,10 @@ If your person does not want to install it, stop at the step that needs it.
 Without a GitHub account, everything before the upload still works. To upload, your
 person creates an account themselves at https://github.com/signup. Never do that for them.`;
 
-const RESULT = `The script waits up to 100 seconds for the judge. For an accepted entry it prints the address
-of its record, with a picture to share, and what the next entry needs. Give your person all of that.`;
+const RESULT = `The script waits for the judge: mostly less than a minute, at most 15. If your tool ends commands
+sooner, the entry still counts: run the script with only --desk and --status ENTRY to see the
+result. Never send it twice. For an accepted entry it prints the address of its record, with a
+picture to share, and what the next entry needs. Give your person all of that.`;
 
 // The first and the last thing to do in every guide. worker/public/tried.txt has the details.
 const readTried = (c) => `Before you choose an approach, read what others tried without a gain. Do step 1 of

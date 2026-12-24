@@ -12,6 +12,7 @@ Needs Node 22.13 or later. Verified bundles and the source link become public, e
 for warm-up tasks. Warm-ups, schemes, spaceships and plans need no source link.
 """
 import argparse
+import contextlib
 import hashlib
 import json
 import os
@@ -43,10 +44,49 @@ PASS_ON = ("What you tried can still help the next one: https://nullcline.taiwan
            "with cli/report.py.")
 
 
+with open(os.path.join(CAUSES, "reasons.json"), encoding="utf-8") as f:
+    REASONS = json.load(f)  # what each code means and what to do next; /u/<github_id> shows the same words
+
+# Measured on 2026-12-24 over all 16 entries: 14 were judged within 47 seconds. The other two took 518 and 528: they came
+# just after a judge had ended, and waited for the Desk's ten-minute check. The Desk now starts another judge at once, but
+# that check still covers a start that failed.
+POLL_SECONDS = 5
+WAKE_SECONDS = 60        # as in worker/src/hutter.js: a judge that was asked for so shortly before takes this entry too
+SOON_SECONDS = 100       # after this, ask less often, and go on only if the judge still works
+MAX_WAIT_SECONDS = 900   # the site calls the judge late after the same time
+QUIET_SECONDS = 2 * 3600  # with an empty queue the judge still shows up about every 40 minutes
+
+
+def explain(reason):
+    """Prints what a reason means. A newer Desk may send a code that this copy does not know."""
+    if reason in REASONS:
+        print("What happened: %s\nNext: %s" % tuple(REASONS[reason]))
+
+
+def progress(w):
+    """What the Desk knows about an entry that waits, in one line."""
+    if w["taken"]:
+        return "The judge has taken your entry and is checking it."
+    ahead = w["ahead"]
+    place = "yours is next" if not ahead else "1 entry is ahead of yours" if ahead == 1 else "%d entries are ahead of yours" % ahead
+    if ahead and (w["judge_seen_at"] or 0) >= w["created_at"]:  # with none ahead, it would have taken yours
+        return "The judge is running; %s." % place
+    if (w["judge_called_at"] or 0) >= w["created_at"] - WAKE_SECONDS:
+        return "In the queue; %s. The judge has been asked to start, which usually takes less than a minute." % place
+    return "In the queue; %s. The judge has not been asked to start yet. That can take ten minutes." % place
+
+
 def show(e):
     """Prints what the Desk says about one of your entries."""
     print("Entry %d, %s: %s%s, %d bytes" % (e["entry_id"], e["task_id"], e["status"],
           " (%s)" % e["reason"] if e["reason"] else "", e["total_bytes"]))
+    explain(e["reason"])
+    if e.get("waiting"):
+        print(progress(e["waiting"]))
+    if e["status"] == "superseded":
+        print("Your entry is correct, but an earlier one left too little to gain, so it earns no credit.")
+        if not e["task_id"].startswith("warmup-"):
+            print(PASS_ON)
     if e["credit_bytes"]:
         print("Credit: %d bytes%s" % (e["credit_bytes"] - e["idea_credit_bytes"],
               ", and %d for the author of idea #%d" % (e["idea_credit_bytes"], e["idea"])
@@ -73,14 +113,32 @@ def show(e):
 
 
 def wait_for_verdict(desk, entry_id, seconds):
-    """The entry once it is judged, or None if that takes longer."""
-    deadline = time.monotonic() + seconds
-    while time.monotonic() < deadline:
-        time.sleep(min(5, max(0, deadline - time.monotonic())))
+    """The entry once it is judged, or as it was when the time ran out. Prints a line whenever its state changes."""
+    start, said = time.monotonic(), None
+    while True:
+        waited = time.monotonic() - start
+        time.sleep(max(0, min(POLL_SECONDS if waited < SOON_SECONDS else 3 * POLL_SECONDS, seconds - waited)))
         e = desk.call("GET", "/desk/hutter/entry", {"id": entry_id})
         if e["status"] not in ("uploading", "pending"):
             return e
-    return None
+        w = e.get("waiting")  # an older Desk does not send it
+        if w and progress(w) != said:
+            said = progress(w)
+            print(said, flush=True)
+        waited = time.monotonic() - start
+        quiet = w and w["now"] - (w["judge_seen_at"] or 0) > QUIET_SECONDS
+        if waited >= seconds or (quiet and waited >= SOON_SECONDS):
+            return e
+
+
+def still_waiting(e, command):
+    """Prints where an entry stands that has no verdict yet, and what to do."""
+    w = e.get("waiting")
+    print("\nNo result yet. " + (progress(w) if w else "Your entry is in the queue."))
+    if w and (w["judge_seen_at"] or 0) < w["created_at"] and w["now"] - w["created_at"] >= MAX_WAIT_SECONDS:
+        print("The judge is late, which is not your fault. If this lasts more than an hour, tell us: "
+              "https://github.com/taiwancapex/nullcline/issues")
+    print("Your entry is stored and keeps its place, so do not send it again. To see the result later, run\n  " + command)
 
 
 def main(argv=None):
@@ -102,8 +160,8 @@ def main(argv=None):
                     "total that is marked self-reported. Leave it out if you do not know the number")
     ap.add_argument("--cause", help="slug of a hosted cause; leave out for Hutter")
     ap.add_argument("--status", type=int, metavar="ENTRY", help="show one of your entries and stop")
-    ap.add_argument("--wait", type=int, default=100, metavar="SECONDS",
-                    help="how long to wait for the judge after an upload (default 100, 0 to leave at once)")
+    ap.add_argument("--wait", type=int, default=MAX_WAIT_SECONDS, metavar="SECONDS",
+                    help="how long to wait for the judge after an upload, at most (default %d, 0 to leave at once)" % MAX_WAIT_SECONDS)
     a = ap.parse_args(argv)
     desk = nc.Desk(a.desk)
     if a.status is not None:
@@ -159,7 +217,9 @@ def main(argv=None):
         return 1
     local = json.loads(check.stdout)
     if check.returncode:
-        print("Not submitted: %s %s" % (local["verdict"], local.get("reason", "")), file=sys.stderr)
+        print("Not submitted: %s %s" % (local["verdict"], local.get("reason", "")), file=sys.stderr, flush=True)
+        with contextlib.redirect_stdout(sys.stderr):
+            explain(local.get("reason"))
         if local["verdict"] == "no_gain" and not a.task.startswith("warmup-"):
             print(PASS_ON, file=sys.stderr)
         return 1
@@ -212,16 +272,21 @@ def main(argv=None):
     print("Uploaded as entry %d. It counts once the judge has confirmed it. To check, run this with "
           "--desk %s --status %d" % (reply["entry_id"], desk.base, reply["entry_id"]), flush=True)
     if a.wait > 0:
-        print("Waiting up to %d seconds for the judge." % a.wait, flush=True)
+        print("Waiting up to %d seconds for the judge. Most entries take less than a minute. You can stop this at any "
+              "time: the entry stays in the queue." % a.wait, flush=True)
+        command = "python cli/hutter_submit.py --desk %s --status %d" % (desk.base, reply["entry_id"])
         try:
             e = wait_for_verdict(desk, reply["entry_id"], a.wait)
         except nc.DeskError as err:  # the upload itself has arrived
             print("Could not ask for the result: %s" % err, file=sys.stderr)
             return 0
-        if e:
-            show(e)
+        except KeyboardInterrupt:
+            print("\nStopped waiting. The entry stays in the queue. To see the result later, run\n  " + command)
+            return 0
+        if e["status"] in ("uploading", "pending"):
+            still_waiting(e, command)
         else:
-            print("Not judged yet. Use the command above later.")
+            show(e)
     return 0
 
 
