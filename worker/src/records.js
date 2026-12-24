@@ -238,6 +238,35 @@ const usedBy = (r) => [r.used_by_entries && plural(r.used_by_entries, "entry", "
 
 // GET /u/<github_id>; /u/<login> and /u/@<login> redirect there. A login of digits only
 // needs the @. An account with neither accepted work nor a report has no page.
+// Every try of an account as a dot, oldest on the left, and the latest ones in words. A try earns nothing by itself.
+const MAX_TRIES = 200, TRIES_LISTED = 10;
+const OUTCOME = {
+  verified: ["hit", (t) => `Accepted: <a href="/entry/${t.id}">entry ${t.id}</a>`, () => "accepted"],
+  superseded: ["miss", () => "Correct, but no new best", () => "correct, no new best"],
+  rejected: ["miss", (t) => `Rejected: ${escape(t.reason ?? "no reason given")}`, () => "rejected"],
+  pending: ["wait", () => "Waiting for the judge", () => "waiting for the judge"],
+};
+function attemptsPart(tries) {
+  const count = (status) => tries.filter((t) => t.status === status).length;
+  const said = [`${bytes(count("verified"))} accepted`, count("superseded") && `${bytes(count("superseded"))} correct without a new best`,
+    count("rejected") && `${bytes(count("rejected"))} rejected`, count("pending") && `${bytes(count("pending"))} waiting for the judge`].filter(Boolean).join(", ");
+  const old = [...tries].reverse(), gap = 600 / (old.length + 1), r = Math.min(6, gap / 2.6).toFixed(1);
+  const dots = old.map((t, i) => `<circle class="${OUTCOME[t.status][0]}" cx="${((i + 1) * gap).toFixed(1)}" cy="12" r="${r}"><title>${escape(t.task_id)}, ${day(t.at)}: ${OUTCOME[t.status][2]()}</title></circle>`);
+  const place = (t) => (t.cause ? `/${escape(t.cause)}#steps` : "/hutter#chart");
+  return `  <section>
+    <h2>Attempts</h2>
+    <p>${tries.length === MAX_TRIES ? `The latest ${MAX_TRIES} entries` : plural(tries.length, "entry", "entries")} sent for main tasks: ${said}. Only an accepted entry earns credit. The others show that the work was done.</p>
+    <svg class="tries" viewBox="0 0 600 24" role="img" aria-label="${plural(tries.length, "entry", "entries")} in the order sent: ${said}"><line class="axis" x1="0" x2="600" y1="12" y2="12"/>${dots.join("")}</svg>
+    <p class="soft">Oldest on the left. A filled dot was accepted, an open one was not, and a dashed one waits for the judge.</p>
+    <div class="scroll"><table class="entries attempts">
+      <thead><tr><th>Task</th><th>Date</th><th>Outcome</th></tr></thead>
+      <tbody>
+${tries.slice(0, TRIES_LISTED).map((t) => `      <tr><td><a href="${place(t)}">${escape(t.task_id)}</a></td><td>${day(t.at)}</td><td>${OUTCOME[t.status][1](t)}</td></tr>`).join("\n")}
+      </tbody>
+    </table></div>
+${tries.length > TRIES_LISTED ? `    <p class="soft">The latest ${TRIES_LISTED} of ${bytes(tries.length)}.</p>\n` : ""}  </section>`;
+}
+
 export async function profilePage({ url, env }) {
   const path = url.pathname;
   const key = path.slice("/u/".length);
@@ -252,8 +281,14 @@ export async function profilePage({ url, env }) {
   const [account] = await achievements(env, [id]);
   const hosted = Object.hasOwn(hosts, id) ? hosts[id] : [];
   const reports = account ? await reportsBy(env, id) : [];
+  // Every entry for a main task, newest first. The page of its cause lists it with the same outcome; warm-ups stay out, as there.
+  const tries = account ? (await env.DB.prepare(
+    `SELECT e.id, e.task_id, e.status, e.reason, COALESCE(e.judged_at, e.created_at) AS at, ct.cause
+       FROM hutter_entries e LEFT JOIN cause_tasks ct ON ct.task_id = e.task_id
+      WHERE e.github_id = ?1 AND e.task_id NOT LIKE 'warmup-%' AND e.status IN ('pending', 'verified', 'superseded', 'rejected')
+      ORDER BY e.id DESC LIMIT ${MAX_TRIES}`).bind(id).all()).results : [];
   const checked = account && (badgeText(account) || account.reviews);
-  if (!account || !(checked || hosted.length || reports.length)) return none();
+  if (!account || !(checked || hosted.length || reports.length || tries.length)) return none();
   // Only now, or the redirect would tell who has signed in.
   if (String(id) !== key) {
     return new Response(null, { status: 302, headers: { location: `/u/${id}`, "cache-control": "no-store" } });
@@ -298,6 +333,7 @@ export async function profilePage({ url, env }) {
 ${tiles.map(([name, n, note]) => `    <div><dt>${name}</dt><dd>${bytes(n)}</dd><dd class="soft">${note}</dd></div>`).join("\n")}
   </dl>`);
   }
+  if (tries.length) parts.push(attemptsPart(tries));
   if (account.records) {
     parts.push(`  <section>
     <h2>Algorithmic improvements</h2>
@@ -423,8 +459,9 @@ ${tried.map((t) => `      <tr><td><a href="/${t.cause}#${t.kind === "Tried" ? "t
   // What the page is about: checked work, else the causes it hosts, else reports.
   const [about, lead] = checked ? [`${text ?? plural(account.reviews, "literature review")}, checked by Nullcline.`, "Work that Nullcline has checked and accepted."]
     : hosted.length ? [`${plural(hosted.length, "cause")} hosted on Nullcline.`, "Problems this account has opened for everybody."]
-      : [`${plural(reports.length, "report")} on what did not help, for the next one to start from.`,
-        "What this account tried and passed on. No entry of it has been accepted yet."];
+      : reports.length ? [`${plural(reports.length, "report")} on what did not help, for the next one to start from.`,
+        "What this account tried and passed on. No entry of it has been accepted yet."]
+        : [`${plural(tries.length, "entry", "entries")} sent to the judge of Nullcline.`, "Entries this account has sent. None has been accepted yet."];
   return page(who, about, `/u/${account.github_id}`,
     `  <h1>${escape(who)}</h1>
   <p class="lead">${lead}</p>

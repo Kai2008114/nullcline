@@ -175,6 +175,11 @@ dd { margin: 0; }
   details[open]::details-content { block-size: auto; }
   /* What is still loading breathes for ten seconds, then keeps still: an offline page must not move for ever */
   .wait, .skeleton i, .lead .blank { animation: glow 1.25s ease-in-out 8; }
+  /* The line of a task's best is drawn from its start once it is on the screen, and the entries follow */
+  .best .enters .path { stroke-dasharray: 1; stroke-dashoffset: 1; }
+  .best .enters circle { opacity: 0; }
+  .best .seen .path { stroke-dashoffset: 0; transition: stroke-dashoffset 1.2s cubic-bezier(.4, 0, .2, 1); }
+  .best .seen circle { opacity: 1; transition: opacity .3s 1s; }
   @view-transition { navigation: auto; }
   header { view-transition-name: header; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: .18s; }
@@ -416,6 +421,10 @@ summary { cursor: pointer; padding: .4rem 0; }
 .chart .cross { stroke: var(--ink); stroke-dasharray: 3 3; }
 .chart .on { fill: var(--ink); }
 .chart output { display: block; min-height: 1.6em; color: var(--ink); }
+.best { min-height: 1.6em; }
+.best figure { margin: 0 0 1.5rem; }
+.best figcaption { margin-top: .5rem; }
+.best a:is(:hover, :focus-visible) circle { fill: var(--ink); }
 footer { margin-top: 5rem; padding-bottom: 3rem; color: var(--soft); }
 footer p { max-width: 75ch; }
 .feedback { max-width: 40rem; margin: 1.5rem 0 0; }

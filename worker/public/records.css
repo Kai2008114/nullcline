@@ -25,6 +25,12 @@
 .bar .was { fill: var(--strip); opacity: .45; }
 .bar .now { fill: var(--strip); }
 .bar .gone { fill: none; stroke: var(--goal); stroke-width: 2; }
+.record .tries { width: 100%; height: auto; margin: 1rem 0 .5rem; overflow: visible; }
+.tries .axis { stroke: var(--line); }
+.tries circle { fill: var(--page); stroke: var(--strip); stroke-width: 2; }
+.tries .hit { fill: var(--strip); }
+.tries .wait { stroke: var(--soft); stroke-dasharray: 3 2; }
+.record .attempts td:nth-child(3) { white-space: normal; }
 .record .share { display: flex; flex-wrap: wrap; gap: .75rem; margin: 0 0 1rem; }
 .record .overtook { font-weight: 600; }
 .record .card-picture { display: block; width: 100%; max-width: 37.5rem; height: auto; border-radius: 0 12px 12px 0; }

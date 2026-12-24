@@ -52,7 +52,7 @@ export const lifeOf = (env, id) => env.DB.prepare(
 // The public numbers of a cause whose tasks take spaceships. As in hutter.js, a pending entry
 // shows its handle, task and time, and an entry that was not accepted never shows its size.
 export async function lifeSummary(env, slug) {
-  const [tasks, entries, leaderboard, queue, judge] = await env.DB.batch([
+  const [tasks, entries, leaderboard, history, queue, judge] = await env.DB.batch([
     env.DB.prepare(
       `SELECT t.task_json, ${warmup("t.id")} AS warmup, COALESCE(r.cells, s.baseline_cells) AS best_cells,
               CASE WHEN NOT ${warmup("t.id")} THEN r.entry_id END AS best_entry_id,
@@ -85,12 +85,19 @@ export async function lifeSummary(env, slug) {
          FROM hutter_entries e JOIN life_results r ON r.entry_id = e.id JOIN accounts a ON a.github_id = e.github_id
         WHERE e.status = 'verified' AND ${inCause("e.task_id")} GROUP BY e.github_id
         ORDER BY 2 DESC, warmups DESC, MIN(e.judged_at), a.handle LIMIT 50`).bind(slug),
+    // Every accepted entry was the best of its task when it was checked: the steps of the picture, oldest first.
+    env.DB.prepare(
+      `SELECT * FROM (SELECT e.id AS entry_id, e.task_id, a.handle, e.judged_at, r.cells
+         FROM hutter_entries e JOIN life_results r ON r.entry_id = e.id JOIN accounts a ON a.github_id = e.github_id
+        WHERE e.status = 'verified' AND NOT ${warmup("e.task_id")} AND ${inCause("e.task_id")}
+        ORDER BY e.queue_no DESC LIMIT 500) ORDER BY entry_id`).bind(slug),
     ...queueQueries(env, slug),
   ]);
   return {
     tasks: tasks.results.map(({ task_json, warmup: w, ...row }) => ({ ...JSON.parse(task_json), ...row, warmup: w === 1 })),
     entries: entries.results,
     leaderboard: leaderboard.results,
+    history: history.results,
     queue: queue.results,
     judge_seen_at: judge.results[0]?.last_seen_at ?? null,
   };

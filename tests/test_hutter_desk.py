@@ -311,8 +311,14 @@ class HutterDesk(HutterBase, unittest.TestCase):
             self.assertEqual((status, final), (200, "/u/1"), path)
         self.assertIn('href="/entry/%d"' % first, html)
         self.assertIn("/badge/1.svg)](https://nullcline.taiwancapex.com/u/1)", html)
-        # No accepted work, no page and no hint that the account exists.
-        for path in ("/u/2", "/u/bob", "/u/@bob", "/u/999", "/u/nobody", "/u/", "/u/a%3Cb"):
+        # Entries that were not accepted are listed on the page of their cause, so their account has a page for what it tried.
+        status, final, html = self.page("/u/bob")
+        self.assertEqual((status, final), (200, "/u/2"))
+        for text in ("<h2>Attempts</h2>", "0 accepted", "None has been accepted yet.", "Only an accepted entry earns credit."):
+            self.assertIn(text, html)
+        self.assertNotIn('<circle class="hit"', html)
+        # No entry, no page and no hint that the account exists.
+        for path in ("/u/999", "/u/nobody", "/u/", "/u/a%3Cb"):
             self.assertEqual(self.page(path)[:2], (404, path))
             conn = http.client.HTTPConnection("127.0.0.1", int(self.base.rsplit(":", 1)[1]), timeout=30)
             conn.request("GET", path)
@@ -1020,6 +1026,10 @@ class SchemeDesk(HutterBase, unittest.TestCase):
         self.assertEqual((got["status"], got["reason"], "rank" in got), ("rejected", "not_a_product", False))
 
         after = self.cause()
+        # The picture of a task's best: every accepted entry of a main task, oldest first, with the number it draws.
+        self.assertEqual([h["entry_id"] for h in after["history"]],
+                         sorted(e["entry_id"] for e in after["entries"] if e["status"] == "verified"))
+        self.assertTrue(all(h["rank"] and h["handle"] and h["judged_at"] for h in after["history"]))
         task = next(t for t in after["tasks"] if t["id"] == "scheme-222")
         self.assertEqual((task["best_rank"], task["best_additions"], task["best_entry_id"], task["pending"], task["solvers"]),
                          (7, 15, fewer, 0, 2))
@@ -1242,6 +1252,10 @@ class LifeDesk(HutterBase, unittest.TestCase):
         self.assertEqual(self.entry("alice", first)["credit_bytes"], 0)
 
         after = self.cause()
+        # The picture of a task's best: every accepted entry of a main task, oldest first, with the number it draws.
+        self.assertEqual([h["entry_id"] for h in after["history"]],
+                         sorted(e["entry_id"] for e in after["entries"] if e["status"] == "verified"))
+        self.assertTrue(all(h["cells"] and h["handle"] and h["judged_at"] for h in after["history"]))
         task = next(t for t in after["tasks"] if t["id"] == "life-test")
         self.assertEqual((task["best_cells"], task["best_entry_id"], task["pending"], task["solvers"]), (20, smaller, 0, 2))
         self.assertEqual(after["leaderboard"], [
@@ -1268,7 +1282,8 @@ class LifeDesk(HutterBase, unittest.TestCase):
         carol = e2e.HANDLES.index("carol") + 1
         self.assertEqual(self.badge(carol), "Nullcline: 1 spaceship \u00b7 8 cells saved")
         page = self.page("/u/1")[2]
-        for text in ("In total they save %d bytes" % saved, "In total they save 12 cells", 'href="/entry/%d"' % first, 'href="/entry/%d"' % bundle):
+        for text in ("In total they save %d bytes" % saved, "In total they save 12 cells", 'href="/entry/%d"' % first, 'href="/entry/%d"' % bundle,
+                     "<h2>Attempts</h2>", '<circle class="hit"', 'Accepted: <a href="/entry/%d">' % first):
             self.assertIn(text, page)
         self.assertNotIn("byte", self.page("/u/%d" % carol)[2].split("<main", 1)[1])
 
@@ -1433,6 +1448,10 @@ class RoundsDesk(HutterBase, unittest.TestCase):
         self.assertIn("at most", self.entry("carol", second)["next"])
 
         after = self.cause()
+        # The picture of a task's best: every accepted entry of a main task, oldest first, with the number it draws.
+        self.assertEqual([h["entry_id"] for h in after["history"]],
+                         sorted(e["entry_id"] for e in after["entries"] if e["status"] == "verified"))
+        self.assertTrue(all(h["metres"] and h["handle"] and h["judged_at"] for h in after["history"]))
         task = next(t for t in after["tasks"] if t["id"] == "rounds-test")
         self.assertEqual((task["best_metres"], task["best_entry_id"], task["pending"], task["solvers"]), (near, second, 0, 2))
         self.assertEqual({r["handle"]: r["saved_metres"] for r in after["leaderboard"]}, {"alice": 2000000 - long, "carol": long - near})

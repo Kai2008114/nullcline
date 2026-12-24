@@ -67,7 +67,7 @@ export const schemeOf = (env, id) => env.DB.prepare(
 // The public numbers of a cause whose tasks take schemes. As in hutter.js, a pending entry
 // shows its handle, task and time, and an entry that was not accepted never shows its score.
 export async function schemeSummary(env, slug) {
-  const [tasks, entries, leaderboard, queue, judge] = await env.DB.batch([
+  const [tasks, entries, leaderboard, history, queue, judge] = await env.DB.batch([
     env.DB.prepare(
       `SELECT t.task_json, ${warmup("t.id")} AS warmup, COALESCE(r.rank, s.baseline_rank) AS best_rank,
               CASE WHEN s.baseline_additions IS NOT NULL
@@ -102,12 +102,19 @@ export async function schemeSummary(env, slug) {
          FROM hutter_entries e JOIN scheme_results r ON r.entry_id = e.id JOIN accounts a ON a.github_id = e.github_id
         WHERE e.status = 'verified' AND ${inCause("e.task_id")} GROUP BY e.github_id
         ORDER BY 2 DESC, 3 DESC, warmups DESC, MIN(e.judged_at), a.handle LIMIT 50`).bind(slug),
+    // Every accepted entry was the best of its task when it was checked: the steps of the picture, oldest first.
+    env.DB.prepare(
+      `SELECT * FROM (SELECT e.id AS entry_id, e.task_id, a.handle, e.judged_at, r.rank, r.additions
+         FROM hutter_entries e JOIN scheme_results r ON r.entry_id = e.id JOIN accounts a ON a.github_id = e.github_id
+        WHERE e.status = 'verified' AND NOT ${warmup("e.task_id")} AND ${inCause("e.task_id")}
+        ORDER BY e.queue_no DESC LIMIT 500) ORDER BY entry_id`).bind(slug),
     ...queueQueries(env, slug),
   ]);
   return {
     tasks: tasks.results.map(({ task_json, warmup: w, ...row }) => ({ ...JSON.parse(task_json), ...row, warmup: w === 1 })),
     entries: entries.results,
     leaderboard: leaderboard.results,
+    history: history.results,
     queue: queue.results,
     judge_seen_at: judge.results[0]?.last_seen_at ?? null,
   };

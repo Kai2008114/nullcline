@@ -23,6 +23,7 @@ Read `README.md` first for what the API and the scoring do.
 | `CONTRIBUTING.md` | How to propose a problem, what is accepted, who decides. The name and logos are outside MIT: "License and name" in `README.md` |
 | `causes/README.md`, `worker/public/cause.js` | Hosted causes: a folder with `cause.json` and tasks; they share the `hutter_*` tables and judge |
 | `worker/figures.mjs`, `worker/public/climate/bits.js` | The picture on a hosted cause's page. `bits.json` was measured by both encoders with a counter added; the counter is not in the repository |
+| `worker/public/steps.js` | "Best over time" on a hosted cause's page: one line of steps per task, from `history` in its summary. Hutter's own chart is in `hutter/app.js` |
 | `worker/src/records.js`, `worker/public/records.css` | `/u/<github_id>`, `/entry/<id>` and the SVG badges, which are written to the public bucket |
 | `worker/src/card.js`, `worker/card_font.py` | `/entry/<id>.png`, the picture of a link to a record: a PNG drawn by hand, with letters from `card-font.bin`, which the script writes from the site's fonts |
 | `worker/public/holder.js` | Who holds the record of a page's main task, and timeline entries for records that `notes.json` does not describe yet |
@@ -141,6 +142,8 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
   copy could be credited first. Warm-up solutions (`warmup-*` ids) are never published.
 - Record pages and badges address accounts by `github_id`, never by handle, and never add simulation runs to
   compression records. `credit_bytes` is already multiplied by `copies`.
+- `/u/<github_id>` exists once an account has an entry for a main task, accepted or not, because the page of the cause lists it too. Entries for
+  warm-ups that were not accepted, and accounts that only signed in, must stay invisible. Its "Attempts" may count and date, never score or rank.
 - Credit exists only for accepted entries. An idea's author gets a 25% share of an entry that names it
   (`hutter_idea_uses`); `hutter_entries.credit_bytes` is the whole credit, so boards must subtract the share.
   Audits and dead ends earn nothing, and no page may promise otherwise. A dead end only names its finder (`by`).

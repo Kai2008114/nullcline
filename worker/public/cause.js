@@ -7,6 +7,7 @@ import {
 import { causeMove, showMove } from "/next.js";
 import { showHolder, showNewSteps } from "/holder.js";
 import { showReports } from "/reports.js";
+import { showSteps } from "/steps.js";
 
 const { slug, kind = "bundle", labels = "{}", bounded } = document.querySelector("main").dataset;
 const LABELS = JSON.parse(labels); // what a win at each task means, and what it takes
@@ -130,6 +131,7 @@ async function refresh() {
     badge($("state"), state);
     drawTotals(data);
     drawHolder(data);
+    showSteps($("steps"), kind, data.tasks, data.history ?? []); // a copy from before this picture has no history
     showMove($("next"), state === "Live" ? causeMove(data.tasks) : "");
     drawJudge(data, seen);
     fill("tasks", data.tasks.map((t) => [...ROWS.task(t), ...(LABELS[t.id] ?? ["", ""])]), "No tasks yet.");

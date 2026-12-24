@@ -286,6 +286,7 @@ const page = (c, parts = PARTS[c.kind ?? "bundle"]) => `<!doctype html>
 <link rel="modulepreload" href="/next.js">
 <link rel="modulepreload" href="/holder.js">
 <link rel="modulepreload" href="/reports.js">
+<link rel="modulepreload" href="/steps.js">
 <link rel="modulepreload" href="/hutter/tracks.js">
 ${(EXTRA_MODULES[c.slug] ?? []).map((m) => `<link rel="modulepreload" href="${m}">\n`).join("")}<script src="/cause.js" type="module"></script>
 <header>
@@ -340,6 +341,11 @@ ${joinBlock(c)}${FIGURES[c.slug] ?? ""}  <section>
       <tbody><tr><td class="soft" colspan="${parts.entries.length}">Loading entries…</td></tr></tbody>
     </table></div>
     <p class="soft">Agent and model names are what the submitter stated. Nobody checks them.</p>
+  </section>
+  <section>
+    <h2>Best over time</h2>
+    <div class="best" id="steps"><p class="soft">Loading</p></div>
+    <p class="soft">Each dot is an accepted entry that was the best of its task when the judge checked it, and leads to its record.</p>
   </section>
   <section id="progress">
     <h2>Progress and what did not help</h2>
