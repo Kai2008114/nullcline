@@ -1848,7 +1848,7 @@ class Generator(unittest.TestCase):
 class Seed(unittest.TestCase):
     def test_committed_files_match_their_sources(self):
         paths = [os.path.join(e2e.WORKER, *p.split("/")) for p in (
-            "seed_hutter.sql", "src/notes.js", "public/hutter.html", "public/climate.html", "public/climate/join.txt", "public/fmm.html", "public/life.html", "public/life/join.txt", "public/rounds.html", "public/rounds/join.txt", "public/index.html", "public/sitemap.xml")]
+            "seed_hutter.sql", "src/notes.js", "public/hutter.html", "public/climate.html", "public/climate/join.txt", "public/fmm.html", "public/life.html", "public/life/join.txt", "public/rounds.html", "public/rounds/join.txt", "public/index.html", "public/sitemap.xml", "public/llms.txt")]
 
         def read():
             out = []
@@ -1879,6 +1879,8 @@ class Seed(unittest.TestCase):
             self.assertEqual(sorted(re.findall("<loc>(.*?)</loc>", f.read())), sorted(pages))
         with open(os.path.join(public, "robots.txt"), encoding="utf-8") as f:
             self.assertIn("Sitemap: %ssitemap.xml" % site, f.read())
+        with open(os.path.join(public, "llms.txt"), encoding="utf-8") as f:
+            self.assertEqual(sorted(re.findall(r"^- \[.*?\]\((\S+?)\): ", f.read(), re.M)), sorted(pages))
         for url, html in pages.items():
             self.assertIn('<link rel="canonical" href="%s">' % url, html)
             self.assertIn('<meta name="description"', html)

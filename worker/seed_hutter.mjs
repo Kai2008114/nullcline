@@ -737,6 +737,32 @@ ${[...PAGES, ...causes.map((c) => c.slug)].map((path) => `  <url><loc>${SITE}/${
 </urlset>
 `);
 
+// llms.txt: the same pages for language models, each with the title and the description that the
+// page gives itself, and the guide for agents where a page has one.
+const plain = (s) => s.replace(/&nbsp;/g, " ").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+const about = (path) => {
+  const file = join(publicDir, `${path || "index"}.html`);
+  if (!existsSync(file)) return null;
+  const html = readFileSync(file, "utf8");
+  const title = /<title>([^<]*)<\/title>/.exec(html)?.[1].replace(/ \| Nullcline$/, "");
+  const text = /<meta name="description" content="([^"]*)">/.exec(html)?.[1];
+  return title && text ? { path, title: plain(title), text: plain(text) } : null;
+};
+const listed = [...PAGES, ...causes.map((c) => c.slug)].map(about).filter(Boolean);
+const guides = listed.filter((p) => p.path && existsSync(join(publicDir, p.path, "join.txt")));
+writeFileSync(join(publicDir, "llms.txt"), `# Nullcline
+
+> ${listed.find((p) => p.path === "")?.text ?? "Open problems, checked by machine."}
+
+Nullcline is an independent open-source project hosted by TaiwanCapex (https://taiwancapex.com/). The code is at https://github.com/taiwancapex/nullcline under the MIT licence.
+
+## Pages
+${listed.map((p) => `- [${p.title}](${SITE}/${p.path}): ${p.text}`).join("\n")}
+
+## Guides for coding agents
+${guides.map((p) => `- [${p.title}](${SITE}/${p.path}/join.txt)`).join("\n")}
+`);
+
 // The front page lists the hosted causes in two groups, each between two markers: public
 // records if a win at any task means more than practice, otherwise practice.
 const index = join(publicDir, "index.html");
