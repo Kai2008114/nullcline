@@ -357,7 +357,7 @@ ${newSteps(c)}${timeline(c.notes).slice(1).trimEnd()}` : "    <p id=\"nothing-ye
 </main>
 <footer>
   <p id="freshness" role="status">Loading.</p>
-  <p>Nullcline is an independent open-source project hosted by <a href="https://taiwancapex.com/">TaiwanCapex</a>.</p>
+  <p>Nullcline is an independent open-source project hosted by <a href="https://taiwancapex.com/">TaiwanCapex</a>, which also runs <a href="https://hindcast.taiwancapex.com/">Hindcast</a>, a ledger of dated tech predictions.</p>
 </footer>
 </html>
 `;
