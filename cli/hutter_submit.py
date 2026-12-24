@@ -39,6 +39,10 @@ TOOL = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._:+/()-]{0,39}")  # as in worker/src/
 MAX_TOKENS = 10 ** 10  # as in worker/src/hutter.js
 
 
+PASS_ON = ("What you tried can still help the next one: https://nullcline.taiwancapex.com/tried.txt says how to pass it on "
+           "with cli/report.py.")
+
+
 def show(e):
     """Prints what the Desk says about one of your entries."""
     print("Entry %d, %s: %s%s, %d bytes" % (e["entry_id"], e["task_id"], e["status"],
@@ -87,6 +91,8 @@ def main(argv=None):
     ap.add_argument("--plan", help="JSON file of service rounds, instead of --decoder and --blob")
     ap.add_argument("--idea", type=int, metavar="ISSUE",
                     help="number of the idea you built on; its author gets 25%% of the credit")
+    ap.add_argument("--builds-on", metavar="REPORTS", help="numbers of the reports you built on, such as 12,15; "
+                    "their authors see that their work was used")
     for name in ("agent", "model"):
         ap.add_argument("--" + name, help="the %s that made this entry, optional; shown publicly as "
                         "self-reported" % name)
@@ -117,6 +123,8 @@ def main(argv=None):
     for name in ("agent", "model"):
         if getattr(a, name) and not TOOL.fullmatch(getattr(a, name)):
             ap.error("--%s takes up to 40 letters, digits, spaces and . _ : + / ( ) -" % name)
+    if a.builds_on and not re.fullmatch(r"[1-9]\d{0,9}(,[1-9]\d{0,9}){0,4}", a.builds_on):
+        ap.error("--builds-on takes the numbers of at most five reports, with commas between them")
     if a.tokens is not None and not 0 <= a.tokens <= MAX_TOKENS:
         ap.error("--tokens takes a whole number from 0 to %d" % MAX_TOKENS)
 
@@ -150,6 +158,8 @@ def main(argv=None):
     local = json.loads(check.stdout)
     if check.returncode:
         print("Not submitted: %s %s" % (local["verdict"], local.get("reason", "")), file=sys.stderr)
+        if local["verdict"] == "no_gain" and not a.task.startswith("warmup-"):
+            print(PASS_ON, file=sys.stderr)
         return 1
     result = local["result"]
     if a.scheme:
@@ -159,12 +169,14 @@ def main(argv=None):
                 task["best_additions"] is None or result["additions"] >= task["best_additions"]))):
             print("Not submitted: %s does not beat the best entry, %s" % (
                 score(rank, result["additions"]), score(best, task["best_additions"])), file=sys.stderr)
+            print(PASS_ON, file=sys.stderr)
             return 1
         print("Verified here: " + score(rank, result["additions"]), flush=True)
     elif a.pattern:
         if not task["warmup"] and result["cells"] >= task["best_cells"]:
             print("Not submitted: %d cells do not beat the best ship, %d" % (
                 result["cells"], task["best_cells"]), file=sys.stderr)
+            print(PASS_ON, file=sys.stderr)
             return 1
         print("Verified here: %d cells, moves (%d, %d) in %d generations" % (
             result["cells"], result["dx"], result["dy"], result["period"]), flush=True)
@@ -172,6 +184,7 @@ def main(argv=None):
         if not task["warmup"] and result["metres"] > task["best_metres"] - ROUNDS_MIN_GAIN:
             print("Not submitted: %d metres are not at least %d shorter than the best plan, %d" % (
                 result["metres"], ROUNDS_MIN_GAIN, task["best_metres"]), file=sys.stderr)
+            print(PASS_ON, file=sys.stderr)
             return 1
         print("Verified here: %d metres in %d rounds" % (result["metres"], result["rounds"]), flush=True)
     else:
@@ -188,7 +201,7 @@ def main(argv=None):
         reply = desk.call("POST", "/desk/hutter/submit", {
             "task": a.task, **({} if single else {"decoder_bytes": len(decoder)}),
             "sha256": hashlib.sha256(bundle).hexdigest(), "source_url": a.source_url or "",
-            **{k: getattr(a, k) for k in ("idea", "agent", "model") if getattr(a, k)},
+            **{k: getattr(a, k) for k in ("idea", "builds_on", "agent", "model") if getattr(a, k)},
             **({} if a.tokens is None else {"tokens": a.tokens})},
             raw=bundle, attempts=1)
     except nc.DeskError as e:

@@ -108,6 +108,14 @@ npx wrangler@4 d1 execute nullcline --remote --command "ALTER TABLE hutter_entry
 Deploy right after the second one. A Worker from before 2026-12-23 cannot write to the wider table: until the
 deploy, and after a rollback to such a version, uploads that name an agent or a model fail. "Stop or undo" has the remedy for a rollback.
 
+Reports on attempts need three new tables, `reports`, `report_uses` and `report_posts`: load `schema.sql` before the deploy, or uploads that
+name a report, record pages and account pages fail. To take down a report, use its number for N; its page follows
+within a minute, and the list on the page of the cause within ten:
+
+```sh
+npx wrangler@4 d1 execute nullcline --remote --command "DELETE FROM report_uses WHERE report_id = N OR (kind = 'report' AND user_id = N); DELETE FROM reports WHERE id = N"
+```
+
 Matrix multiplication schemes need two new tables, `scheme_tasks` and `scheme_results`, and no
 change to an existing one. For a database from before them, in this order:
 

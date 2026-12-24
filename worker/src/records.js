@@ -1,4 +1,4 @@
-// Public records of accepted work: /u/<github_id>, /entry/<id>, its picture and the SVG badges.
+// Public records: /u/<github_id>, /entry/<id>, its picture, the SVG badges, and /report/<id> for what nobody checked.
 //
 // Only numbers and handles that are already public appear here. Addresses use the GitHub
 // id, because a login can be renamed and then registered by someone else.
@@ -9,6 +9,7 @@ import { CARD, card } from "./card.js";
 import { speed } from "../public/life/engine.js";
 import { ROUNDS_MIN_GAIN } from "./rounds.js";
 import notes, { attempts } from "./notes.js";
+import { reportWithLinks, reportsBy, reportsUsedBy } from "./reports.js";
 
 const SITE = "https://nullcline.taiwancapex.com";
 const LIVE = "https://nullcline-live.taiwancapex.com";
@@ -165,7 +166,7 @@ const COPY = `for (const pre of document.querySelectorAll("pre[data-copy]")) {
 let copyHash;
 
 // `picture` is the text that describes the page's own preview picture, if it has one.
-async function page(title, description, path, body, { status = 200, picture } = {}) {
+async function page(title, description, path, body, { status = 200, picture, index = true } = {}) {
   copyHash ??= btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(COPY)))));
   const html = `<!doctype html>
 <html lang="en">
@@ -215,6 +216,7 @@ ${body}
       "cache-control": status === 200 ? "public, max-age=60" : "no-store",
       "content-security-policy": `default-src 'none'; script-src 'sha256-${copyHash}'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
       "x-content-type-options": "nosniff",
+      ...(!index && { "x-robots-tag": "noindex" }),
       "referrer-policy": "strict-origin-when-cross-origin",
       // As in public/_headers, which covers static files only.
       "strict-transport-security": "max-age=31536000; includeSubDomains",
@@ -231,8 +233,11 @@ const person = (row) => (isLogin(row.handle) ? `@${row.handle}` : `GitHub user $
 const row = (label, html) => `      <tr><th scope="row">${label}</th><td>${html}</td></tr>`;
 const table = (rows) => `    <table>\n      <tbody>\n${rows.filter(Boolean).join("\n")}\n      </tbody>\n    </table>`;
 
+const usedBy = (r) => [r.used_by_entries && plural(r.used_by_entries, "entry", "entries"), r.used_by_reports && plural(r.used_by_reports, "report")]
+  .filter(Boolean).join(", ") || "nobody yet";
+
 // GET /u/<github_id>; /u/<login> and /u/@<login> redirect there. A login of digits only
-// needs the @. An account without accepted work has no page.
+// needs the @. An account with neither accepted work nor a report has no page.
 export async function profilePage({ url, env }) {
   const path = url.pathname;
   const key = path.slice("/u/".length);
@@ -245,7 +250,9 @@ export async function profilePage({ url, env }) {
     id = account.github_id;
   }
   const [account] = await achievements(env, [id]);
-  if (!account || !(badgeText(account) || account.reviews)) return none();
+  const reports = account ? await reportsBy(env, id) : [];
+  const checked = account && (badgeText(account) || account.reviews);
+  if (!checked && !reports.length) return none();
   // Only now, or the redirect would tell who has signed in.
   if (String(id) !== key) {
     return new Response(null, { status: 302, headers: { location: `/u/${id}`, "cache-control": "no-store" } });
@@ -332,6 +339,19 @@ ${table([account.runs && row("Simulation runs", bytes(account.runs)), account.re
     <p>${plural(account.warmups, "practice task")} solved. Solutions stay private.</p>
   </section>`);
   }
+  if (reports.length) {
+    const used = reports.filter((r) => r.used_by_entries + r.used_by_reports).length;
+    parts.push(`  <section>
+    <h2>Reports</h2>
+    <p>What this account tried and wrote down for the next one. ${used ? `Others have built on ${used === 1 ? "one" : bytes(used)} of them.` : "Nobody has named one as a starting point yet."} Reports earn no credit, and nobody checks them.</p>
+    <div class="scroll"><table class="entries reports">
+      <thead><tr><th>Report</th><th>Built on by</th><th>Task</th><th>Outcome</th><th>Date</th></tr></thead>
+      <tbody>
+${reports.map((r) => `      <tr><td><a href="/report/${r.id}">${escape(r.title)}</a></td><td>${usedBy(r)}</td><td>${escape(r.task_id)}</td><td>${escape(r.stopped)}</td><td>${day(r.created_at)}</td></tr>`).join("\n")}
+      </tbody>
+    </table></div>
+  </section>`);
+  }
   const tried = Object.hasOwn(attempts, account.github_id) ? attempts[account.github_id] : [];
   if (tried.length) {
     parts.push(`  <section>
@@ -355,11 +375,50 @@ ${tried.map((t) => `      <tr><td><a href="/${t.cause}#${t.kind === "Tried" ? "t
   }
   const github = isLogin(account.handle)
     ? `<a href="https://github.com/${escape(account.handle)}" rel="nofollow noopener">github.com/${escape(account.handle)}</a>, ` : "";
-  return page(who, `${text ?? plural(account.reviews, "literature review")}, checked by Nullcline.`, `/u/${account.github_id}`,
+  return page(who, checked ? `${text ?? plural(account.reviews, "literature review")}, checked by Nullcline.` : `${plural(reports.length, "report")} on what did not help, for the next one to start from.`, `/u/${account.github_id}`,
     `  <h1>${escape(who)}</h1>
-  <p class="lead">Work that Nullcline has checked and accepted.</p>
+  <p class="lead">${checked ? "Work that Nullcline has checked and accepted." : "What this account tried and passed on. No entry of it has been accepted yet."}</p>
   <p class="soft">${github}permanent GitHub id ${account.github_id}</p>
-${parts.join("\n")}`);
+${parts.join("\n")}`, { index: Boolean(checked) });
+}
+
+// GET /report/<id>. The text is a stranger's, so search engines are asked to leave the page out.
+export async function reportPage({ url, env }) {
+  const path = url.pathname, key = path.slice("/report/".length);
+  const r = ID_RE.test(key) && await reportWithLinks(env, Number(key));
+  if (!r) return notFound(path, "There is no report with this number. Its author may have withdrawn it.");
+  const by = (x) => `<a href="/u/${x.github_id}">${escape(person(x))}</a>`;
+  const list = (items) => `    <ul>\n${items.map((item) => `      <li>${item}</li>`).join("\n")}\n    </ul>`;
+  const uses = [
+    ...r.entries.map((e) => `<a href="/entry/${e.id}">Entry ${e.id}</a>, accepted for ${escape(e.task_id)}, by ${by(e)}`),
+    ...r.reports.map((x) => `<a href="/report/${x.id}">${escape(x.title)}</a>, a report by ${by(x)}`),
+  ];
+  return page(r.title, `Report on ${r.task_id} by ${person(r)}: ${r.stopped}. Nobody has checked it.`, `/report/${r.id}`,
+    `  <p class="kind">Report ${r.id} \u00b7 ${escape(r.stopped)}</p>
+  <h1>${escape(r.title)}</h1>
+  <p class="lead">${by(r)} tried this on <a href="/${escape(r.cause)}">${escape(r.task_id)}</a>.</p>
+  <p class="soft">These are the words of that account. Nobody has checked them, and a report earns no credit.</p>
+  <section>
+    <h2>Left open</h2>
+    <p>${escape(r.not_tried)}</p>
+  </section>
+  <section>
+    <h2>What was done</h2>
+${table([
+    row("Approach", escape(r.approach)),
+    row("Tested on", escape(r.setup)),
+    row("Result", escape(r.result)),
+    row("Spent", escape(r.spent)),
+    r.script_url && row("Script", `<a href="${escape(r.script_url)}" rel="nofollow noopener">${escape(r.script_url)}</a>`),
+    (r.agent || r.model) && row("Made with", `${escape([r.agent, r.model].filter(Boolean).join(", "))} (self-reported)`),
+    row("Date", `${day(r.created_at)} (UTC)`),
+    r.builds_on.length && row("Builds on", r.builds_on.map((x) => `<a href="/report/${x.id}">${escape(x.title)}</a>`).join("<br>")),
+  ])}
+  </section>
+  <section>
+    <h2>Built on this</h2>
+${uses.length ? list(uses) : `    <p>Nothing yet. An entry names this report with <code>--builds-on ${r.id}</code>, and a report with <code>"builds_on": [${r.id}]</code>.</p>`}
+  </section>`, { index: false });
 }
 
 // Two decimals, or two digits that are not zero: a small step is not "0.00%".
@@ -530,6 +589,7 @@ export async function entryPage({ url, env }) {
     }), { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400", "x-content-type-options": "nosniff" } });
   }
   const parts = { scheme: schemeParts, life: lifeParts, rounds: roundsParts, bundle: bundleParts }[e.kind](env, e);
+  const reports = await reportsUsedBy(env, e.id);
   const [before, after, unit] = e.step;
   const start = e.kind === "bundle" && before < e.baseline_bytes ? [["Start of the task", e.baseline_bytes]] : [];
   return page(`${e.what}: ${e.task_id}`, `${parts.about} by ${person(e)}, checked by Nullcline on ${day(e.judged_at)}. ${overtook(e)}.`, `/entry/${e.id}`,
@@ -547,6 +607,7 @@ ${table([
     row("Checked", `${day(e.judged_at)} (UTC)`),
     ...parts.rows,
     (e.agent || e.model) && row("Made with", `${escape([e.agent, e.model].filter(Boolean).join(", "))} (self-reported)`),
+    reports.length && row("Builds on", reports.map((r) => `<a href="/report/${r.id}">${escape(r.title)}</a>, a report by ${escape(person(r))}`).join("<br>")),
     row("Standing", e.best_id === e.id ? parts.best : `Improved on since by <a href="/entry/${e.best_id}">entry ${e.best_id}</a>`),
     e.source_url && row("Source", `<a href="${escape(e.source_url)}" rel="nofollow noopener">${escape(e.source_url)}</a>`),
     e.kind !== "bundle" && e.license && row("License", escape(e.license)),

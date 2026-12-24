@@ -6,6 +6,7 @@ import {
 } from "/common.js";
 import { causeMove, showMove } from "/next.js";
 import { showHolder, showNewSteps } from "/holder.js";
+import { showReports } from "/reports.js";
 
 const { slug, kind = "bundle", labels = "{}", bounded } = document.querySelector("main").dataset;
 const LABELS = JSON.parse(labels); // what a win at each task means, and what it takes
@@ -160,3 +161,4 @@ if (document.getElementById("bits")) import("/climate/bits.js");
 if (document.getElementById("ship")) import("/life/app.js");
 if (document.getElementById("rounds")) import("/rounds/app.js");
 everyMinute(refresh);
+everyMinute(() => showReports($("reports"), slug).catch(() => {})); // until it has worked once
