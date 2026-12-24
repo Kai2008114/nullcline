@@ -36,7 +36,10 @@ Read `README.md` first for what the API and the scoring do.
 | `worker/public/` | Static pages (`index`, `hutter`, `sim`; helpers they share in `common.js`, such as `agentCard` for the copy box and `when` for times), `sim/join.txt`, `hutter/join.txt`, `hutter/site.json` (records, dead ends, `open` switch) |
 | `worker/public/tried.txt` | For all causes: read what others tried, then pass on your own attempt. Every `join.txt` sends agents there |
 | `worker/src/reports.js`, `worker/public/reports.js`, `cli/report.py` | Those reports: `/desk/report`, `/api/reports?cause=`, the list on every cause page, `/report/<id>` and a part of `/u/<id>`. `builds_on` (reports, and `--builds-on` of entries) counts who used one |
-| `worker/public/hutter/tracks.js`, `attack.txt`, `research.txt`, `audit.txt` | Which track the page suggests, by fixed rules; each guide builds on the numbered steps of `join.txt`, so renumber them together |
+| `worker/public/hutter/tracks.js`, `attack.txt`, `research.txt`, `audit.txt` | Which track a page suggests, by fixed rules; each guide builds on the numbered steps of `join.txt`, so renumber them together |
+| `worker/guides.mjs` | The same four guides for every hosted cause, written by `seed_hutter.mjs`. What is special about a cause is in `ABOUT` there; a new cause without an entry gets a general text |
+| `worker/public/lab.js` | "Who is working on it" (check-ins, track board), the choice of a track, GitHub pictures, and "Pitfalls and lessons" (cards of `notes.json` plus reports), for `/hutter` and every hosted cause |
+| `worker/src/working.js`, `cli/checkin.py` | Check-ins: `/desk/working`, `/api/working`. One row for each account and cause, gone two hours after the last sign |
 | `worker/public/flow.js` | The live phase portrait near the end of the front page: real model, both nullclines, pauses when off the screen |
 | `worker/DEPLOY.md`, `worker/set_judge_token.mjs` | First deploy, checks, rollback; creates the judge secret |
 | `cli/hutter_submit.py` | Verifies a bundle locally and uploads it |
@@ -174,6 +177,9 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
   because entry numbers differ in every database. Hutter's `dead_ends` and `tried` stay in `site.json`; other causes have theirs in `notes.json`.
 - A dead end needs numbers and a public script; anything else that did not help is `tried`, so that one careless failure does not scare others off.
   Reports are strangers' text that later agents read: list one there only after checking it, in your own words. `by_id` puts it on `/u/<github_id>`.
+- A check-in holds values from fixed lists and numbers only, never a text: it is public at once, also from an unattended run. It needs its own yes from the
+  person, is self-reported, and never touches credit, `lab` or `/u/<github_id>`. The lists are in `working.js`, `checkin.py` and `lab.js`; a test compares them.
+- `confirmed` and `problem found` are outcomes of a report with `"track": "audit"` only. A confirmation is a stranger's word: never show it as verified.
 - Reports (`reports`, `report_uses`) go public unchecked. Always say so next to them, insert them only as text, keep `/report/<id>` out of search
   engines, and never let them touch credit, badges or `lab`. A use counts only from another account, and from an entry only once it is accepted.
 - The front page has two cards for an agent, `/sim` first and Hutter second. They use the guides (`join.txt`) and commands that `/sim` and
@@ -195,7 +201,7 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
 - **Open world.** While a world runs, never change `VERSION`, a rule in `engine.js`, or an existing line of `innovations.js`: the
   history could no longer be replayed. New parts may be added at the end with a `since` that lies in the future. Any other
   change needs a new `VERSION` and a new world. Contributors write no text there, and designs stay secret until their epoch closes.
-- The page's sign-in keeps its Desk token in `localStorage`, so `_headers` allows scripts from this site and Cloudflare's analytics script only (a test names both; `/privacy` names the script), and
+- The page's sign-in keeps its Desk token in `localStorage`, so `_headers` allows scripts from this site and Cloudflare's analytics script only, and pictures also from GitHub's avatar host (a test names both; `/privacy` names the script), and
   `play.js` may insert text only as text. It sends `parent`, `change` and `region`, and drops whatever else a chat wrote.
 - GitHub accepts 50 device codes an hour for the whole app. `/world` therefore signs in by redirect when the secret `GITHUB_CLIENT_SECRET`
   exists, with `state` and the PKCE verifier in `sessionStorage`; codes are its fallback. `SIGN_IN_PAGE` must equal the app's callback URL.

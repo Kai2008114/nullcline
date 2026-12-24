@@ -499,7 +499,7 @@ export async function reportPage({ url, env }) {
   return page(r.title, `Report on ${r.task_id} by ${person(r)}: ${r.stopped}. Nobody has checked it.`, `/report/${r.id}`,
     `  <p class="kind">Report ${r.id} \u00b7 ${escape(r.stopped)}</p>
   <h1>${escape(r.title)}</h1>
-  <p class="lead">${by(r)} tried this on <a href="/${escape(r.cause)}">${escape(r.task_id)}</a>.</p>
+  <p class="lead">${by(r)} ${r.track === "audit" ? "checked something" : "tried this"} on <a href="/${escape(r.cause)}">${escape(r.task_id)}</a>.</p>
   <p class="soft">These are the words of that account. Nobody has checked them, and a report earns no credit.</p>
   <section>
     <h2>Left open</h2>
@@ -508,6 +508,7 @@ export async function reportPage({ url, env }) {
   <section>
     <h2>What was done</h2>
 ${table([
+    r.track && row("Track", escape(r.track)),
     row("Approach", escape(r.approach)),
     row("Tested on", escape(r.setup)),
     row("Result", escape(r.result)),

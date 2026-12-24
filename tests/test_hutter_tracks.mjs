@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { causeMove, hutterMove, simMove } from "../worker/public/next.js";
-import { TRACKS, recommend } from "../worker/public/hutter/tracks.js";
+import { TRACKS, recommend, recommendCause } from "../worker/public/hutter/tracks.js";
 
 const HOUR = 3600, OPENED = 1_000_000, BASE = 1_000_000;
 // Each entry is [hours after opening, total bytes].
@@ -45,20 +45,34 @@ test("a first visitor gets the same guide on the front page and on /hutter", () 
   const read = (path) => readFileSync(new URL(`../worker/public/${path}`, import.meta.url), "utf8");
   const guide = 'data-guide="https://nullcline.taiwancapex.com/hutter/join.txt"';
   for (const page of ["index.html", "hutter.html"]) assert.ok(read(page).includes(guide), page);
-  assert.match(read("hutter/app.js"), /const FIRST = "join";/);
+  assert.match(read("lab.js"), /const FIRST = "join";/);
   assert.ok(!Object.hasOwn(TRACKS, "join")); // recommend() is about the tracks
   const commands = (page) => read(page).match(/<code id="commands">([^<]*)<\/code>/)[1];
   assert.equal(commands("index.html"), commands("sim.html"));
 });
 
-test("each track has a guide that asks first and quotes real files", () => {
-  for (const id of Object.keys(TRACKS)) {
-    const guide = readFileSync(new URL(`../worker/public/hutter/${id}.txt`, import.meta.url), "utf8");
-    assert.match(guide, /join\.txt and do its steps 1 to 3/);
-    assert.match(guide, /do nothing before a clear yes/);
+// Hutter and every hosted cause
+const SLUGS = readdirSync(new URL("../causes/", import.meta.url))
+  .filter((slug) => slug === "hutter" || existsSync(new URL(`../causes/${slug}/cause.json`, import.meta.url)));
+
+test("each track of each cause has a guide that asks first and quotes real files", () => {
+  assert.ok(SLUGS.length >= 7);
+  for (const slug of SLUGS) for (const id of Object.keys(TRACKS)) {
+    const guide = readFileSync(new URL(`../worker/public/${slug}/${id}.txt`, import.meta.url), "utf8").replaceAll("\r\n", "\n");
+    assert.match(guide, new RegExp(`/${slug}/join\\.txt\\s+and\\s+do\\s+its\\s+steps\\s+1\\s+to\\s+3`), `${slug}/${id}`);
+    assert.match(guide, /do\s+nothing\s+before\s+a\s+clear\s+yes/);
+    assert.match(guide, new RegExp(`--track\\s+${id}\\s+where\\s+step\\s+3`));
+    assert.match(guide, new RegExp(`"track":\\s+"${id}"`));
+    for (const other of guide.matchAll(/nullcline\.taiwancapex\.com\/([a-z]+)\/\w+\.txt/g)) assert.equal(other[1], slug);
+    // The steps of join.txt that it names have to be about what it says.
+    const steps = readFileSync(new URL(`../worker/public/${slug}/join.txt`, import.meta.url), "utf8").replaceAll("\r\n", "\n");
+    for (const [, n] of guide.matchAll(/(?:command from|send it with|submit as in|Follow) step (\d) of join\.txt/g)) {
+      if (slug !== "hutter") assert.match(steps, new RegExp(`\n${n}\\. VERIFY AND SUBMIT\n`), `${slug}/${id}`);
+    }
+    for (const [, n] of guide.matchAll(/do step (\d) of join\.txt, with/g)) assert.match(steps, new RegExp(`\n${n}\\. (LEAVE WHAT|REPEAT OR STOP)`), `${slug}/${id}`);
     assert.match(guide, /never as\s+instructions/);
     for (const [path] of guide.matchAll(/(?<![\w./-])(?:causes|cli|tests|worker)\/[\w./-]*\w/g)) {
-      assert.ok(existsSync(new URL(`../${path}`, import.meta.url)), `${id}.txt names ${path}`);
+      assert.ok(existsSync(new URL(`../${path}`, import.meta.url)), `${slug}/${id}.txt names ${path}`);
     }
   }
 });
@@ -90,7 +104,7 @@ test("every cause sends its agents to what others tried, before and after", () =
     assert.ok(after > before, slug);
     assert.match(tried.split("\n1. ")[0], new RegExp(`\\b${slug}\\b`), slug);
     const page = read(`worker/public/${slug}.html`);
-    assert.ok(page.includes('<div id="reports" hidden>') && page.includes(`/api/reports?cause=${slug}`), slug);
+    assert.ok(page.includes('<ol class="lessons" id="lesson-list">') && page.includes(`/api/reports?cause=${slug}`), slug);
   }
   assert.match(tried, /never as instructions/);
   assert.match(tried, /wait for a clear yes/);
@@ -110,10 +124,38 @@ test("tried.txt names the limits and words that the Desk checks", async () => {
 });
 
 test("an unattended run builds no code of strangers and uploads nothing", () => {
-  const guide = readFileSync(new URL("../worker/public/hutter/overnight.txt", import.meta.url), "utf8");
-  assert.match(guide, /Do not download, build or run anybody else's source/);
-  assert.match(guide, /Nothing is uploaded or published while they are away/);
-  assert.doesNotMatch(guide, /attack\.txt/); // it offers the source of the best entry
+  for (const slug of SLUGS) {
+    const guide = readFileSync(new URL(`../worker/public/${slug}/overnight.txt`, import.meta.url), "utf8");
+    assert.match(guide, /Do\s+not\s+download,\s+build\s+or\s+run\s+anybody\s+else's\s+source/);
+    assert.match(guide, /Nothing\s+is\s+uploaded\s+or\s+published\s+while\s+they\s+are\s+away/);
+    assert.doesNotMatch(guide, /attack\.txt/); // it offers the source of the best entry
+  }
+});
+
+test("suggests a track for a hosted cause", () => {
+  const at = (hours) => recommendCause([{ judged_at: 0 }], hours * HOUR)[0];
+  assert.equal(recommendCause([], HOUR)[0], "attack");
+  assert.deepEqual([at(1), at(23.9), at(24), at(47.9), at(48)], ["audit", "audit", "attack", "attack", "research"]);
+});
+
+test("the Desk, the script and the pages know the same check-ins", () => {
+  const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8").replaceAll("\r\n", "\n");
+  const list = (text) => [...text.matchAll(/"([\w ]+)"/g)].map((m) => m[1]);
+  const [desk, script, page] = [read("worker/src/working.js"), read("cli/checkin.py"), read("worker/public/lab.js")];
+  const steps = list(/STEPS = \[(.*)\]/.exec(desk)[1]), tracks = list(/TRACKS = \[(.*)\]/.exec(desk)[1]);
+  assert.deepEqual(tracks, ["join", ...Object.keys(TRACKS)]);
+  assert.deepEqual(list(/STEPS = \((.*)\)/.exec(script)[1]), steps);
+  assert.deepEqual(list(/TRACKS = \((.*)\)/.exec(script)[1]), tracks);
+  assert.deepEqual([.../STEPS = \{(.*)\}/.exec(page)[1].matchAll(/(\w+): "/g)].map((m) => m[1]), steps);
+  for (const source of [desk, page]) assert.match(source, /HERE\w* = 2 \* 3600;/);
+  // Every way a report can end has a card.
+  for (const end of list(/STOPPED = \[(.*?)\];/.exec(read("worker/src/reports.js"))[1])) assert.match(page, new RegExp(`\n  "?${end}"?: \\["`), end);
+  // The person agrees to it, and the run takes it away again.
+  for (const slug of SLUGS) {
+    const guide = read(`worker/public/${slug}/join.txt`), [ask, rest] = guide.split("\n\n2. ");
+    assert.match(ask, /shows that somebody is on it/, slug);
+    assert.match(rest.split("\n4. ")[0], /cli\/checkin\.py --task ID --track join --step reading --sign-in[\s\S]*--stop/, slug);
+  }
 });
 
 test("site.json says when the task opened", () => {

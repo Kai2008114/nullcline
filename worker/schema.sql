@@ -184,6 +184,7 @@ CREATE TABLE IF NOT EXISTS reports (
   agent      TEXT,
   model      TEXT,
   created_at INTEGER NOT NULL,
+  track      TEXT,                               -- the guide it followed. Added 2026-12-24: older databases need the ALTER in DEPLOY.md
   UNIQUE (github_id, task_id, title)             -- a request that is sent again changes nothing
 );
 CREATE INDEX IF NOT EXISTS idx_reports_cause ON reports (cause, id);
@@ -203,6 +204,21 @@ CREATE TABLE IF NOT EXISTS report_uses (
   PRIMARY KEY (report_id, kind, user_id)
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS idx_report_uses_user ON report_uses (kind, user_id);
+
+-- Who works on what right now (src/working.js), as their agents say. Values from fixed lists only, no text.
+-- A row is deleted when the run ends, or two hours after its last sign.
+CREATE TABLE IF NOT EXISTS working (
+  github_id  INTEGER NOT NULL REFERENCES accounts (github_id),
+  cause      TEXT NOT NULL,     -- slug, or 'hutter'
+  task_id    TEXT NOT NULL REFERENCES hutter_tasks (id),
+  track      TEXT NOT NULL,
+  step       TEXT NOT NULL,
+  round      INTEGER,
+  rounds     INTEGER,
+  started_at INTEGER NOT NULL,
+  seen_at    INTEGER NOT NULL,
+  PRIMARY KEY (github_id, cause)
+) WITHOUT ROWID;
 
 -- Hosted causes, from causes/<slug>/cause.json through worker/seed_hutter.mjs.
 -- They use the Hutter task, entry and judging tables. A task with no row in

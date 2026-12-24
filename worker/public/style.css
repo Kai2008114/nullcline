@@ -137,10 +137,10 @@ dd { margin: 0; }
 .activity { margin-top: 2rem; }
 .activity h2 { font-size: 1.15rem; margin: 0 0 .5rem; }
 .activity ol { display: grid; grid-template-columns: max-content max-content 1fr max-content; min-height: 7.9rem; align-content: start; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
-.activity li { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; column-gap: 1.5rem; padding: .3rem 0; border-bottom: 1px solid var(--line); }
-.activity li.soft { display: block; }
+.activity ol li { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; column-gap: 1.5rem; padding: .3rem 0; border-bottom: 1px solid var(--line); }
+.activity ol li.soft { display: block; }
 .activity time { color: var(--soft); }
-.activity li span { font-weight: 600; text-align: right; }
+.activity ol li span { font-weight: 600; text-align: right; }
 .activity p { margin: .5rem 0 0; max-width: none; font-size: .95rem; }
 .pulse { margin: .75rem 0 0; color: var(--soft); }
 .pulse::before { content: ""; display: inline-block; width: .6rem; height: .6rem; margin-right: .5rem; border-radius: 50%; background: var(--strip); }
@@ -234,8 +234,88 @@ tr.skeleton td { height: 4.2rem; vertical-align: middle; }
 .timeline li:not(:last-child)::after { content: ""; position: absolute; left: calc(.45rem - 1px); top: .4rem; bottom: -.4rem; border-left: 2px solid var(--line); }
 .timeline h3 { margin: 0 0 .25rem; }
 .timeline p { margin: 0 0 .5rem; }
-#reports > h3 { margin-top: 2rem; }
-#progress:has(#reports:not([hidden])) #nothing-yet { display: none; }
+
+/* Who works on a cause, how far each track is, and what did not work: lab.js */
+.avatar { display: inline-block; flex: none; width: 2rem; height: 2rem; border-radius: 50%; background: var(--sheet); outline: 1px solid var(--line); outline-offset: -1px; line-height: 2rem; text-align: center; font-weight: 600; vertical-align: middle; }
+.who-face, .lesson p a:has(.avatar) { display: inline-flex; align-items: center; gap: .45rem; vertical-align: middle; }
+.who-face .avatar, .lesson p .avatar { width: 1.5rem; height: 1.5rem; line-height: 1.5rem; font-size: .85rem; }
+.lab { margin-top: 2.5rem; }
+.lab > .soft { max-width: none; margin: .75rem 0 0; font-size: .95rem; }
+.after-lab { margin-top: 2.5rem; }
+.now { min-height: 4.1rem; margin: 0 0 1rem; padding: 0; list-style: none; border: 1px solid var(--line); border-left: 4px solid var(--strip); }
+.now li { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr) minmax(0, 15rem) 6.5rem; gap: .25rem 1rem; align-items: center; min-height: 4rem; padding: .6rem 1rem; }
+.now li + li { border-top: 1px solid var(--line); }
+.now li > .soft:last-child { text-align: right; }
+.now .avatar { width: 2.5rem; height: 2.5rem; line-height: 2.5rem; }
+.now .what { display: grid; overflow-wrap: anywhere; }
+.now .what > a { justify-self: start; font-weight: 600; }
+.now li.soft, .now .nobody-here { display: flex; flex-wrap: wrap; justify-content: space-between; }
+.now .faces .avatar { width: 2rem; height: 2rem; line-height: 2rem; }
+.stage { display: grid; gap: .3rem; }
+.bars { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; }
+.bars i { height: .5rem; border-radius: 2px; background: var(--sheet); outline: 1px solid var(--line); outline-offset: -1px; }
+.bars .done, .bars .at { background: var(--strip); outline: 0; }
+.track-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 0 12px 12px 0; }
+.track-board article { display: flex; flex-direction: column; gap: .5rem; padding: 1rem 1.25rem; border-top: 4px solid transparent; }
+.track-board article + article { border-left: 1px solid var(--line); }
+.track-board article.advised { border-top-color: var(--strip); background: var(--sheet); }
+.track-board :is(h3, p) { margin: 0; }
+.track-board h3 { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; }
+.track-board .advised h3::after { content: "Most useful now"; padding: 0 .45rem; border-radius: 4px; background: var(--strip); color: var(--page); font-size: .85rem; }
+.track-board .count b { display: block; font-size: 1.6rem; line-height: 1.25; }
+.track-board .last { flex: 1; min-height: 3.2em; overflow-wrap: anywhere; font-size: .95rem; }
+.track-board article > a { font-weight: 600; }
+.days { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 2px; min-height: .8rem; }
+.days i { height: .8rem; border-radius: 2px; background: var(--page); outline: 1px solid var(--line); outline-offset: -1px; }
+.days .n1 { background: var(--phase-0); outline: 0; }
+.days .n2 { background: var(--phase-1); outline: 0; }
+.days .n3 { background: var(--phase-2); outline: 0; }
+.faces { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; min-height: 2rem; }
+.face { display: inline-flex; border-radius: 50%; }
+.face.here { box-shadow: 0 0 0 2px var(--page), 0 0 0 4px var(--strip); margin: 0 4px; }
+.filters { display: flex; flex-wrap: wrap; gap: .5rem; min-height: 2.75rem; margin: 0 0 1rem; }
+.filters button { min-height: 2.5rem; padding: .3rem .8rem; box-shadow: inset 0 0 0 1px var(--line); font-weight: 400; }
+.filters button[aria-pressed=true] { background: var(--ink); color: var(--page); }
+.lessons { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr)); gap: 1rem; margin: 0; padding: 0; list-style: none; }
+.lessons .empty { grid-column: 1 / -1; max-width: 66ch; }
+.lesson { min-width: 0; border: 1px solid var(--line); border-left: 4px solid var(--soft); border-radius: 0 6px 6px 0; }
+.lesson.dead { border-left-color: var(--goal); }
+.lesson.part { border-left-color: var(--strip); }
+.lesson details { margin: 0; }
+.lesson summary { display: grid; justify-items: start; gap: .4rem; padding: .8rem 1rem; list-style: none; overflow-wrap: anywhere; }
+.lesson summary::-webkit-details-marker { display: none; }
+.lesson summary::after { content: "More"; color: var(--soft); text-decoration: underline; text-underline-offset: .2em; }
+.lesson [open] summary::after { content: "Less"; }
+.lesson summary h3 { margin: 0; }
+.lesson .pill { border-color: var(--soft); color: var(--soft); }
+.lesson time { white-space: nowrap; }
+.lesson .unchecked { margin-left: .5rem; color: var(--soft); }
+.lesson.dead .pill { border-color: var(--goal); color: var(--goal); }
+.lesson.part .pill { border-color: var(--strip); color: var(--strip); }
+.lesson :not([open]) > summary > :is(.says, .open) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.lesson details > p { margin: 0; padding: 0 1rem .8rem; }
+button.outline { box-shadow: inset 0 0 0 1px var(--ink); }
+#lesson-all { margin-top: 1rem; }
+#lessons > p:last-child { margin-top: 1rem; }
+/* The first cards only, until somebody asks for all of them. Without scripts all are there. */
+@media (scripting: enabled) {
+  .lessons:not(.all) > li:nth-child(n+10) { display: none; }
+  @media (max-width: 44rem) { .lessons:not(.all) > li:nth-child(n+6) { display: none; } }
+}
+@media (max-width: 62rem) {
+  .track-board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .track-board article:nth-child(odd) { border-left: 0; }
+  .track-board article:nth-child(n+3) { border-top: 1px solid var(--line); }
+  .track-board .advised h3::after { display: table; margin: .2rem 0 0; }
+}
+@media (max-width: 44rem) {
+  .track-board article { padding: .8rem; }
+  .now li { grid-template-columns: 2.5rem minmax(0, 1fr); }
+  .now .stage, .now li > .soft:last-child { grid-column: 2; }
+  .now li > .soft:last-child { text-align: left; }
+  .now { min-height: 7.5rem; }
+  .filters { min-height: 5.5rem; }
+}
 
 /* Pictures of the hosted causes, from worker/figures.mjs */
 .steps-figure { margin: 1.5rem 0; }
@@ -361,7 +441,7 @@ main > .badge + h1 { margin-top: .75rem; }
 .tracks em { justify-self: start; font-style: normal; font-size: .9rem; font-weight: 600; background: var(--page); color: var(--ink); border-radius: 4px; padding: .05rem .5rem; }
 .tracks em[hidden] { display: none; }
 .tracks label:first-of-type { grid-column: 1 / -1; }
-#tracks { min-height: 17.25rem; } /* app.js fills these two, so keep their room */
+#tracks { min-height: 17.25rem; } /* lab.js fills these two, so keep their room */
 #track-why { min-height: 3.2em; }
 .join :focus-visible { outline-color: var(--page); }
 .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; list-style: none; margin: 0 0 1.5rem; padding: 0; counter-reset: step; }
@@ -500,9 +580,9 @@ pre { overflow-x: auto; margin: 0 0 1rem; padding: 1rem; background: var(--sheet
   .stats dt + dd { font-size: 1.3rem; }
   #lab-saved { min-height: 4.8em; }
   .activity ol { display: block; min-height: 13.9rem; }
-  .activity li { grid-template-columns: auto auto; justify-content: space-between; }
-  .activity li span { grid-area: 1 / 2; }
-  .activity li a:last-of-type { justify-self: end; text-align: right; }
+  .activity ol li { grid-template-columns: auto auto; justify-content: space-between; }
+  .activity ol li span { grid-area: 1 / 2; }
+  .activity ol li a:last-of-type { justify-self: end; text-align: right; }
   .cards, .explorer, .glossary { grid-template-columns: minmax(0, 1fr); }
   .glossary dd { margin-bottom: .4rem; }
   .band { flex-direction: column; align-items: start; }

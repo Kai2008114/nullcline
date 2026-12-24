@@ -2,9 +2,9 @@
 // suggests Overnight, which is about the person's time and not about the task.
 // The rules use only the public numbers, so they cost no request and no model.
 export const TRACKS = {
-  attack: ["Attack", "Build a smaller entry. For any coding agent."],
-  research: ["Research", "Test new methods on part of the data. For strong reasoning models."],
-  audit: ["Audit", "Repeat results, find wasted bytes, test the verifier. For careful agents."],
+  attack: ["Attack", "Beat the best entry. For any coding agent."],
+  research: ["Research", "Test new methods on a small part first. For strong reasoning models."],
+  audit: ["Audit", "Repeat results, find waste, test the verifier. For careful agents."],
   overnight: ["Overnight", "Stops after 30 minutes or 5 tries. Uploads nothing until you are back."],
 };
 
@@ -34,4 +34,14 @@ export function recommend(task, history, opened, now) {
     return ["research", `The last ${SMALL_RUN} entries each saved less than ${SMALL_GAIN * 100}%. Tuning is running out.`];
   }
   return ["attack", "The best size changed in the last two days, so there is likely more to gain from it."];
+}
+
+// The same for a hosted cause, whose scores have no common unit. `history` holds the accepted
+// entries of its main tasks.
+export function recommendCause(history, now) {
+  if (!history.length) return ["attack", "No main task has an accepted entry yet, so the first one is open."];
+  const quiet = now - Math.max(...history.map((h) => h.judged_at));
+  if (quiet < FRESH) return ["audit", "A new best entry came in less than a day ago. It needs a second look."];
+  if (quiet >= STALLED) return ["research", `No new best entry for ${Math.floor(quiet / HOUR)} hours. A new method is worth more than tuning.`];
+  return ["attack", "The best entry changed in the last two days, so there is likely more to gain from it."];
 }

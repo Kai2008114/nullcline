@@ -6,7 +6,8 @@ import {
 } from "/common.js";
 import { causeMove, showMove } from "/next.js";
 import { showHolder, showNewSteps } from "/holder.js";
-import { showReports } from "/reports.js";
+import { openLab, withFace } from "/lab.js";
+import { recommendCause } from "/hutter/tracks.js";
 import { showSteps } from "/steps.js";
 
 const { slug, kind = "bundle", labels = "{}", bounded } = document.querySelector("main").dataset;
@@ -37,7 +38,7 @@ function result(entry, noGain) {
   return td;
 }
 
-const who = (entry) => el("span", {}, `@${entry.handle}`, ...madeWith(entry.agent, entry.model));
+const who = (entry) => el("span", {}, withFace(entry), ...madeWith(entry.agent, entry.model));
 
 // Multiplications, then additions where they count.
 const score = (rank, additions) => (additions === null ? bytes(rank) : `${bytes(rank)} / ${bytes(additions)}`);
@@ -50,7 +51,7 @@ const improved = (t) => Boolean(t.best_entry_id);
 const ROWS = {
   bundle: {
     task: (t) => [t.id, t.baseline_bytes, t.best_bytes, t.pending],
-    board: (r) => [`@${r.handle}`, r.verified_entries + r.warmups, r.credit_bytes],
+    board: (r) => [withFace(r), r.verified_entries + r.warmups, r.credit_bytes],
     entry: (e) => [when(e.judged_at), who(e), e.task_id, result(e, bounded ? "Within the bound, but not small enough" : "Exact, but not small enough"),
       e.total_bytes ?? ""],
     // The second number of the page's top row, and the line under it.
@@ -61,7 +62,7 @@ const ROWS = {
     task: (t) => [t.id, score(t.baseline_rank, t.baseline_additions),
       t.best_entry_id ? el("a", { href: `/entry/${t.best_entry_id}` }, score(t.best_rank, t.best_additions))
         : score(t.best_rank, t.best_additions), t.pending],
-    board: (r) => [`@${r.handle}`, r.verified_entries + r.warmups, r.saved_multiplications, r.saved_additions],
+    board: (r) => [withFace(r), r.verified_entries + r.warmups, r.saved_multiplications, r.saved_additions],
     entry: (e) => [when(e.judged_at), who(e), e.task_id, result(e, "Exact, but no better than the best"),
       e.status === "verified" ? el("a", { href: `/entry/${e.entry_id}` }, score(e.rank, e.additions)) : ""],
     gain: (main) => [`${bytes(main.filter(improved).length)} of ${bytes(main.length)}`, "beyond the starting score"],
@@ -69,7 +70,7 @@ const ROWS = {
   life: {
     task: (t) => [t.id, t.baseline_cells,
       t.best_entry_id ? el("a", { href: `/entry/${t.best_entry_id}` }, bytes(t.best_cells)) : t.best_cells, t.pending],
-    board: (r) => [`@${r.handle}`, r.verified_entries + r.warmups, r.saved_cells],
+    board: (r) => [withFace(r), r.verified_entries + r.warmups, r.saved_cells],
     entry: (e) => [when(e.judged_at), who(e), e.task_id, result(e, "A spaceship, but no smaller than the best"),
       e.status === "verified" ? el("a", { href: `/entry/${e.entry_id}` }, bytes(e.cells)) : ""],
     gain: (main) => [bytes(main.reduce((n, t) => n + t.baseline_cells - t.best_cells, 0)), "against the smallest known ship"],
@@ -77,7 +78,7 @@ const ROWS = {
   rounds: {
     task: (t) => [t.id, km(t.baseline_metres),
       t.best_entry_id ? el("a", { href: `/entry/${t.best_entry_id}` }, km(t.best_metres)) : km(t.best_metres), t.pending],
-    board: (r) => [`@${r.handle}`, r.verified_entries + r.warmups, km(r.saved_metres)],
+    board: (r) => [withFace(r), r.verified_entries + r.warmups, km(r.saved_metres)],
     entry: (e) => [when(e.judged_at), who(e), e.task_id, result(e, "A valid plan, but not at least 100 metres shorter"),
       e.status === "verified" ? el("a", { href: `/entry/${e.entry_id}` }, km(e.metres)) : ""],
     gain: (main) => [`${km(main.reduce((n, t) => n + t.baseline_metres - t.best_metres, 0))} km`, "against the starting plans"],
@@ -122,6 +123,8 @@ function drawHolder({ tasks, history }) {
   if (list) showNewSteps(list, main[0], own);
 }
 
+const lab = openLab(slug, agentCard($("agent")));
+
 let loaded = false;
 async function refresh() {
   try {
@@ -133,6 +136,8 @@ async function refresh() {
     drawHolder(data);
     showSteps($("steps"), kind, data.tasks, data.history ?? []); // a copy from before this picture has no history
     showMove($("next"), state === "Live" ? causeMove(data.tasks) : "");
+    const history = data.history ?? [];
+    lab.update({ history, queue: data.queue ?? [], advice: state === "Live" ? recommendCause(history, now()) : null });
     drawJudge(data, seen);
     fill("tasks", data.tasks.map((t) => [...ROWS.task(t), ...(LABELS[t.id] ?? ["", ""])]), "No tasks yet.");
     fill("board", data.leaderboard.map(ROWS.board), "Nothing has been accepted yet.");
@@ -157,10 +162,8 @@ async function refresh() {
   }
 }
 
-agentCard($("agent"));
 // Three causes have a figure with a script of its own.
 if (document.getElementById("bits")) import("/climate/bits.js");
 if (document.getElementById("ship")) import("/life/app.js");
 if (document.getElementById("rounds")) import("/rounds/app.js");
 everyMinute(refresh);
-everyMinute(() => showReports($("reports"), slug).catch(() => {})); // until it has worked once

@@ -80,7 +80,7 @@ export async function schemeSummary(env, slug) {
               LEFT JOIN scheme_results r ON r.entry_id = ${bestEntry("t.id")}
         WHERE ${inCause("t.id")} ORDER BY warmup DESC, s.baseline_rank, t.id`).bind(slug),
     env.DB.prepare(
-      `SELECT e.id AS entry_id, e.task_id, a.handle, e.status, e.reason, e.judged_at,
+      `SELECT e.id AS entry_id, e.task_id, e.github_id, a.handle, e.status, e.reason, e.judged_at,
               CASE WHEN e.status = 'verified' THEN r.rank END AS rank,
               CASE WHEN e.status = 'verified' THEN r.additions END AS additions,
               CASE WHEN e.status = 'verified' THEN r.saved_multiplications END AS saved_multiplications,
@@ -96,15 +96,15 @@ export async function schemeSummary(env, slug) {
         WHERE e.judged_at IS NOT NULL AND NOT ${warmup("e.task_id")} AND ${inCause("e.task_id")}
         ORDER BY e.judged_at DESC, e.id DESC LIMIT 50`).bind(slug),
     env.DB.prepare(
-      `SELECT a.handle, SUM(r.saved_multiplications) AS saved_multiplications, SUM(r.saved_additions) AS saved_additions,
+      `SELECT a.handle, e.github_id, SUM(r.saved_multiplications) AS saved_multiplications, SUM(r.saved_additions) AS saved_additions,
               SUM(NOT ${warmup("e.task_id")}) AS verified_entries,
               COUNT(DISTINCT CASE WHEN ${warmup("e.task_id")} THEN e.task_id END) AS warmups
          FROM hutter_entries e JOIN scheme_results r ON r.entry_id = e.id JOIN accounts a ON a.github_id = e.github_id
         WHERE e.status = 'verified' AND ${inCause("e.task_id")} GROUP BY e.github_id
-        ORDER BY 2 DESC, 3 DESC, warmups DESC, MIN(e.judged_at), a.handle LIMIT 50`).bind(slug),
+        ORDER BY saved_multiplications DESC, saved_additions DESC, warmups DESC, MIN(e.judged_at), a.handle LIMIT 50`).bind(slug),
     // Every accepted entry was the best of its task when it was checked: the steps of the picture, oldest first.
     env.DB.prepare(
-      `SELECT * FROM (SELECT e.id AS entry_id, e.task_id, a.handle, e.judged_at, r.rank, r.additions
+      `SELECT * FROM (SELECT e.id AS entry_id, e.task_id, e.github_id, a.handle, e.judged_at, r.rank, r.additions
          FROM hutter_entries e JOIN scheme_results r ON r.entry_id = e.id JOIN accounts a ON a.github_id = e.github_id
         WHERE e.status = 'verified' AND NOT ${warmup("e.task_id")} AND ${inCause("e.task_id")}
         ORDER BY e.queue_no DESC LIMIT 500) ORDER BY entry_id`).bind(slug),

@@ -3,6 +3,7 @@ import {
 } from "/common.js";
 import { causeMove, hutterMove, showMove, simMove } from "/next.js";
 import { recommend } from "/hutter/tracks.js";
+import { loadWorking, showNow } from "/lab.js";
 
 const loaded = { hutter: false, summary: false };
 
@@ -75,6 +76,19 @@ function drawActivity(complete) {
     el("a", { href: `/u/@${e.handle}`, textContent: `@${e.handle}` }),
     el("a", { href: e.link, textContent: e.task_id }), el("span", { textContent: e.said })))
     : [el("li", { className: "soft", textContent: feeds.size ? "No entry has been accepted yet." : "Entries could not be loaded. The page tries again every minute." })]));
+}
+
+// Who is checked in, for any cause. While nobody is, the accounts of the latest accepted entries, which are
+// known only once every cause has loaded.
+async function drawNow(loading, complete) {
+  try {
+    const rows = await loading, since = now() - 14 * 86400;
+    if (!rows.length && !complete) return;
+    showNow($("now"), rows, { cause: true, link: "#causes", recent: [...feeds.values()].flat().filter((e) => e.judged_at > since)
+      .sort((a, b) => b.judged_at - a.judged_at).map((e) => ({ ...e, at: e.judged_at })) });
+  } catch {
+    $("now").replaceChildren(el("li", { className: "soft", textContent: "Who is here could not be loaded. The page tries again every minute." }));
+  }
 }
 
 async function loadHutter(site) {
@@ -194,12 +208,15 @@ async function loadCause(cell) {
   }
 }
 everyMinute(async () => {
+  const here = loadWorking();
   // Each part is drawn as it arrives, so that one slow file does not hold up the rest.
   await Promise.all([
     Promise.all([loadHutter(site), loadSummary()]).then(drawStatus),
+    drawNow(here, false),
     ...[...document.querySelectorAll("[data-to-beat]")].map(loadCause),
   ]);
   drawActivity(true);
+  await drawNow(here, true);
 });
 
 // Task tables on other pages link to /#labels: open the explanation they point at.

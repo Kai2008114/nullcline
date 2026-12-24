@@ -104,6 +104,7 @@ class HutterBase(e2e.DeskHarness):
         if "script-src 'self'" in headers["content-security-policy"]:  # a static page; a record page allows one hash in place of 'self'
             self.assertIn("script-src 'self' https://static.cloudflareinsights.com/beacon.min.js/", parts)
             self.assertIn("connect-src 'self' https://nullcline-live.taiwancapex.com https://cloudflareinsights.com/cdn-cgi/rum", parts)
+            self.assertIn("img-src 'self' data: https://avatars.githubusercontent.com", parts)
         else:
             self.assertIn("connect-src https://cloudflareinsights.com/cdn-cgi/rum", parts)
             self.assertEqual(len(re.findall("http", headers["content-security-policy"])), 2)
@@ -147,7 +148,7 @@ class HutterDesk(HutterBase, unittest.TestCase):
         public = self.call("GET", "/api/hutter")[1]
         self.assertEqual((public["tasks"][0]["pending"], public["entries"]), (3, []))
         self.assertEqual([q["handle"] for q in public["queue"]], ["alice", "bob", "mallory"])
-        self.assertEqual(set(public["queue"][0]), {"handle", "task_id", "created_at"})
+        self.assertEqual(set(public["queue"][0]), {"handle", "github_id", "task_id", "created_at"})
         self.assertIsNone(public["judge_seen_at"])
         self.assertEqual(public["tasks"][0]["best_bytes"], 1000)
         lab = self.lab()
@@ -189,7 +190,7 @@ class HutterDesk(HutterBase, unittest.TestCase):
         public = self.call("GET", "/api/hutter")[1]
         self.assertEqual((public["tasks"][0]["best_bytes"], public["tasks"][0]["best_entry_id"]), (total, first))
         self.assertEqual(public["leaderboard"],
-                         [{"handle": "alice", "credit_bytes": credit, "verified_entries": 1, "warmups": 0,
+                         [{"handle": "alice", "github_id": 1, "credit_bytes": credit, "verified_entries": 1, "warmups": 0,
                            "ideas": 0}])
         self.assertEqual(public["queue"], [])
         self.assertGreater(public["judge_seen_at"], 0)
@@ -351,8 +352,12 @@ class HutterDesk(HutterBase, unittest.TestCase):
         self.addCleanup(setattr, github, "dispatch_status", 204)
         cron("UPDATE hutter_judge SET last_seen_at = 0")
         self.wait_for_dispatches(1)
-        with open(self.log, encoding="utf-8", errors="replace") as f:
-            log = f.read()
+        for _ in range(50):  # wrangler writes the line a moment after the request
+            with open(self.log, encoding="utf-8", errors="replace") as f:
+                log = f.read()
+            if "judge_wake" in log:
+                break
+            time.sleep(0.1)
         self.assertIn("judge_wake", log)
         self.assertNotIn("test-actions-token", log)
         github.dispatch_status = 204
@@ -718,7 +723,7 @@ class IdeaCredit(HutterBase, unittest.TestCase):
         # The same bundle can be sent again after a wrong number.
         used = self.accept("bob", self.decoder, blob, idea=1)
         public = self.call("GET", "/api/hutter")[1]
-        self.assertEqual((public["leaderboard"], set(public["queue"][0])), ([], {"handle", "task_id", "created_at"}))
+        self.assertEqual((public["leaderboard"], set(public["queue"][0])), ([], {"handle", "github_id", "task_id", "created_at"}))
         self.judge()
         credit = 2 * (1000 - len(self.decoder) - 500)
         got = self.entry("bob", used)
@@ -853,6 +858,10 @@ class ReportDesk(HutterBase, unittest.TestCase):
         self.assertIn("Nobody has checked", html)
         with urllib.request.urlopen(self.base + "/report/%d" % first, timeout=30) as res:
             self.assertEqual(res.headers["x-robots-tag"], "noindex")
+        self.assertIsNone(got["track"])
+        audit = self.report("carol", title="Entry 1 again", track="audit", stopped="confirmed")
+        self.assertEqual(audit[0], 201, audit)
+        self.assertEqual(self.reports()[audit[1]["report_id"]]["track"], "audit")
         # An account that has only a report has a page, and no badge.
         status, _, html = self.page("/u/@alice")
         self.assertEqual(status, 200)
@@ -897,6 +906,7 @@ class ReportDesk(HutterBase, unittest.TestCase):
         self.assertEqual(self.call("POST", "/desk/report", self.REPORT)[0], 401)
         for changes, want in (({"title": ""}, "bad_report"), ({"title": "x" * 121}, "bad_report"), ({"approach": 7}, "bad_report"),
                               ({"result": "It got no smaller"}, "bad_report"), ({"stopped": "bored"}, "bad_report"),
+                              ({"stopped": "confirmed"}, "bad_report"), ({"stopped": "problem found", "track": "attack"}, "bad_report"), ({"track": "x"}, "bad_report"),
                               ({"extra": 1}, "bad_report"), ({"task": "nope"}, "no_task"), ({"task": "warmup-fixture"}, "warmup"),
                               ({"script_url": "javascript:alert(1)"}, "bad_script_url"), ({"agent": "<b>"}, "bad_tool"),
                               ({"builds_on": [99]}, "bad_builds_on"), ({"builds_on": "1"}, "bad_builds_on"),
@@ -956,6 +966,76 @@ class ReportDesk(HutterBase, unittest.TestCase):
             self.assertEqual(run("--withdraw", number)[0], 0)
             self.assertNotIn("From the client", run("--list", "hutter")[1])
             self.assertEqual(run()[0], 2)
+
+
+class WorkingDesk(HutterBase, unittest.TestCase):
+    """Who works on what: checking in, moving on, and leaving."""
+    SIGN = {"task": "fixture-fill", "track": "attack", "step": "reading"}
+
+    def sign(self, handle, **changes):
+        return self.call("POST", "/desk/working", dict(self.SIGN, **changes), token=e2e.token_for(handle))
+
+    def here(self):
+        status, r = self.call("GET", "/api/working")
+        self.assertEqual(status, 200, r)
+        return {x["handle"]: x for x in r["working"]}
+
+    def test_a_from_check_in_to_leaving(self):
+        self.assertEqual(self.here(), {})
+        status, r = self.sign("alice")
+        self.assertEqual((status, r["cause"]), (200, "hutter"), r)
+        self.assertEqual(self.sign("bob", track="audit", step="verifying")[0], 200)
+        self.sql("UPDATE working SET started_at = started_at - 600, seen_at = seen_at - 600")
+        self.assertEqual(self.sign("alice", step="measuring", round=2, rounds=5)[0], 200)
+        alice = self.here()["alice"]
+        self.assertEqual((alice["track"], alice["step"], alice["round"], alice["rounds"]), ("attack", "measuring", 2, 5))
+        self.assertGreaterEqual(alice["seen_at"] - alice["started_at"], 600)  # the same run
+        self.assertEqual(set(alice), {"cause", "task_id", "track", "step", "round", "rounds", "started_at", "seen_at", "github_id", "handle"})
+        # A sign makes no account page and no numbers on the front page.
+        self.assertEqual(self.page("/u/@alice")[0], 404)
+        # Leaving ends the own run only.
+        path = "/desk/working/stop?task=fixture-fill"
+        self.assertEqual(self.call("POST", path)[0], 401)
+        self.assertEqual(self.call("POST", path, {}, token=e2e.token_for("alice"))[0], 200)
+        self.assertEqual(self.call("POST", path, {}, token=e2e.token_for("alice"))[0], 200)  # twice does no harm
+        self.assertEqual(list(self.here()), ["bob"])
+        # Two hours without a sign, and the next one starts a new run.
+        self.sql("UPDATE working SET seen_at = seen_at - 7200")
+        self.assertEqual(self.here(), {})
+        self.assertEqual(self.sign("bob")[0], 200)
+        bob = self.here()["bob"]
+        self.assertEqual(bob["started_at"], bob["seen_at"])
+
+    def test_b_nothing_but_the_lists(self):
+        self.assertEqual(self.call("POST", "/desk/working", self.SIGN)[0], 401)
+        for changes, want in (({"track": "sales"}, "bad_checkin"), ({"step": "Buy at example.com"}, "bad_checkin"), ({"step": ["reading"]}, "bad_checkin"),
+                              ({"note": "hello"}, "bad_checkin"), ({"round": 1}, "bad_checkin"), ({"round": 6, "rounds": 5}, "bad_checkin"),
+                              ({"round": 1.5, "rounds": 5}, "bad_checkin"), ({"round": 1, "rounds": 51}, "bad_checkin"),
+                              ({"round": "1", "rounds": "5"}, "bad_checkin"), ({"task": "nope"}, "no_task"), ({"task": None}, "no_task")):
+            self.assertEqual(self.sign("mallory", **changes)[1].get("error"), want, changes)
+        self.assertNotIn("mallory", self.here())
+
+    def test_c_client(self):
+        script = os.path.join(e2e.ROOT, "cli", "checkin.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            creds = os.path.join(tmp, "credentials.json")
+
+            def run(*args):
+                r = subprocess.run([sys.executable, script, "--desk", self.base, "--task", "fixture-fill", *args], stdout=subprocess.PIPE,
+                                   stderr=subprocess.STDOUT, timeout=60, env=dict(os.environ, NULLCLINE_CREDENTIALS=creds))
+                return r.returncode, r.stdout.decode()
+            code, out = run("--track", "overnight", "--step", "building")  # never waits for a person who is asleep
+            self.assertEqual(code, 1)
+            self.assertIn("Not signed in", out)
+            with open(creds, "w", encoding="utf-8") as f:
+                json.dump({self.base: e2e.token_for("zoe")}, f)
+            code, out = run("--track", "overnight", "--step", "building", "--round", "1", "--rounds", "5")
+            self.assertEqual(code, 0, out)
+            self.assertIn("/hutter for two hours", out)
+            self.assertEqual(self.here()["zoe"]["step"], "building")
+            self.assertEqual(run("--stop")[0], 0)
+            self.assertNotIn("zoe", self.here())
+            self.assertEqual(run("--track", "overnight")[0], 2)
 
 
 def scheme_sql():
@@ -1031,7 +1111,7 @@ class SchemeDesk(HutterBase, unittest.TestCase):
         # A pending entry leaks nothing: not on any page, in the API or in the public copy.
         before = self.cause()
         self.assertEqual([q["handle"] for q in before["queue"]], ["alice", "bob", "carol", "dan", "mallory"])
-        self.assertEqual(set(before["queue"][0]), {"handle", "task_id", "created_at"})
+        self.assertEqual(set(before["queue"][0]), {"handle", "github_id", "task_id", "created_at"})
         self.assertEqual((before["entries"], before["leaderboard"]), ([], []))
         task = next(t for t in before["tasks"] if t["id"] == "scheme-222")
         self.assertEqual((task["best_rank"], task["best_additions"], task["best_entry_id"], task["pending"]), (8, 17, None, 5))
@@ -1079,8 +1159,8 @@ class SchemeDesk(HutterBase, unittest.TestCase):
         self.assertEqual((task["best_rank"], task["best_additions"], task["best_entry_id"], task["pending"], task["solvers"]),
                          (7, 15, fewer, 0, 2))
         self.assertEqual(after["leaderboard"], [
-            {"handle": "alice", "saved_multiplications": 1, "saved_additions": 0, "verified_entries": 1, "warmups": 0},
-            {"handle": "carol", "saved_multiplications": 0, "saved_additions": 2, "verified_entries": 1, "warmups": 0}])
+            {"handle": "alice", "github_id": 1, "saved_multiplications": 1, "saved_additions": 0, "verified_entries": 1, "warmups": 0},
+            {"handle": "carol", "github_id": 4, "saved_multiplications": 0, "saved_additions": 2, "verified_entries": 1, "warmups": 0}])
         # Entries that were not accepted keep their score and hash to themselves.
         entries = {e["entry_id"]: e for e in after["entries"]}
         self.assertEqual(len(entries), 5)
@@ -1266,7 +1346,7 @@ class LifeDesk(HutterBase, unittest.TestCase):
 
         # A pending entry leaks nothing.
         before = self.cause()
-        self.assertEqual(set(before["queue"][0]), {"handle", "task_id", "created_at"})
+        self.assertEqual(set(before["queue"][0]), {"handle", "github_id", "task_id", "created_at"})
         self.assertEqual((len(before["queue"]), before["entries"], before["leaderboard"]), (5, [], []))
         task = next(t for t in before["tasks"] if t["id"] == "life-test")
         self.assertEqual((task["best_cells"], task["best_entry_id"], task["pending"], task["solvers"]), (40, None, 5, 0))
@@ -1304,8 +1384,8 @@ class LifeDesk(HutterBase, unittest.TestCase):
         task = next(t for t in after["tasks"] if t["id"] == "life-test")
         self.assertEqual((task["best_cells"], task["best_entry_id"], task["pending"], task["solvers"]), (20, smaller, 0, 2))
         self.assertEqual(after["leaderboard"], [
-            {"handle": "alice", "saved_cells": 12, "verified_entries": 1, "warmups": 0},
-            {"handle": "carol", "saved_cells": 8, "verified_entries": 1, "warmups": 0}])
+            {"handle": "alice", "github_id": 1, "saved_cells": 12, "verified_entries": 1, "warmups": 0},
+            {"handle": "carol", "github_id": 4, "saved_cells": 8, "verified_entries": 1, "warmups": 0}])
         entries = {e["entry_id"]: e for e in after["entries"]}
         self.assertEqual([entries[first][k] for k in ("cells", "period", "dx", "dy", "agent")], [28, 10, 0, -1, "Claude Code"])
         self.assertNotIn("Hidden agent", json.dumps(after))
@@ -1363,7 +1443,7 @@ class LifeDesk(HutterBase, unittest.TestCase):
         self.assertFalse({*ids, worse} & {e["entry_id"] for e in cause["entries"]})
         task = next(t for t in cause["tasks"] if t["warmup"])
         self.assertEqual((task["best_cells"], task["best_entry_id"], task["solvers"]), (9, None, 2))
-        self.assertIn({"handle": "erin", "saved_cells": 0, "verified_entries": 0, "warmups": 1}, cause["leaderboard"])
+        self.assertIn({"handle": "erin", "github_id": e2e.HANDLES.index("erin") + 1, "saved_cells": 0, "verified_entries": 0, "warmups": 1}, cause["leaderboard"])
         self.assertEqual([(w["handle"], w["first"], w["holds"]) for w in cause["warmups"]], [("frank", False, False), ("erin", True, True)])
         self.assertNotIn("warmup-life-test", {w["task_id"] for w in self.call("GET", "/api/hutter")[1]["warmups"]})
         self.assertRegex(self.page("/u/@erin")[2], r'"/[a-z]+#tasks">warmup-life-test</a></td><td>First to solve it, fewest so far</td>.*\d cells</td>')
@@ -1466,7 +1546,7 @@ class RoundsDesk(HutterBase, unittest.TestCase):
 
         # A pending entry leaks nothing.
         before = self.cause()
-        self.assertEqual(set(before["queue"][0]), {"handle", "task_id", "created_at"})
+        self.assertEqual(set(before["queue"][0]), {"handle", "github_id", "task_id", "created_at"})
         self.assertEqual((len(before["queue"]), before["entries"], before["leaderboard"]), (4, [], []))
         task = next(t for t in before["tasks"] if t["id"] == "rounds-test")
         self.assertEqual((task["best_metres"], task["best_entry_id"], task["pending"], task["max_stops"]), (2000000, None, 4, 8))
@@ -1499,6 +1579,8 @@ class RoundsDesk(HutterBase, unittest.TestCase):
         self.assertTrue(all(h["metres"] and h["handle"] and h["judged_at"] for h in after["history"]))
         task = next(t for t in after["tasks"] if t["id"] == "rounds-test")
         self.assertEqual((task["best_metres"], task["best_entry_id"], task["pending"], task["solvers"]), (near, second, 0, 2))
+        saved = [r["saved_metres"] for r in after["leaderboard"]]
+        self.assertEqual(saved, sorted(saved, reverse=True))
         self.assertEqual({r["handle"]: r["saved_metres"] for r in after["leaderboard"]}, {"alice": 2000000 - long, "carol": long - near})
         self.assertNotIn("Hidden agent", json.dumps(after))
         entries = {e["entry_id"]: e for e in after["entries"]}
@@ -1551,7 +1633,7 @@ class RoundsDesk(HutterBase, unittest.TestCase):
         self.assertEqual(self.score("grace", worse)[0], "superseded")
         cause = self.cause()
         self.assertFalse({*ids, worse} & {e["entry_id"] for e in cause["entries"]})
-        self.assertIn({"handle": "erin", "saved_metres": 0, "verified_entries": 0, "warmups": 1}, cause["leaderboard"])
+        self.assertIn({"handle": "erin", "github_id": e2e.HANDLES.index("erin") + 1, "saved_metres": 0, "verified_entries": 0, "warmups": 1}, cause["leaderboard"])
 
     def test_d_submit_client(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -1647,6 +1729,12 @@ class Site(unittest.TestCase):
         with open(os.path.join(public, "cause.js"), encoding="utf-8") as f:
             wanted = set(re.findall(r'\$\("([\w-]+)"', f.read()))
         self.assertIn("kpi-judge", wanted)
+        with open(os.path.join(public, "lab.js"), encoding="utf-8") as f:
+            lab = set(re.findall(r'getElementById\("([\w-]+)"\)', f.read()))
+        self.assertIn("track-board", lab)
+        with open(os.path.join(public, "hutter.html"), encoding="utf-8") as f:
+            self.assertEqual(lab - set(re.findall(r' id="([\w-]+)"', f.read())), set())
+        wanted |= lab
         for name in ("fmm.html", "climate.html", "life.html", "rounds.html"):
             with open(os.path.join(public, name), encoding="utf-8") as f:
                 self.assertEqual(wanted - set(re.findall(r' id="([\w-]+)"', f.read())), set(), name)
@@ -1880,11 +1968,11 @@ class Generator(unittest.TestCase):
         self.assertEqual(code, 0)
         page = out["demo.html"]
         self.assertIn('<a href="/entry/7">Up &lt;1&gt;</a>', page)
-        self.assertLess(page.index("Up &lt;1&gt;"), page.index("No &amp; no"))
-        self.assertIn('<li id="dead-ends">', page)
+        self.assertRegex(page, r'<li class="lesson dead" [^>]*id="dead-ends">')
+        self.assertRegex(page, r'<li class="lesson none" [^>]*data-by="7" data-login="h" id="tried">')
         self.assertIn('New best by <a href="https://github.com/h"', page)
         self.assertLess(page.index("No &amp; no"), page.index("Too slow"))
-        self.assertIn("<summary>Tried without a gain: 1</summary>", page)
+        self.assertNotIn("No &amp; no", page.split('id="progress"')[1])  # what worked is a list of its own
         self.assertIn('"7": [', out["notes.js"])  # for the record page of whoever tried it
         for bad in ({"progress": [dict(step, bundle_sha256="x")]}, {"progress": [dict(step, text="Why")]}, {"progress": [dict(step, by="<b>")]},
                     {"dead_ends": [dict(dead, source="javascript:x")]}, {"dead_ends": [dict(dead, by="a b")]}, {"dead_ends": [dict(dead, by_id="7")]},
@@ -1968,7 +2056,8 @@ class Generator(unittest.TestCase):
 class Seed(unittest.TestCase):
     def test_committed_files_match_their_sources(self):
         paths = [os.path.join(e2e.WORKER, *p.split("/")) for p in (
-            "seed_hutter.sql", "src/notes.js", "public/hutter.html", "public/climate.html", "public/climate/join.txt", "public/fmm.html", "public/life.html", "public/life/join.txt", "public/rounds.html", "public/rounds/join.txt", "public/index.html", "public/sitemap.xml", "public/llms.txt")]
+            "seed_hutter.sql", "src/notes.js", "public/hutter.html", "public/climate.html", "public/climate/join.txt", "public/fmm.html", "public/life.html", "public/life/join.txt", *("public/%s/%s.txt" % (c, t) for c in ("climate", "dna", "fmm", "life", "quantize", "rounds")
+                                                                  for t in ("attack", "research", "audit", "overnight")), "public/rounds.html", "public/rounds/join.txt", "public/index.html", "public/sitemap.xml", "public/llms.txt")]
 
         def read():
             out = []

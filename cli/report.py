@@ -16,7 +16,7 @@ import time
 import nullcline_worker as nc
 
 DESK = "https://nullcline.taiwancapex.com"
-SHOWN = ("task", "title", "approach", "setup", "result", "spent", "stopped", "not_tried", "script_url", "agent", "model", "builds_on")
+SHOWN = ("task", "track", "title", "approach", "setup", "result", "spent", "stopped", "not_tried", "script_url", "agent", "model", "builds_on")
 
 
 def show(report):

@@ -502,7 +502,7 @@ export async function judgeVerdict({ request, env, ctx }) {
 // The entries that wait and the judge's last visit, the same for every kind of cause.
 export const queueQueries = (env, slug) => [
   env.DB.prepare(
-    `SELECT a.handle, e.task_id, e.created_at FROM hutter_entries e JOIN accounts a ON a.github_id = e.github_id
+    `SELECT a.handle, e.github_id, e.task_id, e.created_at FROM hutter_entries e JOIN accounts a ON a.github_id = e.github_id
       WHERE e.status = 'pending' AND ${inCause("e.task_id")} ORDER BY e.queue_no LIMIT 20`).bind(slug),
   env.DB.prepare("SELECT last_seen_at FROM hutter_judge"),
 ];
@@ -551,7 +551,7 @@ async function summary(env, slug) {
         GROUP BY t.id ORDER BY t.id`).bind(slug),
     // Warm-ups are left out, or a busy day of them would push the real entries off the list.
     env.DB.prepare(
-      `SELECT e.id AS entry_id, e.task_id, a.handle, e.status, e.reason, e.judged_at,
+      `SELECT e.id AS entry_id, e.task_id, e.github_id, a.handle, e.status, e.reason, e.judged_at,
               CASE WHEN e.status = 'verified' THEN e.decoder_bytes END AS decoder_bytes,
               CASE WHEN e.status = 'verified' THEN e.total_bytes END AS total_bytes,
               CASE WHEN e.status = 'verified' THEN e.bundle_sha256 END AS bundle_sha256,
@@ -578,12 +578,12 @@ async function summary(env, slug) {
                       SELECT idea_by, share, 0, NULL, idea, judged_at FROM v WHERE share_percent > 0
                       UNION ALL
                       SELECT d.github_id, d.bytes, 0, NULL, NULL, v.judged_at FROM dead_ends d JOIN v ON v.id = d.entry_id)
-       SELECT a.handle, SUM(p.credit) AS credit_bytes, SUM(p.entry) AS verified_entries,
+       SELECT a.handle, p.github_id, SUM(p.credit) AS credit_bytes, SUM(p.entry) AS verified_entries,
               COUNT(DISTINCT p.warmup_id) AS warmups, COUNT(DISTINCT p.idea) AS ideas
          FROM parts p JOIN accounts a ON a.github_id = p.github_id GROUP BY p.github_id
         ORDER BY credit_bytes DESC, warmups DESC, MIN(p.judged_at), a.handle LIMIT 50`).bind(slug),
     env.DB.prepare(
-      `SELECT * FROM (SELECT e.id AS entry_id, e.task_id, a.handle, e.total_bytes, e.credit_bytes, e.judged_at
+      `SELECT * FROM (SELECT e.id AS entry_id, e.task_id, e.github_id, a.handle, e.total_bytes, e.credit_bytes, e.judged_at
          FROM hutter_entries e JOIN accounts a ON a.github_id = e.github_id
         WHERE e.status = 'verified' AND NOT ${warmup("e.task_id")} AND ${inCause("e.task_id")}
         ORDER BY e.queue_no DESC LIMIT 500) ORDER BY entry_id`).bind(slug),
