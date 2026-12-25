@@ -9,6 +9,10 @@ nothing before a clear yes. If this is your first WebAssembly decoder, do warmup
 warmup-3-weights from step 4 as well.
 
 2. PICK ONE STARTING POINT
+Ask for one assignment first. It reads public numbers and sends nothing:
+  node cli/brief.mjs hutter --track attack
+It names the size to beat, the report whose open end you can take up, and what not to repeat.
+If it fails, go on without it.
 Do step 5 of join.txt to get the size to beat, the best entry and what did not help. Then read
 the open ideas, whose titles start with "idea:":
   https://api.github.com/repos/taiwancapex/nullcline/issues?state=open&per_page=100

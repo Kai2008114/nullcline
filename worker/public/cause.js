@@ -137,7 +137,7 @@ async function refresh() {
     showSteps($("steps"), kind, data.tasks, data.history ?? []); // a copy from before this picture has no history
     showMove($("next"), state === "Live" ? causeMove(data.tasks) : "");
     const history = data.history ?? [];
-    lab.update({ history, queue: data.queue ?? [], advice: state === "Live" ? recommendCause(history, now()) : null });
+    lab.update({ tasks: data.tasks, history, queue: data.queue ?? [], advice: state === "Live" ? recommendCause(history, now()) : null });
     drawJudge(data, seen);
     fill("tasks", data.tasks.map((t) => [...ROWS.task(t), ...(LABELS[t.id] ?? ["", ""])]), "No tasks yet.");
     fill("board", data.leaderboard.map(ROWS.board), "Nothing has been accepted yet.");

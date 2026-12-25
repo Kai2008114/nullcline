@@ -465,7 +465,7 @@ main > .badge + h1 { margin-top: .75rem; }
 .tracks em[hidden] { display: none; }
 .tracks label:first-of-type { grid-column: 1 / -1; }
 #tracks { min-height: 17.25rem; } /* lab.js fills these two, so keep their room */
-#track-why { min-height: 3.2em; }
+#track-why { min-height: 6.4em; } /* four lines: the track, the task of brief.js, why, and a report to start from */
 .join :focus-visible { outline-color: var(--page); }
 .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; list-style: none; margin: 0 0 1.5rem; padding: 0; counter-reset: step; }
 .steps li { counter-increment: step; border-top: 2px solid currentColor; padding-top: .5rem; }
@@ -622,7 +622,8 @@ pre { overflow-x: auto; margin: 0 0 1rem; padding: 1rem; background: var(--sheet
   #tracks { min-height: 45.75rem; }
   .agent { min-height: 28rem; }
   .agent.with-commands { min-height: 34.25rem; }
-  #track-why, .meter + p { min-height: 4.8em; }
+  .meter + p { min-height: 4.8em; }
+  #track-why { min-height: 16em; }
   .pulse { min-height: 3.2em; }
   .goal-line { left: calc(100% * var(--share)); }
   .row { grid-template-columns: 1fr; gap: .1rem; margin-bottom: .7rem; }

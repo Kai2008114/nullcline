@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { test } from "node:test";
-import { CHOICES, STALLED_RUN, assign, beat, main, plain, text } from "../cli/brief.mjs";
+import { CHOICES, STALLED_RUN, assign, beat, line, main, plain, text } from "../cli/brief.mjs";
 
 // The Desk's own numbers, read as text: its modules import files that Node cannot load.
 const src = (name) => readFileSync(new URL(`../worker/src/${name}`, import.meta.url), "utf8");
@@ -100,8 +100,8 @@ test("names the score that the Desk would accept", () => {
 test("the tracks and guides it points to exist", async () => {
   for (const track of CHOICES) assert.ok(TRACKS.includes(track));
   const pub = new URL("../worker/public/", import.meta.url);
-  const hosted = readdirSync(new URL("../causes/", import.meta.url)).filter((slug) => slug !== "hutter" && existsSync(new URL(`${slug}/attack.txt`, pub)));
-  assert.ok(hosted.length >= 6);
+  const hosted = readdirSync(new URL("../causes/", import.meta.url)).filter((slug) => existsSync(new URL(`${slug}/attack.txt`, pub)));
+  assert.ok(hosted.length >= 7 && hosted.includes("hutter"));
   for (const slug of hosted) {
     for (const track of CHOICES) {
       const guide = readFileSync(new URL(`${slug}/${track}.txt`, pub), "utf8");
@@ -112,6 +112,35 @@ test("the tracks and guides it points to exist", async () => {
   assert.match(readFileSync(new URL("tried.txt", pub), "utf8"), /node cli\/brief\.mjs CAUSE\n/);
   assert.equal(await main(["fmm", "--track", "overnight"]), 2);
   assert.equal(await main([]), 2);
-  assert.equal(await main(["hutter"]), 2);
   assert.equal(await main(["fmm", "--desk", "http://127.0.0.1:9"]), 1); // no Desk: no brief, and the guide goes on
+  assert.equal(await main(["hutter", "--desk", "http://127.0.0.1:9"]), 1);
+});
+
+test("Hutter keeps the track that its page chooses from the sizes", () => {
+  const tasks = [{ id: "h", warmup: false, best_bytes: 1000, best_entry_id: 3 }, { id: "warmup-x", warmup: true }];
+  const stalled = Array.from({ length: STALLED_RUN }, (_, i) => report(i + 1, "h"));
+  const hutter = (extra) => assign({ cause: "hutter", tasks, reports: stalled, now: NOW, ...extra });
+  assert.equal(hutter({}).track, "research");
+  const advised = hutter({ advice: ["attack", "The best size changed in the last two days."] });
+  assert.equal(advised.track, "attack");
+  assert.match(advised.why, /Continue none of them unchanged\. The best size changed in the last two days\.$/);
+  // A track that the person chose wins, and so does a task: the advice was about the main task as a whole.
+  assert.equal(hutter({ advice: ["attack", "Why."], track: "audit" }).track, "audit");
+  assert.doesNotMatch(hutter({ advice: ["attack", "Why."], track: "audit" }).why, /Why\./);
+  assert.doesNotMatch(hutter({ task: "h" }).why, /You named/); // with one main task there was nothing to choose
+});
+
+test("the page of a cause says the same in one line", () => {
+  const b = brief({ task: "a", track: "attack", reports: [report(4, "a", { stopped: "partial gain" })] });
+  assert.equal(line(b), "Task a: fewer than 23 multiplications, or 23 with at most 54 additions. Nobody else shows a sign on it now, and it has 1 report. Nobody has beaten its start. Report 4 left something open to start from.");
+  // The page leaves out the other tasks, which it lists itself.
+  const spread = brief({ reports: [report(1, "a")] });
+  assert.match(spread.why, /^Nobody else shows a sign on it now, and it has 0 reports\. a has 1 report and 0 accounts at work\./);
+  assert.equal(line(spread), "Task b: fewer than 23 multiplications, or 23 with at most 54 additions. Nobody else shows a sign on it now, and it has 0 reports. Nobody has beaten its start.");
+  assert.doesNotMatch(line(brief({})), /Report/);
+  // lab.js gives the brief what the script gives it, and inserts the line as text.
+  const lab = readFileSync(new URL("../worker/public/lab.js", import.meta.url), "utf8");
+  assert.match(lab, /import \{ CHOICES, assign, line \} from "\/brief\.js";/);
+  assert.match(lab, /assign\(\{ cause: slug, tasks: page\.tasks, history: page\.history,\s+reports, working: working\.filter\(\(w\) => w\.cause === slug\), hereSeconds: HERE, track, advice, now: now\(\) \}\)/);
+  assert.doesNotMatch(lab, /innerHTML|insertAdjacentHTML/);
 });

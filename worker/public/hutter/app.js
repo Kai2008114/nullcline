@@ -52,9 +52,9 @@ const card = agentCard($("agent"));
 const lab = openLab("hutter", card);
 
 let opened; // seconds, from site.json
-function drawTracks(task, history, queue) {
+function drawTracks(tasks, task, history, queue) {
   const advice = opened ? recommend(task, history, opened, now()) : null;
-  lab.update({ history, queue, advice });
+  lab.update({ tasks, history, queue, advice, byRule: true });
   if (advice) showMove($("next"), hutterMove(advice, open));
 }
 
@@ -250,7 +250,7 @@ function drawLive(data) {
   const task = mainTask(data);
   if (!task) return;
   const history = data.history.filter((h) => h.task_id === task.id);
-  drawTracks(task, history, queue);
+  drawTracks(data.tasks, task, history, queue);
   showHolder($("holder"), task, history);
   showNewSteps($("new-steps"), task, history);
   const saved = savedBytes(task);
