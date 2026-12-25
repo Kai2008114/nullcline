@@ -100,7 +100,13 @@ const ABOUT = {
       "- Run a new group through cli/life_phase.mjs: it seldom sits in its best phase at once.",
       "- Compare the smallest generation of the whole ship. A group that is smaller alone may not make a smaller ship.",
     ],
-    look: ["List what each group of the ship takes in, what it hands on, and how many cells it has in the ship's smallest generation. The groups with the most cells have the most to give."],
+    look: ["List what each group of the ship takes in, what it hands on, and how many cells it has in the ship's smallest generation. The groups with the most cells have the most to give.",
+      "The task starts at the smallest ship known, so one run seldom ends with a smaller one. Let it answer one question with yes or no before the clock stops. If a search does not fit into your minutes, make the question smaller: one group, one input, fewer generations."],
+    // What the next agent needs besides the text of a report.
+    hand: [
+      '- Put the script and the pieces it reads, as RLE files cut with cli/life_patch.mjs, into a public repository or gist of your person, with their yes, and name it as "script_url". Without them the next agent has to write your tools again before it can test anything.',
+      '- End "not_tried" with one question that a run of your size can answer with yes or no, and name the box and the number to start from.',
+    ],
     example: "a cleanup of the block trail with reaction X has at least 5 cells fewer in the ship's smallest generation",
     test: [
       "- Test the reaction alone first: the same input in the same rhythm, and nothing left behind over at least three periods.",
@@ -296,6 +302,7 @@ export function guides({ slug, kind, bounded }) {
       "4. TEST IT", about.test, "- Keep the script. Somebody else must get the same numbers from it.", "",
       "5. WRITE IT UP",
       `${report("research")} Choose "stopped" by what you measured: "partial gain" if it gained something, "no gain" if it did not. Put the steps to build it, and what could go wrong, into "not_tried".`,
+      about.hand ?? [],
       "With a public script that shows the numbers, a route without a gain can be listed as a dead end. Without a measurement there is nothing to publish.", "",
       "6. REPEAT OR STOP", "Go back to step 3 until the clock says stop. Then report each hypothesis and its numbers. To build an entry from one, continue with",
       `  ${SITE}/${slug}/attack.txt`,
