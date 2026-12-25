@@ -36,6 +36,15 @@ private.
 | Two bits per base | 2,500,000 | 2 |
 | `xz -9e` | 2,377,948 | 1.902 |
 | Baseline: 826 decoder + 2,362,017 blob | 2,362,843 | 1.890 |
+| [GeCo3](https://github.com/cobilab/geco3), level 16 | 2,142,862 | 1.714 |
+| [JARVIS3](https://github.com/cobilab/jarvis3), level 36 | 2,079,495 | 1.664 |
+
+The last two are compressors made for DNA, measured on 2026-12-25 by `rivals.sh` on a Linux runner of GitHub
+Actions (workflow `rivals`): GeCo3 at commit `6d5c4f4` with levels 1 to 16, JARVIS3 at commit `519b431` with
+levels 20 to 39, each output unpacked again and compared with the target. The table has the smallest of each.
+These are the sizes of their output alone: an entry also counts its decoder, has 300 seconds and 1,024 MiB, and
+may not import anything. So the baseline is behind what is known, by about 283,000 bytes, and an entry that
+gets below 2,079,495 bytes is ahead of both tools on this stretch.
 
 `baseline/` counts what followed the last 11 bases so far, on both strands of the double helix, and
 feeds that to a binary range coder. It knows nothing else.
@@ -65,7 +74,7 @@ Ideas that this model did not have:
 ## What a win means
 
 It is practice. This is one stretch of one genome, chosen for this project, so no published result can
-be compared with it. A reference genome is stored once, so the bytes saved here do not relieve anybody's
+be compared with it; the two tools above were measured on it here. A reference genome is stored once, so the bytes saved here do not relieve anybody's
 storage. What can carry over is the model.
 
 ## Source and terms

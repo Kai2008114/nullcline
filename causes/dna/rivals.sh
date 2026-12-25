@@ -40,7 +40,7 @@ fi
 if get jarvis3 https://github.com/cobilab/jarvis3 "${JARVIS3_COMMIT:-519b431095a70219bfb4c474628bc7398f666fd0}" && (cd "$work/jarvis3/src" && make -s 2>&1 | tail -3); then
   bin="$work/jarvis3/src"
   "$bin/JARVIS3" -s 2>&1 | head -60 || true
-  for level in ${JARVIS3_LEVELS:-20 21 22 23 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40}; do
+  for level in ${JARVIS3_LEVELS:-20 21 22 23 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39}; do
     dir="$work/jarvis3-$level"; mkdir -p "$dir"; cp "$work/target.txt" "$dir/t.txt"
     start=$(date +%s)
     (cd "$dir" && timeout "$limit" "$bin/JARVIS3" -l "$level" t.txt > pack.log 2>&1 && timeout "$limit" "$bin/JARVIS3" -d t.txt.jc > unpack.log 2>&1) || tail -3 "$dir/pack.log"

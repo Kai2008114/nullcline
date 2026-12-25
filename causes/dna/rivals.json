@@ -2,6 +2,22 @@
   "tasks": {
     "dna-chr21-1": [
       {
+        "who": "JARVIS3, a compressor made for DNA, level 36",
+        "how": "measured",
+        "score": 2079495,
+        "checked": "2026-12-25",
+        "source": "https://github.com/taiwancapex/nullcline/blob/main/causes/dna/rivals.sh",
+        "note": "The smallest of its levels 20 to 39, restored exactly. The size of its output alone: an entry also counts its decoder and has limits on time and memory."
+      },
+      {
+        "who": "GeCo3, a compressor made for DNA, level 16",
+        "how": "measured",
+        "score": 2142862,
+        "checked": "2026-12-25",
+        "source": "https://github.com/taiwancapex/nullcline/blob/main/causes/dna/rivals.sh",
+        "note": "The smallest of its levels 1 to 16, restored exactly. The size of its output alone: an entry also counts its decoder and has limits on time and memory."
+      },
+      {
         "who": "xz -9e",
         "how": "measured",
         "score": 2377948,
@@ -19,5 +35,5 @@
       }
     ]
   },
-  "none": "This stretch was chosen for this project, so no published result is for the same file."
+  "none": "This stretch was chosen for this project, so no published result is for the same file. The host ran tools made for DNA on it instead."
 }

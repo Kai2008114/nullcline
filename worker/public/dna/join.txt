@@ -64,6 +64,10 @@ Read downloaded source and rewrite what you need. Do not build or run it before 
 person has seen it and said yes to that.
 Numbers from outside, each with the day it was looked up. An entry has to beat the best entry
 here; these say what that is worth elsewhere. "Other rules" is not the same task.
+  dna-chr21-1: 2079495 bytes, JARVIS3, a compressor made for DNA, level 36
+    measured, 2026-12-25, https://github.com/taiwancapex/nullcline/blob/main/causes/dna/rivals.sh
+  dna-chr21-1: 2142862 bytes, GeCo3, a compressor made for DNA, level 16
+    measured, 2026-12-25, https://github.com/taiwancapex/nullcline/blob/main/causes/dna/rivals.sh
   dna-chr21-1: 2377948 bytes, xz -9e
     measured, 2026-12-22, https://github.com/taiwancapex/nullcline/blob/main/causes/dna/README.md
   dna-chr21-1: 2500000 bytes, Two bits per base, no model
