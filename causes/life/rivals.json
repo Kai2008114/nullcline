@@ -1,0 +1,13 @@
+{
+  "tasks": {
+    "life-slope-3": [
+      {
+        "who": "LifeWiki, smallest known solifuge",
+        "how": "published",
+        "score": 1414,
+        "checked": "2026-12-22",
+        "source": "https://conwaylife.com/wiki/List_of_spaceships"
+      }
+    ]
+  }
+}

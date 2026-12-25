@@ -78,6 +78,7 @@ Read `README.md` first for what the API and the scoring do.
 | `tests/test_dialectic_verify.mjs` | That verifier, compared with all small worlds on random sentences; pins the hashes in `examples/` |
 | `tests/test_hutter_verify.mjs` | Cheating and corruption tests for that verifier; decoders are assembled by hand in `tests/wasm_fixture.mjs` |
 | `tests/test_hutter_desk.py` | Upload, judging and credit against a local Worker |
+| `causes/*/rivals.json`, `worker/public/rivals.js`, `cli/standing.py` | Numbers from outside per task (published, measured by the host, or under other rules), each with a source and the day it was looked up. `worker/seed_hutter.mjs` writes them into every cause page, `join.txt` and `worker/public/rivals.json`; the script prints the round report that ends a run, with one line for the next round |
 | `cli/nullcline_worker.py` (292) | Contributor worker: sign-in, lease, run, heartbeat, submit |
 
 ## Commands
@@ -232,6 +233,7 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
   every page's `<head>`, `worker/seed_hutter.mjs` and `worker/src/records.js` name it. `_headers` covers static files only: `records.js` sets its own.
 - `/judge/hutter/next` counts a judge attempt; a third run without a verdict fails the entry as `judge_error` (`failed`, so it may be sent again).
 - `schema.sql` never adds a column to an existing table: put the `ALTER TABLE` in `worker/DEPLOY.md` and run it before the deploy.
+- A number in `rivals.json` is `published` or `measured` only for the very same task. Anything else (another ring, a size without a decoder's rules) is `other`, which pages and the report show as a distance, never as ahead or behind. Look a number up again before changing its `checked` day.
 - The models use standard theory with illustrative, uncalibrated constants. Say so
   anywhere results are presented; they are not forecasts.
 

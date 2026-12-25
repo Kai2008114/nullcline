@@ -8,6 +8,7 @@ import { causeMove, showMove } from "/next.js";
 import { showHolder, showNewSteps } from "/holder.js";
 import { openLab, withFace } from "/lab.js";
 import { recommendCause } from "/hutter/tracks.js";
+import { showRivals } from "/rivals.js";
 import { showSteps } from "/steps.js";
 
 const { slug, kind = "bundle", labels = "{}", bounded } = document.querySelector("main").dataset;
@@ -140,6 +141,7 @@ async function refresh() {
     lab.update({ tasks: data.tasks, history, queue: data.queue ?? [], advice: state === "Live" ? recommendCause(history, now()) : null });
     drawJudge(data, seen);
     fill("tasks", data.tasks.map((t) => [...ROWS.task(t), ...(LABELS[t.id] ?? ["", ""])]), "No tasks yet.");
+    showRivals(document.getElementById("rivals-table"), data.tasks);
     fill("board", data.leaderboard.map(ROWS.board), "Nothing has been accepted yet.");
     if (state === "Live") {
       const board = $("board").tBodies[0], seat = openSeat($("board").tHead.rows[0].cells.length);
