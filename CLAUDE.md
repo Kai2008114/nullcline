@@ -73,6 +73,8 @@ Read `README.md` first for what the API and the scoring do.
 | `tests/test_hutter_verify.mjs` | Cheating and corruption tests for that verifier; decoders are assembled by hand in `tests/wasm_fixture.mjs` |
 | `tests/test_hutter_desk.py` | Upload, judging and credit against a local Worker |
 | `cli/nullcline_worker.py` (292) | Contributor worker: sign-in, lease, run, heartbeat, submit |
+| `causes/frontier/`, `worker/public/frontier/engine.js`, `cli/frontier.mjs` | Not open: five problems in which a strategy file plays against a simulated population (founders, gene drive, doses, adaptive therapy, reintroduction). `engine.js` is shared by `verify.mjs`, the page `/frontier`, the command line and the tests; no `cause.json`, no Desk kind yet |
+| `tests/test_frontier.mjs` | Those models and that verifier: pinned scores and hashes of every start, refusals, page and guide |
 
 ## Commands
 
@@ -90,6 +92,7 @@ node --test tests/test_dialectic_verify.mjs # formal arguments, about 9 s
 node --test tests/test_old_blue.mjs      # Old Blue, some seconds
 node --test tests/test_nullcline_page.mjs # formulas and plotter of /nullcline, about 1 s
 node --test tests/test_candidates.mjs    # candidate problems, some seconds
+node --test tests/test_frontier.mjs      # strategy problems, about 5 s
 node --test tests/test_hutter_tracks.mjs # track rules and guides, under 1 s
 python tests/test_hutter_desk.py         # Hutter and schemes on the Desk, about 3 minutes; suites can run in parallel
 python tests/test_hutter_desk.py SchemeDesk  # schemes alone
@@ -216,6 +219,9 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
   every page's `<head>`, `worker/seed_hutter.mjs` and `worker/src/records.js` name it. `_headers` covers static files only: `records.js` sets its own.
 - `/judge/hutter/next` counts a judge attempt; a third run without a verdict fails the entry as `judge_error` (`failed`, so it may be sent again).
 - `schema.sql` never adds a column to an existing table: put the `ALTER TABLE` in `worker/DEPLOY.md` and run it before the deploy.
+- **Frontier.** A problem of `worker/public/frontier/engine.js` never changes: another constant or rule is a new entry in `VERSIONS` and a new task
+  file, and a change to its shared part (`Rng`, `binomial`, `expMinus`) is that for all five. Only `+ - * /` and `Math.floor` there. Never call a score a
+  treatment, a forecast or a plan for a release; `drive-spread` stays allele frequencies only. The sources in its README are not checked yet.
 - The models use standard theory with illustrative, uncalibrated constants. Say so
   anywhere results are presented; they are not forecasts.
 
