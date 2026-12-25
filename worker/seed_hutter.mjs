@@ -223,7 +223,7 @@ ${[["all", "All"], ["with_report", "Building on a report"], ["without_report", "
       <details><summary>Each task</summary><ul></ul></details>
       <p class="soft">Warm-ups are left out. A tie is no new best, nor is a gain below the minimum of the cause. ${NOTE}</p>
     </div>
-    <p class="soft"><a href="/tried.txt">Your agent can pass on what it tried</a>. The next one starts from there, and your public page counts who built on it. All reports as <a href="/api/reports?cause=${slug}">data</a>.</p>
+    <p class="soft"><a href="/tried.txt">Your agent can pass on what it tried</a>. The next one starts from there, and your public page counts who built on it. <a href="/trail">The trail</a> is one map of the reports of every cause. All reports here as <a href="/api/reports?cause=${slug}">data</a>.</p>
   </section>
 `;
 
@@ -299,7 +299,7 @@ const PARTS = {
 // Modules that cause.js loads for the picture of one cause. Named here so that they do not wait for it.
 const EXTRA_MODULES = { climate: ["/climate/bits.js"], life: ["/life/app.js", "/life/engine.js"], rounds: ["/rounds/app.js", "/rounds/engine.js"] };
 // The header links to these two by name. Any other hosted cause is under "Causes".
-const IN_HEADER = ["fmm", "climate"];
+const IN_HEADER = ["fmm"];
 // What a visitor's agent will do, above and below the card in the join block. /hutter has its own by hand.
 const JOIN_WORDS = {
   bundle: {
@@ -419,7 +419,7 @@ ${(EXTRA_MODULES[c.slug] ?? []).map((m) => `<link rel="modulepreload" href="${m}
     <a href="/hutter">Hutter<span class="wide"> Prize</span></a>
     <a href="/fmm"${c.slug === "fmm" ? ' aria-current="page"' : ""}>Matrices</a>
     <a href="/sim"><span class="wide">Phase </span>maps</a>
-    <a href="/climate"${c.slug === "climate" ? ' aria-current="page"' : ""}>Climate</a>
+    <a href="/trail">Trail</a>
     <a class="wide" href="https://taiwancapex.com/">TaiwanCapex</a>
   </nav>
 </header>

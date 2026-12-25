@@ -228,7 +228,7 @@ async function refresh() {
     [nodes, links] = build(trail, live);
     settle();
     chosen = nodes.find((n) => n.key === key) ?? null;
-    const items = nodes.filter((n) => KINDS[n.kind]), used = items.filter((n) => n.used).length, builds = links.filter((l) => l.kind === "builds").length;
+    const items = nodes.filter((n) => KINDS[n.kind]), used = items.filter((n) => n.used).length, builds = new Set(links.filter((l) => l.kind === "builds").map((l) => l.a)).size;
     badge($("state"), "Live");
     $("count").textContent = `${tally(items)}, by ${count(nodes.filter((n) => n.kind === "person").length, "person", "people")} in ${count(trail.causes.length, "cause")}. `
       + (builds || used ? `${count(builds, "report builds", "reports build")} on an earlier one.` : "No report has been built on yet. The first is still open.");

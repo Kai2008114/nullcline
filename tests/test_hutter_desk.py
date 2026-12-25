@@ -1922,10 +1922,12 @@ class Site(unittest.TestCase):
             self.assertIn('<a href="/#causes"', header, name)
             headers[name] = re.sub(r' aria-current="\w+"', "", header)
             path = "/" + name[:-len(".html")]
-            for cause in ("/hutter", "/fmm", "/climate", "/sim"):
-                self.assertIn('<a href="%s"' % cause, header, name)
+            for link in ("/hutter", "/fmm", "/sim", "/trail"):
+                self.assertIn('<a href="%s"' % link, header, name)
             if '<a href="%s"' % path in header:
                 self.assertIn('<a href="%s" aria-current="page"' % path, header)
+            if "/api/reports?cause=" in html:  # a list of reports leads to the map of all of them
+                self.assertIn('<a href="/trail">The trail</a>', html, name)
             if name == "index.html":
                 self.assertIn('id="causes"', html)
                 continue
