@@ -377,6 +377,7 @@ const page = (c, parts = PARTS[c.kind ?? "bundle"]) => `<!doctype html>
 <link rel="modulepreload" href="/steps.js">
 <link rel="modulepreload" href="/rivals.js">
 <link rel="modulepreload" href="/lab.js">
+<link rel="modulepreload" href="/brief.js">
 <link rel="modulepreload" href="/hutter/tracks.js">
 ${(EXTRA_MODULES[c.slug] ?? []).map((m) => `<link rel="modulepreload" href="${m}">\n`).join("")}<script src="/cause.js" type="module"></script>
 <header>

@@ -81,6 +81,7 @@ was written. `baseline_additions` of `null` means additions are not scored for t
 | `fmm-6x7x9-zt` | 6x7x9 | ZT | 264 | |
 | `fmm-9x11x11-zt` | 9x11x11 | ZT | 721 | |
 | `fmm-14x15x16-zt` | 14x15x16 | ZT | 2043 | |
+| `fmm-14x15x16-zt-2` | 14x15x16 | ZT | 2032 | |
 
 4x4x4 has rank 48 over Q (AlphaEvolve, 2025) but 49 over ZT, and 9x11x11 and 14x15x16
 have lower published ranks over Q (702 and 2010) than over ZT; beating these three tasks
@@ -92,6 +93,12 @@ changes; a new record gets a new id.
 `fmm-4x4x4-zt` and `fmm-4x5x6-zt` are behind the catalogue, which listed 155 and 303
 additions on 2026-12-24. They stay open as practice: only an entry in `fmm-4x4x4-zt-2` or
 `fmm-4x5x6-zt-2` beats a published count of additions.
+
+`fmm-14x15x16-zt` is behind a published scheme as well: on 2026-12-23 DzialoC posted one with 2032
+multiplications over ZT in [issue 39](https://github.com/dronperminov/FastMatrixMultiplication/issues/39) of the catalogue, which
+had not listed it by 2026-12-25. The task stays open as practice: only an entry in `fmm-14x15x16-zt-2`
+beats that number. The same issue has a 9x11x11 scheme with 717 multiplications; `fmm-9x11x11-zt` already
+had an entry with 716 when it was found, so that task keeps its id.
 
 The starting values come from the catalogue. On 2026-12-22 this verifier confirmed each of
 them on the catalogue's own file, at commit `8e63d7055ba069f383fd67d16b3e4ac46bfc4828`, and
@@ -116,6 +123,12 @@ The two tasks ending in `-2` start from files that the verifier confirmed on 202
 |---|---|---|---|---|
 | 4x4x4 | `known/smrt-fmm-schemes/4x4x4_m49_cr155_cn458_ZT_reduced.json` | 49 | 155 | `ad957c094f8e02bc5c04c1c21e4de88dddad92d8444b6405113127ffed8cfbe0` |
 | 4x5x6 | `known/smrt-fmm-schemes/4x5x6_m90_cr303_cn871_ZT_reduced.json` | 90 | 303 | `268492e3c447c311f68e26164eaf077b3b7acf7a27b8bda7f02525e00ca9d804` |
+
+`fmm-14x15x16-zt-2` starts from `ZT/14x15x16_m2032_ZT.json` in the archive that issue 39 links
+(`fmm_108_verified_schemes.zip`, sha256 `b7134821083f46a2d9b27ea4521375d9213b1908f83ba8891cf50766ba32b68d`).
+The file itself has sha256 `28e01363ffcfaa1ea2439cb5ee84301e938c7fc7b3d05090e749d08aac126ccb`. It names its
+format `dimension` and its rank `rank`; with those keys renamed to `n` and `m` the verifier confirmed
+2032 multiplications and 58562 additions on 2026-12-25.
 
 ```sh
 node causes/fmm/verify.mjs --task causes/fmm/tasks/fmm-4x4x4-zt.json --scheme s.json

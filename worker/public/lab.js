@@ -4,6 +4,7 @@ import { bytes, el, everyMinute, getJson, now, when } from "/common.js";
 import { person as named } from "/person.js";
 import { load as loadReports } from "/reports.js";
 import { TRACKS } from "/hutter/tracks.js";
+import { CHOICES, assign, line } from "/brief.js";
 
 const HERE = 2 * 3600; // seconds after the last sign, as in worker/src/working.js
 const STEPS = { reading: "Reading", measuring: "Measuring", building: "Building", verifying: "Verifying", writing: "Writing up" };
@@ -98,12 +99,13 @@ function trackPicker(slug, card) {
   const box = document.getElementById("tracks"), why = document.getElementById("track-why"), guide = document.getElementById("track-guide");
   const choices = { [FIRST]: ["First time here", "Set up, solve a warm-up if there is one, then go on to a main task. The full manual."], ...TRACKS };
   let advice = null; // [track, reason]
+  let said = () => null; // the line of brief.js for a track, once the page has the numbers for it
   const explain = () => {
     if (!advice) return;
-    const [best, reason] = advice, viewed = box.querySelector(":checked").value;
+    const [best, reason] = advice, viewed = box.querySelector(":checked").value, other = viewed !== FIRST && viewed !== best && said(viewed);
     why.textContent = viewed === FIRST ? `Been here before? ${TRACKS[best][0]} is the track that would help most now. ${reason}`
       : viewed === best ? `${TRACKS[best][0]} is recommended now. ${reason}`
-        : `Viewing ${TRACKS[viewed][0]} \u00b7 Recommended: ${TRACKS[best][0]}. ${reason}`;
+        : `Viewing ${TRACKS[viewed][0]} \u00b7 Recommended: ${TRACKS[best][0]}. ${other || reason}`;
   };
   const select = (id) => {
     card.setGuide(`https://nullcline.taiwancapex.com/${slug}/${id}.txt`);
@@ -119,8 +121,9 @@ function trackPicker(slug, card) {
     return el("label", {}, input, el("strong", { textContent: name }), el("em", { textContent: "Recommended now", hidden: true }), el("span", { textContent: text }));
   }));
   return {
-    advise(next) {
-      advice = next;
+    // `line(track)` gives the task and the start that the brief names for another track than the advised one.
+    advise(next, line = () => null) {
+      [advice, said] = [next, line];
       for (const input of box.querySelectorAll("input")) input.parentElement.querySelector("em").hidden = input.value !== next[0];
       explain();
     },
@@ -248,8 +251,9 @@ function lessonList() {
 // ---------------------------------------------------------------------------
 
 // `card` is what agentCard() in common.js returns. The page calls update() with its own numbers:
-// `history` the accepted entries of the main tasks, `queue` what waits for the judge, and `advice`
-// what recommend() or recommendCause() says, or nothing while the cause is closed.
+// `tasks` as the API lists them, `history` the accepted entries of the main tasks, `queue` what waits
+// for the judge, and `advice` what recommend() or recommendCause() says, or nothing while the cause is
+// closed. `byRule` says that the advised track stays, and the brief only adds the task and the start.
 export function openLab(slug, card) {
   const picker = trackPicker(slug, card), lessons = lessonList();
   const board = document.getElementById("track-board"), list = document.getElementById("now");
@@ -259,6 +263,18 @@ export function openLab(slug, card) {
     link.addEventListener("click", () => picker.take(link.closest("article").dataset.track));
   }
 
+  // The assignment that cli/brief.mjs prints, from the same numbers. Until the tasks, the reports and the
+  // signs are all here, the page keeps the advice it came with, so the line does not change twice.
+  const brief = (track, advice) => (page?.tasks && reports && working ? assign({ cause: slug, tasks: page.tasks, history: page.history,
+    reports, working: working.filter((w) => w.cause === slug), hereSeconds: HERE, track, advice, now: now() }) : null);
+  const advise = () => {
+    if (!page?.advice) return null;
+    // Hutter comes with advice from the sizes of its entries (`byRule`); a hosted cause is advised by the brief alone.
+    const b = brief(null, page.byRule ? page.advice : null);
+    const next = b ? [b.track, line(b)] : page.advice;
+    picker.advise(next, (track) => { const other = CHOICES.includes(track) && brief(track); return other ? line(other) : null; });
+    return next;
+  };
   const draw = () => {
     const mine = (working ?? []).filter((w) => w.cause === slug);
     const ofReports = (choose) => (reports ?? []).filter(choose)
@@ -272,9 +288,10 @@ export function openLab(slug, card) {
       audit: reports && ofReports((r) => r.track === "audit"),
       overnight: reports && ofReports((r) => r.track === "overnight"),
     };
+    const advice = advise();
     for (const box of board.children) {
       const id = box.dataset.track, all = items[id], at = (selector) => box.querySelector(selector);
-      box.classList.toggle("advised", page?.advice?.[0] === id);
+      box.classList.toggle("advised", advice?.[0] === id);
       const at_work = mine.filter((w) => w.track === id);
       if (!all) continue;
       const newest = all.toSorted((a, b) => b.at - a.at);
@@ -308,7 +325,6 @@ export function openLab(slug, card) {
   return {
     update(next) {
       page = next;
-      if (next.advice) picker.advise(next.advice);
       draw();
     },
   };

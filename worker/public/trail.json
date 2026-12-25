@@ -49,7 +49,20 @@
   {
    "slug": "fmm",
    "title": "Multiply small matrices in fewer steps",
-   "records": [],
+   "records": [
+    {
+     "entry": 21,
+     "by": "taiwancapex",
+     "date": "2026-12-25",
+     "title": "First step: 717 multiplications, 4 fewer"
+    },
+    {
+     "entry": 22,
+     "by": "taiwancapex",
+     "date": "2026-12-25",
+     "title": "716 multiplications, 1 fewer"
+    }
+   ],
    "dead_ends": [],
    "tried": []
   },

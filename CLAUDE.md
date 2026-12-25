@@ -42,7 +42,7 @@ Read `README.md` first for what the API and the scoring do.
 | `worker/public/lab.js` | "Who is working on it" (check-ins, track board), the choice of a track, GitHub pictures, and "Pitfalls and lessons" (cards of `notes.json` plus reports), for `/hutter` and every hosted cause |
 | `worker/public/person.js` | How an account is shown (`@login`, `Google user 7`). `chronicle.js` passes it on, so that `lab.js` need not load the open world |
 | `worker/src/working.js`, `cli/checkin.py` | Check-ins: `/desk/working`, `/api/working`. One row for each account and cause, gone two hours after the last sign |
-| `cli/brief.mjs` | One assignment for an agent on a hosted cause: task, track, the number to beat, the report to continue, what not to repeat. Fixed rules over `/api/cause`, `/api/reports`, `/api/working` and `notes.json`; step 2 of `attack`, `research` and `audit` (`worker/guides.mjs`) calls it. Checked by `tests/test_brief.mjs` |
+| `worker/public/brief.js`, `cli/brief.mjs` | One assignment for an agent on a cause: task, track, the number to beat, the report to continue, what not to repeat. Fixed rules over the cause's summary, `/api/reports`, `/api/working` and its notes. The script prints it, and step 2 of every `attack`, `research` and `audit` guide calls it (`worker/guides.mjs`; Hutter's by hand); `lab.js` writes its one line under the choice of a track. Hutter keeps the track of `recommend()`. Checked by `tests/test_brief.mjs` |
 | `worker/public/flow.js` | The live phase portrait near the end of the front page: real model, both nullclines, pauses when off the screen |
 | `worker/DEPLOY.md`, `worker/set_judge_token.mjs` | First deploy, checks, rollback; creates the judge secret |
 | `cli/hutter_submit.py` | Verifies a bundle locally and uploads it |
@@ -193,7 +193,7 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
   `/hutter` start with, so a visitor never sees two different lines for one task; a test compares them. The four Hutter tracks are for later visits.
 - The seconds and megabytes on `index`, `sim` and `hutter` were measured on one laptop. Measure again before changing what a guide downloads or runs.
 - R2's `<slug>.json` of a hosted cause is written only after an entry, so it lacks a task added since. `cause.js` then asks the API.
-- `cli/brief.mjs` prints strangers' report text to an agent: each such line starts with `  > `, on one line (`plain`), and a brief says what is
+- `cli/brief.mjs` prints strangers' report text to an agent (the page shows report numbers only): each such line starts with `  > `, on one line (`plain`), and a brief says what is
   open, never what is easy. Its minimum gains repeat those of `hutter.js` and `rounds.js`; a test compares them.
 - `next.js` writes the line "what helps most now" from public numbers. It may say what is open, never what is easy.
 - Every card of the front page has a `data-field`, also the ones written by hand; `seed_hutter.mjs` counts them into the chips above (`causes:fields`). The chips filter by
@@ -209,6 +209,9 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
   founders are enough, that it is about people, or that its endling line is a nullcline.
 - **Candidates.** Look up every number in `BEST` again before a candidate becomes a cause: Hadamard order 668 was still listed as open by many
   pages months after it was found. The page, `join.txt` and `AS_OF` name the same numbers; a test compares them.
+- **Matrix schemes.** The catalogue's `docs/ranks.md` and `docs/additions.md` lag: contributors post new schemes in its issues first.
+  Before a number is called a record, or a task of `fmm` gets its start, read the open issues there as well, verify the file and list it
+  in `causes/fmm/rivals.json`. On 2026-12-25 issue 39 held 717 for 9x11x11 and 2032 for 14x15x16, two days old, while the table said 721 and 2043.
 - **Open world.** While a world runs, never change `VERSION`, a rule in `engine.js`, or an existing line of `innovations.js`: the
   history could no longer be replayed. New parts may be added at the end with a `since` that lies in the future. Any other
   change needs a new `VERSION` and a new world. Contributors write no text there, and designs stay secret until their epoch closes.
