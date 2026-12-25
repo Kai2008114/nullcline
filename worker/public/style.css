@@ -99,6 +99,7 @@ section { margin: 4rem 0 0; }
 .hero .join { grid-column: 2; grid-row: 1 / span 2; min-width: 0; margin: 0; }
 .hero .elsewhere { margin: 0; }
 .hero .lead { text-wrap: pretty; }
+.nowrap { white-space: nowrap; }
 .hero .join > div > :last-child { margin: 1rem 0 0; }
 .ready { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 1rem; }
 .ready strong { flex: 1 0 100%; font: 600 1.35rem/1.3 var(--font-display); } /* the link always comes below it */
@@ -316,8 +317,7 @@ button.outline { box-shadow: inset 0 0 0 1px var(--ink); }
 .rates th[scope=row] { font-weight: 400; }
 /* The first cards only, until somebody asks for all of them. Without scripts all are there. */
 @media (scripting: enabled) {
-  .lessons:not(.all) > li:nth-child(n+10) { display: none; }
-  @media (max-width: 44rem) { .lessons:not(.all) > li:nth-child(n+6) { display: none; } }
+  .lessons:not(.all) > li:nth-child(n+7) { display: none; }
 }
 @media (max-width: 62rem) {
   .track-board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -428,7 +428,11 @@ main > .badge + h1 { margin-top: .75rem; }
 .facts { margin: 0 0 1.25rem; }
 .facts > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; padding: .4rem 0; border-bottom: 1px solid var(--line); }
 .facts dd { font-weight: 600; overflow-wrap: anywhere; }
-.card .facts { margin-top: auto; }
+.card .facts, .card:not(:has(.facts)) .button { margin-top: auto; } /* buttons of a row stand on one line */
+.card .facts { font-size: .9375rem; }
+.card .facts > div { flex-wrap: nowrap; }
+.card .facts dt { flex: none; }
+.card .facts dd { text-align: right; }
 .card .facts > div:last-child { border: 0; }
 .band { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem 3rem; padding: 1.75rem; background: var(--sheet); border: 1px solid var(--line); border-radius: 0 12px 12px 0; }
 .band p { margin: 0; }
@@ -459,13 +463,19 @@ main > .badge + h1 { margin-top: .75rem; }
 .join p { margin-bottom: .75rem; }
 .join code { display: block; font: 1rem/1.5 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; white-space: pre-wrap; }
 .join pre { background: none; border-color: currentColor; }
+/* A command stays on its own line and scrolls sideways: a break inside a name or an option reads as a typing error */
+.join .command { padding-right: 0; }
+.join .command code { padding: 0 2rem .25rem 0; overflow-x: auto; white-space: pre; overflow-wrap: normal; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, currentColor 45%, transparent) transparent; mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent); }
+/* The agents to choose from are one row, which scrolls where it does not fit. The padding is room for the focus ring. */
+.agent .tabs { flex-wrap: nowrap; overflow-x: auto; margin: -5px -5px calc(1rem - 5px); padding: 5px; scrollbar-width: none; }
+.agent .tabs button { flex: none; }
 .agent { min-height: 17rem; } /* common.js fills it, so keep its room */
 .agent.with-commands { min-height: 18.5rem; }
-/* On the front page the card is narrower, so its buttons and commands take more lines */
-@media (min-width: 44.01rem) { .hero .agent.with-commands { min-height: 32.5rem; } }
-@media (min-width: 57rem) { .hero .agent.with-commands { min-height: 27.6rem; } }
-@media (min-width: 62rem) { .hero .agent.with-commands { min-height: 26.1rem; } }
-@media (min-width: 67rem) { .hero .agent.with-commands { min-height: 24.6rem; } }
+@media (min-width: 44.01rem) {
+  .hero .join { padding: 1.75rem 1.5rem; }
+  .hero .agent .tabs { gap: .3rem; }
+  .hero .agent .tabs button { padding-inline: .5rem; font-size: .85rem; }
+}
 .copy { min-width: 7rem; } /* room for "Copied" */
 .tracks { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .75rem; border: 0; margin: 0 0 1rem; padding: 0; }
 .agent + .tracks { margin-top: 1.5rem; }
@@ -553,6 +563,10 @@ footer p { max-width: 75ch; }
 #feedback-ask { color: var(--ink); font-weight: 600; }
 .feedback-tab { position: fixed; right: 1rem; bottom: 1rem; z-index: 4; visibility: hidden; opacity: 0; box-shadow: inset 0 0 0 1px var(--ink), 0 6px 18px rgb(0 0 0 / .18); }
 .feedback-tab.up { visibility: visible; opacity: 1; }
+/* Where the page has no wide margin, the button is a narrow tab inside the margin, so it never lies on a card */
+@media (max-width: 84rem) {
+  .feedback-tab { right: 0; bottom: 1.5rem; width: 1.25rem; min-height: 5.5rem; padding: 0; border-radius: 6px 0 0 6px; font-size: .8rem; line-height: 1.25rem; writing-mode: vertical-rl; }
+}
 .feedback-panel { width: min(34rem, calc(100% - 2rem)); padding: 1.25rem; border: 1px solid var(--line); border-radius: 0 12px 12px 0; background: var(--page); color: var(--soft); }
 .feedback-panel::backdrop { background: rgb(4 14 30 / .55); }
 .feedback-panel .feedback { margin: 0; }
@@ -636,8 +650,7 @@ pre { overflow-x: auto; margin: 0 0 1rem; padding: 1rem; background: var(--sheet
   .moves .next { grid-template-columns: minmax(0, 1fr) auto; min-height: 7.9rem; align-content: start; }
   .moves .next span { grid-row: 2; grid-column: 1 / -1; }
   #tracks { min-height: 45.75rem; }
-  .agent { min-height: 28rem; }
-  .agent.with-commands { min-height: 34.25rem; }
+  .agent, .agent.with-commands { min-height: 19.25rem; }
   .meter + p { min-height: 4.8em; }
   #track-why { min-height: 16em; }
   .pulse { min-height: 3.2em; }

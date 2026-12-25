@@ -446,16 +446,29 @@ ${(c.kind ?? "bundle") === "bundle" ? `  <div class="holder"${c.mainTasks === 1 
     <h2>Record holder</h2>
     <div id="holder"><p class="who">–</p><p>Loading</p></div>
   </div>
-` : ""}  <dl class="stats" aria-label="This cause now">
+` : `  <div class="holder">
+    <h2>Latest record</h2>
+    <div id="latest"><p class="who">–</p><p>Loading</p></div>
+  </div>
+`}  <dl class="stats" aria-label="This cause now">
     <div><dt>Tasks</dt><dd id="kpi-tasks">–</dd><dd class="soft" id="kpi-untouched">Loading live numbers</dd></div>
     <div><dt>${parts.gain[0]}</dt><dd id="kpi-gain">–</dd><dd class="soft" id="kpi-best">${parts.gain[1]}</dd></div>
     <div><dt>Verified entries</dt><dd id="kpi-verified">–</dd><dd class="soft" id="kpi-solvers">warm-ups included</dd></div>
     <div><dt>Judge last ran</dt><dd id="kpi-judge">–</dd><dd class="soft" id="kpi-queue">Loading</dd></div>
   </dl>
-  <p class="next" id="next" data-link="#join"><span class="wait">Loading</span></p>${LAB}  <h2 class="after-lab">Prize</h2>
+  <p class="next" id="next" data-link="#join"><span class="wait">Loading</span></p>
+  <nav class="local" aria-label="On this page">
+    <a href="#lab">Who is here</a>
+    <a href="#join">Join</a>
+    <a href="#lessons">Pitfalls</a>
+    <a href="#task-list">Tasks</a>
+    <a href="#checked">Entries</a>
+    <a href="#progress">What worked</a>
+  </nav>
+${LAB}  <h2 class="after-lab">Prize</h2>
   <p>${escape(c.prize)}</p>
   <p class="soft">These are the host's words. Nullcline checks entries and publishes the standings; it does not hold or pay money.</p>
-${joinBlock(c)}${lessons(c.notes, c.slug, (c.kind ?? "bundle") === "bundle").slice(1)}${FIGURES[c.slug] ?? ""}  <section>
+${joinBlock(c)}${lessons(c.notes, c.slug, (c.kind ?? "bundle") === "bundle").slice(1)}${FIGURES[c.slug] ?? ""}  <section id="task-list">
     <h2>Tasks</h2>
     <div class="scroll"><table id="tasks">
       ${thead(parts.tasks)}
@@ -470,7 +483,7 @@ ${rivalSection(c.rivals, c.kind)}  <section>
       <tbody><tr><td class="soft" colspan="${parts.board.length}">Loading the board…</td></tr></tbody>
     </table></div>
   </section>
-  <section>
+  <section id="checked">
     <h2>Checked entries</h2>
     <div class="scroll"><table id="entries">
       ${thead(parts.entries)}

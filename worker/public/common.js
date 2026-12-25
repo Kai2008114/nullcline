@@ -238,7 +238,8 @@ export function agentCard(box, commands) {
     reset();
   };
   box.replaceChildren(list, panel, note);
-  tabs(list, (name) => {
+  tabs(list, (name, tab) => {
+    list.scrollLeft = tab.offsetLeft - list.offsetLeft - 40; // where the row is wider than the card
     agent = all.find((a) => a[0] === name);
     if (ready) keepAgent(name);
     draw();

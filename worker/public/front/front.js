@@ -13,7 +13,8 @@ const AHEAD = 0.75; // the front runs this many steps ahead of the last mark
 const BAR = 26; // room for the bar that stands for older marks
 
 // `face(account)` gives the picture of an account. `onSeek(shown, items)` hears how far the history has run.
-export function openFront(box, { face, seconds = 1.6, onSeek = () => {} }) {
+// `whole` shows all of it at once, and the history runs only when play() is called.
+export function openFront(box, { face, seconds = 1.6, onSeek = () => {}, whole = false }) {
   const ground = svg("svg", { "aria-hidden": "true" }), land = svg("path", { class: "land" }), ties = svg("g", { class: "ties" }), edge = svg("path", { class: "edge" });
   ground.append(land, ties, edge);
   const marks = el("div", { className: "marks", ariaHidden: "true" }), list = el("div", { className: "front-rows" }), tip = el("div", { className: "tip", hidden: true });
@@ -256,6 +257,7 @@ export function openFront(box, { face, seconds = 1.6, onSeek = () => {} }) {
     show(groups, options) {
       show(groups, options);
       if (started) return;
+      if (whole) { if (rows.length) { started = true; seen.disconnect(); shown = target = items.length; onSeek(shown, items); settle(); } return; }
       if (calm() || document.hidden) { started = true; seen.disconnect(); run(items.length, 1); } else { seen.disconnect(); seen.observe(box); }
     },
     play,

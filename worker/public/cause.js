@@ -5,7 +5,7 @@ import {
   waiting, when,
 } from "/common.js";
 import { causeMove, showMove } from "/next.js";
-import { showHolder, showNewSteps } from "/holder.js";
+import { account, showHolder, showNewSteps } from "/holder.js";
 import { avatar, openLab, withFace } from "/lab.js";
 import { causeFront } from "/front/cause.js";
 import { recommendCause } from "/hutter/tracks.js";
@@ -122,6 +122,21 @@ function drawJudge(data, seen) {
   $("kpi-queue").textContent = `${late ? "Late, " : ""}${pending ? bytes(pending) : "nothing"} waiting`;
 }
 
+// The newest accepted entry of a cause that has no single record to hold: several main tasks, or no sizes in bytes.
+const REACHED = {
+  bundle: (h) => `${bytes(h.total_bytes)} bytes`, scheme: (h) => `${bytes(h.rank)} multiplications`, life: (h) => `${bytes(h.cells)} cells`,
+  rounds: (h) => `${km(h.metres)} km`, bestknown: (h, t) => `${bytes(h.score)} ${t.unit}s`,
+}[kind];
+function drawLatest({ tasks, history }) {
+  const box = document.getElementById("latest"), main = new Map(tasks.filter((t) => !t.warmup).map((t) => [t.id, t]));
+  if (!box) return;
+  const last = (history ?? []).filter((h) => main.has(h.task_id)).sort((a, b) => a.judged_at - b.judged_at).at(-1);
+  if (!last) box.replaceChildren(el("p", { className: "who", textContent: "Nobody yet" }), el("p", { textContent: "No entry has beaten a starting score yet." }));
+  else box.replaceChildren(el("p", { className: "who" }, account(last.handle)),
+    el("p", {}, `${REACHED(last, main.get(last.task_id))} on ${last.task_id}, accepted `, when(last.judged_at), ". ",
+      el("a", { href: `/entry/${last.entry_id}`, textContent: "See the record" })));
+}
+
 // Only for a cause with one main task of files: the other kinds have no history of sizes.
 function drawHolder({ tasks, history }) {
   const box = document.getElementById("holder"), list = document.getElementById("new-steps");
@@ -144,6 +159,7 @@ async function refresh() {
     badge($("state"), state);
     drawTotals(data);
     drawHolder(data);
+    drawLatest(data);
     showSteps($("steps"), kind, data.tasks, data.history ?? []); // a copy from before this picture has no history
     showMove($("next"), state === "Live" ? causeMove(data.tasks) : "");
     const history = data.history ?? [];

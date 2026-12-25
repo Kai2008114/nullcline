@@ -36,7 +36,8 @@ test("the line at the top of a page states only what is open", () => {
   assert.equal(causeMove([task(1, { best_bytes: 1000 })]), "Only one account has an accepted entry. The next one needs at most 936 bytes.");
   assert.equal(causeMove([task(1, { best_bytes: 1000 }), warmup]),
     "Only one account has an accepted entry. The next one needs at most 936 bytes. Start with a warm-up: 1 is unsolved.");
-  assert.equal(causeMove([task(2), task(1)]), "");
+  assert.equal(causeMove([task(2), task(1)]), "Every main task has an accepted entry, 1 of 2 from one account only. The next one has to beat the best score in the table.");
+  assert.equal(causeMove([task(1), task(1)]), "Every main task has an accepted entry, each from one account only. The next one has to beat the best score in the table.");
   assert.equal(hutterMove(["audit", "Why."], true), "Audit. Why.");
   assert.equal(hutterMove(["audit", "Why."], false), "");
 });

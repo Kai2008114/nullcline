@@ -3,6 +3,9 @@
 @media (prefers-color-scheme: dark) {
   :root { --g0: #00a888; --g1: #e76624; --g2: #338ced; --sea: #143359; --land: #3f3d33; --ice: #6f86a5; --band: rgb(255 255 255 / .12); }
 }
+/* The longest name of an event fits on one line, on the line of the other numbers */
+.stats #event { font-size: 1.125rem; }
+@media (min-width: 62rem) { .stats #event { font-size: 1.125rem; line-height: 2rem; letter-spacing: -.01em; white-space: nowrap; } }
 canvas { display: block; width: 100%; touch-action: pan-y; }
 button.outline { box-shadow: inset 0 0 0 1px var(--ink); }
 .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .25rem 1rem; margin: 2.5rem 0 0; }

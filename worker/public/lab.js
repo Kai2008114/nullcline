@@ -138,16 +138,16 @@ function trackPicker(slug, card) {
 // ---------------------------------------------------------------------------
 // Pitfalls and lessons: the cards of the page, and the reports
 
-// "stopped" of a report -> [name of its filter, look of its card]. The first two are also on the page itself.
+// "stopped" of a report -> [name of its filter, look of its card]. "no gain" and "ruled out" are also on the page itself.
 const OUTCOMES = {
-  "ruled out": ["Ruled out", "dead"],
-  "no gain": ["No gain", "none"],
+  confirmed: ["Confirmed", "part"],
   "partial gain": ["Partial gain", "part"],
+  "no gain": ["No gain", "none"],
+  "ruled out": ["Ruled out", "dead"],
   "too slow": ["Too slow", "none"],
   "limit reached": ["Ran out of time", "none"],
   "could not make it work": ["Did not get it to work", "dead"],
   "problem found": ["Problem found", "dead"],
-  confirmed: ["Confirmed", "part"],
 };
 const some = (n, one, many) => (n ? [`${bytes(n)} ${n === 1 ? one : many}`] : []);
 
@@ -187,6 +187,7 @@ function showRates(rates) {
     ...(rest ? [el("li", { textContent: `${some.length ? `${bytes(rest)} other ${rest === 1 ? "task" : "tasks"}` : rest === 1 ? "The main task" : `All ${bytes(rest)} main tasks`}: no checked entries yet.` })] : []));
 }
 
+const FEW = 6; // cards before "Show all", as in style.css
 function lessonList() {
   const list = document.getElementById("lesson-list"), filters = document.getElementById("lesson-filters"), all = document.getElementById("lesson-all");
   // What the page itself holds: checked by the project, with a day instead of a time.
@@ -194,7 +195,7 @@ function lessonList() {
     at: Date.parse(li.dataset.date) / 1000, github_id: Number(li.dataset.by) || null, handle: li.dataset.login ?? null,
     text: li.querySelector("h3").textContent, href: `#${li.closest("section").id}`,
     kind: li.dataset.kind === "ruled out" ? "dead" : "tried", says: li.querySelector(".says")?.textContent ?? "" }));
-  let kind = null, known = "", shown = "";
+  let kind = null, known = "", shown = "", wide = false; // `wide`: all cards, because somebody asked
   for (const li of list.querySelectorAll(".lesson[data-by]")) {
     li.querySelector(".author .avatar")?.replaceWith(avatar({ github_id: Number(li.dataset.by), handle: li.dataset.login }, 24));
   }
@@ -212,13 +213,19 @@ function lessonList() {
     filters.replaceChildren(...(cards.length ? [button(null, "All", cards.length),
       ...[...Object.keys(OUTCOMES), ...counts.keys()].filter((k, i, a) => counts.has(k) && a.indexOf(k) === i)
         .map((k) => button(k, OUTCOMES[k]?.[0] ?? k, counts.get(k)))] : []));
-    list.classList.toggle("all", list.classList.contains("all") || Boolean(kind));
-    const cut = !list.classList.contains("all") && cards.at(-1) && getComputedStyle(cards.at(-1)).display === "none";
-    all.hidden = !cut;
-    all.textContent = `Show all ${bytes(cards.length)}`;
+    list.classList.toggle("all", wide || Boolean(kind)); // a filter shows all of its cards
+    all.hidden = Boolean(kind) || cards.length <= FEW;
+    all.setAttribute("aria-expanded", String(wide));
+    all.textContent = wide ? "Show fewer" : `Show all ${bytes(cards.length)}${cards.every((li) => li.matches(".report")) ? " reports" : ""}`;
   };
-  const showAll = () => { list.classList.add("all"); draw(); };
+  const showAll = () => { wide = true; draw(); };
   all.addEventListener("click", () => {
+    if (wide) {
+      wide = false;
+      draw();
+      all.scrollIntoView({ block: "center" });
+      return;
+    }
     const next = [...list.children].find((li) => getComputedStyle(li).display === "none");
     showAll();
     next?.querySelector("summary")?.focus();

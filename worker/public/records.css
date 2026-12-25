@@ -31,7 +31,10 @@
 .tries .hit { fill: var(--strip); }
 .tries .wait { stroke: var(--soft); stroke-dasharray: 3 2; }
 .record .attempts td:nth-child(3) { white-space: normal; }
-.record .share { display: flex; flex-wrap: wrap; gap: .75rem; margin: 0 0 1rem; }
+.record .share { display: grid; grid-template-columns: repeat(4, max-content); gap: .75rem; max-width: none; margin: 0 0 1rem; }
+.record .share > * { justify-content: center; text-align: center; }
+.record .share button { box-shadow: inset 0 0 0 1px var(--ink); }
+@media (max-width: 52rem) { .record .share { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 30rem; } }
 .record .overtook { font-weight: 600; }
 .record .card-picture { display: block; width: 100%; max-width: 37.5rem; height: auto; border-radius: 0 12px 12px 0; }
 .record section > button { display: block; margin: 0 0 .5rem; box-shadow: inset 0 0 0 1px var(--ink); }

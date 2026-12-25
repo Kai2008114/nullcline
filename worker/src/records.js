@@ -175,7 +175,9 @@ const COPY = `for (const pre of document.querySelectorAll("pre[data-copy]")) {
       setTimeout(() => { button.textContent = pre.dataset.copy; }, 2000);
     } catch { getSelection().selectAllChildren(pre); }
   };
-  pre.before(button);
+  const row = pre.previousElementSibling;
+  if (row?.className === "share") row.append(button);
+  else pre.before(button);
 }`;
 let copyHash;
 
@@ -715,6 +717,7 @@ async function share(env, e) {
     <pre class="wrap" data-copy="Copy the text and link"><code>${escape(text)} ${link}</code></pre>
 ${badge ? `    <p>The badge of ${escape(person(e))} for a GitHub README. It follows new results by itself.</p>
     <p>${badgeSvg(badge)}</p>
+    <p class="soft">Account total across verified records, not this entry alone. The front page adds up all accounts, so its total can differ.</p>
     <pre data-copy="Copy the badge"><code>${shareLinks(e.github_id).badge_markdown}</code></pre>
 ` : ""}  </section>`;
 }

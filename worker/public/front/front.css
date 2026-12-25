@@ -37,8 +37,8 @@
 .mark.off::before { opacity: .2; }
 .mark:hover::before, .mark.chosen::before { outline: 2px solid var(--ink); outline-offset: 2px; }
 .older { margin-top: -.7rem; padding: 0 .3rem; line-height: 1.4rem; background: var(--page); border: 1px solid var(--line); border-radius: 4px; color: var(--soft); font-size: .8rem; }
-.here { width: 1.5rem; height: 1.5rem; margin-top: -.75rem; border-radius: 50%; box-shadow: 0 0 0 2px var(--page), 0 0 0 4px var(--strip); }
-.here .avatar { display: block; width: 1.5rem; height: 1.5rem; line-height: 1.5rem; font-size: .85rem; }
+.marks .here { width: 1.5rem; height: 1.5rem; margin-top: -.75rem; border-radius: 50%; box-shadow: 0 0 0 2px var(--page), 0 0 0 4px var(--strip); }
+.marks .here .avatar { display: block; width: 1.5rem; height: 1.5rem; line-height: 1.5rem; font-size: .85rem; }
 .front-panel { margin: .25rem 0 1rem var(--track); padding: 1rem 1.25rem; background: var(--page); border: 1px solid var(--line); border-left: 3px solid var(--strip); border-radius: 0 6px 6px 0; }
 .front-panel h4 { margin: 0 0 .5rem; font-size: 1.0625rem; line-height: 1.4; }
 .front-panel p { margin: 0 0 .75rem; overflow-wrap: anywhere; }
@@ -46,6 +46,10 @@
 .front-panel .agent { min-height: 0; }
 .front-legend { margin: 0 0 1rem; font-size: .95rem; }
 .front-legend i { width: .8rem; height: .8rem; border: 2px solid var(--strip); border-radius: 2px; vertical-align: -.05rem; }
+.front-legend.trail-key { gap: .25rem 1.25rem; margin: 0 0 1rem; font-size: .9rem; }
+.trail-key b { font-weight: 600; }
+.front-legend .ahead { width: 1.1rem; height: 0; border: 0; border-top: 2px dotted var(--soft); border-radius: 0; vertical-align: .25rem; }
+.front-legend .edge { width: 0; height: 1rem; border: 0; border-left: 3px solid var(--strip); border-radius: 0; vertical-align: -.15rem; }
 .front-legend .record { background: var(--strip); border-radius: 50%; }
 .front-legend .dead { border-color: var(--goal); border-radius: 50%; }
 .front-legend .tried { border-color: var(--soft); border-radius: 50%; }
@@ -61,6 +65,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .mark::before { transition: transform .45s cubic-bezier(.3, 1.9, .5, 1), opacity .2s; }
-  .here::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 4px var(--strip); animation: here 1.6s ease-out 5 both; }
+  /* Only the marks: ".face.here" of the track board has no box of its own, so this ring would grow from the whole window */
+  .marks .here::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 4px var(--strip); animation: here 1.6s ease-out 5 both; }
   @keyframes here { from { transform: scale(1); opacity: .7; } to { transform: scale(2.1); opacity: 0; } }
 }

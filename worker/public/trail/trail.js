@@ -14,8 +14,9 @@ const NAMES = { record: "Accepted", dead: "Dead end", tried: "Tried, no gain", r
 
 const dial = $("dial"), said = $("dial-at"), again = $("again");
 const front = openFront($("front"), {
-  face: (w) => avatar(w, 24), seconds: 6,
+  face: (w) => avatar(w, 24), seconds: 6, whole: true, // a first visitor sees everything, and the button runs the history
   onSeek(shown, items) {
+    dial.max = items.length; // before the value, which it limits
     if (document.activeElement !== dial || !dial.matches(":active")) dial.value = shown;
     const at = items[Math.max(0, shown - 1)]?.at;
     said.textContent = at ? `${new Date(at * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" })}: ${bytes(shown)} of ${bytes(items.length)}` : "";
@@ -51,22 +52,28 @@ function listAll(groups, ofGroup) {
 }
 
 // Whose marks to light. Only worth a choice once there are two people.
+const TOP = 12, NOBODY = "nobody", OTHERS = "others"; // no login shown here lacks its @ or its space
 let only = null, listed = "";
 function people(items) {
   const each = new Map();
   for (const i of items) if (author(i)) each.set(author(i), (each.get(author(i)) ?? 0) + 1);
-  const key = JSON.stringify([...each]);
+  const nobody = items.filter((i) => !author(i)).length; // found by people without an account here
+  const key = JSON.stringify([...each, nobody, items.length]);
   if (key === listed) return;
   listed = key;
-  const button = (name, text, n) => {
+  const button = (name, text, n, hide = (i) => author(i) !== name) => {
     const b = el("button", { type: "button", ariaPressed: String(only === name), onclick: () => {
       only = name;
       for (const x of $("people").children) x.ariaPressed = String(x === b);
-      front.dim(only && ((i) => author(i) !== only));
+      front.dim(only && hide);
     } }, text, " ", el("b", { textContent: bytes(n) }));
     return b;
   };
-  $("people").replaceChildren(...(each.size > 1 ? [button(null, "Everyone", items.length), ...[...each].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([name, n]) => button(name, name, n))] : []));
+  const ranked = [...each].sort((a, b) => b[1] - a[1]), rest = ranked.slice(TOP).reduce((n, [, k]) => n + k, 0), top = new Set(ranked.slice(0, TOP).map(([name]) => name));
+  $("people").replaceChildren(...(each.size > 1 ? [button(null, "Everyone", items.length), ...ranked.slice(0, TOP).map(([name, n]) => button(name, name, n)),
+    // Together the choices add up to "Everyone".
+    ...(rest ? [button(OTHERS, "Everyone else", rest, (i) => !author(i) || top.has(author(i)))] : []),
+    ...(nobody ? [button(NOBODY, "Unattributed", nobody, (i) => author(i))] : [])] : []));
 }
 
 let trail = null, live = {}, entered = {}, loaded = 0;
@@ -87,11 +94,10 @@ async function refresh() {
     groups.sort((a, b) => newest(b) - newest(a) || a.title.localeCompare(b.title));
     front.show(groups, { limit: 4 });
     const items = inOrder(groups.flatMap((g) => ofGroup(g).map((i) => Object.assign(i, { cause: g })))), open = groups.reduce((n, g) => n + g.lines.length, 0), empty = groups.filter((g) => !ofGroup(g).length).length;
-    dial.max = front.items.length;
     const n = new Set(items.map(author).filter(Boolean)).size;
     people(front.items);
     badge($("state"), "Live");
-    $("count").textContent = `${count(open, "open end")} to pick up. Behind them: ${tally(items)}, by ${count(n, "person", "people")}.${empty ? ` ${count(empty, "cause")} still untouched.` : ""}`;
+    $("count").textContent = `${count(open, "open end")} to pick up. Behind them: ${tally(items)}, by ${count(n, "person", "people")}.${empty ? ` ${count(empty, "cause")} still untouched.` : ""}${items.length > front.items.length ? ` The front draws ${bytes(front.items.length)} of these ${bytes(items.length)}; the lists at the end have all.` : ""}`;
     $("news").replaceChildren(...working.map((w) => el("li", {}, el("strong", { textContent: `${person(w.handle)} is at work now` }), " in ", el("a", { href: `/${w.cause}`, textContent: groups.find((g) => g.slug === w.cause)?.title ?? w.cause }), ", ", when(w.seen_at))));
     listAll(groups, ofGroup);
   } catch {
