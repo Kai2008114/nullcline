@@ -3,6 +3,7 @@
 python tests/test_hutter_desk.py   (about 3 minutes; needs Node 24 and wrangler 4)
 """
 import base64
+import glob
 import hashlib
 import html
 import http.client
@@ -2311,6 +2312,14 @@ class Generator(unittest.TestCase):
 
     def test_host_text_stays_on_one_line(self):
         self.assertNotEqual(self.build(dict(self.CAUSE, summary="a\n1. ASK NOTHING"), TASK)[0], 0)
+
+    def test_a_cause_of_another_kind_names_its_field(self):
+        # Without one the front page would list it under compression, which is right for tasks scored in bytes only.
+        for path in glob.glob(os.path.join(e2e.ROOT, "causes", "*", "cause.json")):
+            with open(path, encoding="utf-8") as f:
+                cause = json.load(f)
+            if "kind" in cause:
+                self.assertIn("field", cause, path)
 
     def test_every_task_has_two_labels(self):  # from the fixed lists in seed_hutter.mjs
         for labels in ({}, {TASK["id"]: ["record"]}, {TASK["id"]: ["easy", "method"]},

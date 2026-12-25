@@ -32,6 +32,7 @@ export function beat(task) {
   }
   if (task.best_cells != null) return `at most ${plural(task.best_cells - 1, "cell")}`;
   if (task.best_metres != null) return `at most ${plural(task.best_metres - ROUNDS_MIN_GAIN, "metre")}`;
+  if (task.best_score != null) return task.goal === "max" ? `at least ${plural(task.best_score + 1, task.unit)}` : `at most ${plural(task.best_score - 1, task.unit)}`;
   return `at most ${plural(task.best_bytes - MIN_GAIN, "byte")}`;
 }
 

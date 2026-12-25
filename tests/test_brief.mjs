@@ -94,6 +94,8 @@ test("names the score that the Desk would accept", () => {
   assert.equal(beat({ best_rank: 717, best_additions: null }), "fewer than 717 multiplications");
   assert.equal(beat({ best_cells: 1414 }), "at most 1,413 cells");
   assert.equal(beat({ best_metres: 3_123_181 }), `at most ${(3_123_181 - ROUNDS_MIN_GAIN).toLocaleString("en-US")} metres`);
+  assert.equal(beat({ best_score: 552, goal: "min", unit: "block" }), "at most 551 blocks");
+  assert.equal(beat({ best_score: 604, goal: "max", unit: "point" }), "at least 605 points");
   assert.equal(beat({ best_bytes: 2_362_843 }), `at most ${(2_362_843 - MIN_GAIN).toLocaleString("en-US")} bytes`);
 });
 
