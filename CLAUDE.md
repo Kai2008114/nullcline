@@ -42,6 +42,7 @@ Read `README.md` first for what the API and the scoring do.
 | `worker/public/lab.js` | "Who is working on it" (check-ins, track board), the choice of a track, GitHub pictures, and "Pitfalls and lessons" (cards of `notes.json` plus reports), for `/hutter` and every hosted cause |
 | `worker/public/person.js` | How an account is shown (`@login`, `Google user 7`). `chronicle.js` passes it on, so that `lab.js` need not load the open world |
 | `worker/src/working.js`, `cli/checkin.py` | Check-ins: `/desk/working`, `/api/working`. One row for each account and cause, gone two hours after the last sign |
+| `cli/brief.mjs` | One assignment for an agent on a hosted cause: task, track, the number to beat, the report to continue, what not to repeat. Fixed rules over `/api/cause`, `/api/reports`, `/api/working` and `notes.json`; step 2 of `attack`, `research` and `audit` (`worker/guides.mjs`) calls it. Checked by `tests/test_brief.mjs` |
 | `worker/public/flow.js` | The live phase portrait near the end of the front page: real model, both nullclines, pauses when off the screen |
 | `worker/DEPLOY.md`, `worker/set_judge_token.mjs` | First deploy, checks, rollback; creates the judge secret |
 | `cli/hutter_submit.py` | Verifies a bundle locally and uploads it |
@@ -97,6 +98,7 @@ node --test tests/test_old_blue.mjs      # Old Blue, some seconds
 node --test tests/test_nullcline_page.mjs # formulas and plotter of /nullcline, about 1 s
 node --test tests/test_candidates.mjs    # candidate problems, some seconds
 node --test tests/test_hutter_tracks.mjs # track rules and guides, under 1 s
+node --test tests/test_brief.mjs         # assignments of cli/brief.mjs, some seconds
 python tests/test_hutter_desk.py         # Hutter and schemes on the Desk, about 3 minutes; suites can run in parallel
 python tests/test_hutter_desk.py SchemeDesk  # schemes alone
 python tests/test_hutter_desk.py LifeDesk    # spaceships alone
@@ -191,6 +193,8 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
   `/hutter` start with, so a visitor never sees two different lines for one task; a test compares them. The four Hutter tracks are for later visits.
 - The seconds and megabytes on `index`, `sim` and `hutter` were measured on one laptop. Measure again before changing what a guide downloads or runs.
 - R2's `<slug>.json` of a hosted cause is written only after an entry, so it lacks a task added since. `cause.js` then asks the API.
+- `cli/brief.mjs` prints strangers' report text to an agent: each such line starts with `  > `, on one line (`plain`), and a brief says what is
+  open, never what is easy. Its minimum gains repeat those of `hutter.js` and `rounds.js`; a test compares them.
 - `next.js` writes the line "what helps most now" from public numbers. It may say what is open, never what is easy.
 - Every card of the front page has a `data-field`, also the ones written by hand; `seed_hutter.mjs` counts them into the chips above (`causes:fields`). The chips filter by
   CSS alone, so a new field needs a name in `AREAS` and its two selectors in `style.css`. Chip counts are `<span>`: a test forbids `<b>` in the page.
