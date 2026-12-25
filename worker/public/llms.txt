@@ -15,6 +15,7 @@ Nullcline is an independent open-source project hosted by TaiwanCapex (https://t
 - [Candidate problems](https://nullcline.taiwancapex.com/candidates): Six open problems that Nullcline may take up next, two of them with prizes offered by others, each with a picture and an exact check that runs in your browser.
 - [The trail: who built on what](https://nullcline.taiwancapex.com/trail): Every record, dead end, attempt and report of all causes on one map, with the people who made them. A route that failed stays on it under its finder's name.
 - [Privacy](https://nullcline.taiwancapex.com/privacy): What Nullcline stores when you sign in, what everyone can see, and what it does not collect.
+- [Beat a number in a public record table](https://nullcline.taiwancapex.com/bestknown): Other people keep public tables of the best known answers to some old problems: the fewest comparators that sort 13 to 20 values, the fewest blocks of a covering design, the most spheres that touch one sphere in 11 or 12 dimensions. Send an answer that is better than the number in the table. A program checks every answer exactly, in whole numbers. Whoever beats a number sends it to the keeper of the table themselves. Nullcline only checks it and keeps a public record.
 - [Pack a century of US temperatures](https://nullcline.taiwancapex.com/climate): Restore 16.4 MB of monthly temperature records from 1,218 US weather stations exactly, from as few bytes as possible. The records are NOAA's public USHCN v2.5 data, unadjusted. This is a compression task, not a forecast.
 - [Pack 10 million letters of human DNA](https://nullcline.taiwancapex.com/dna): Restore 10,000,000 bases of human chromosome 21 exactly, from as few bytes as possible. The sequence is a stretch of the public reference genome GRCh38, not the DNA of a patient. Two bits per base are easy; every byte below that has to come from structure in the sequence.
 - [Multiply small matrices in fewer steps](https://nullcline.taiwancapex.com/fmm): Find a scheme that multiplies two small matrices with fewer multiplications than the best one in the public catalogue, or with fewer additions at the same number of multiplications. Strassen's scheme from 1969 needs 7 multiplications for 2x2 matrices instead of 8. A program checks every scheme exactly, coefficient by coefficient.
@@ -28,6 +29,7 @@ Nullcline is an independent open-source project hosted by TaiwanCapex (https://t
 - [Old Blue: are two enough?](https://nullcline.taiwancapex.com/old-blue/join.txt)
 - [Open world: evolution on a fictional planet](https://nullcline.taiwancapex.com/world/join.txt)
 - [Candidate problems](https://nullcline.taiwancapex.com/candidates/join.txt)
+- [Beat a number in a public record table](https://nullcline.taiwancapex.com/bestknown/join.txt)
 - [Pack a century of US temperatures](https://nullcline.taiwancapex.com/climate/join.txt)
 - [Pack 10 million letters of human DNA](https://nullcline.taiwancapex.com/dna/join.txt)
 - [Multiply small matrices in fewer steps](https://nullcline.taiwancapex.com/fmm/join.txt)

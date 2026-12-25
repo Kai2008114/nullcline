@@ -53,6 +53,10 @@ Read `README.md` first for what the API and the scoring do.
 | `causes/rounds/`, `worker/public/rounds/` | Cause of the kind `rounds`: bases and service rounds for factory sites in Taiwan, scored in metres. `engine.js` is shared by verifier, page and tests; `*.txt` are the sites (open data, see its README), `start.mjs` makes the starting plans |
 | `worker/src/rounds.js` | Scoring and public results of plans, as `life.js` does for spaceships |
 | `tests/test_rounds_verify.mjs` | That engine and verifier |
+| `causes/bestknown/`, `worker/public/bestknown/engine.js` | Cause of the kind `bestknown`: numbers from record tables that other people keep (sorting networks, covering designs, kissing configurations). The engine has one exact check per problem and is shared by verifier, search and tests |
+| `worker/src/bestknown.js` | Scoring and public results of those answers. `sign` is 1 where fewer win and -1 where more do |
+| `cli/bestknown_cover.mjs`, `.github/workflows/bestknown-search.yml` | A small annealing for covering designs, and a workflow that runs it by hand; neither sends anything |
+| `tests/test_bestknown.mjs` | That engine, verifier and search |
 | `worker/public/old-blue.html`, `worker/public/old-blue/`, `cli/old_blue.mjs` | Old Blue, a finished survival map: `engine.js` is the model, `map.json` the end of every run. Static, no Desk, no sign-in. `how-many-founders.html` is its article; a test compares its numbers with the map |
 | `tests/test_old_blue.mjs` | That model: published runs, inbreeding theory, page and guide |
 | `worker/public/nullcline.html`, `worker/public/nullcline/` | "What is a nullcline?", for people who search for the word: `system.js` reads formulas and finds curves and equilibria, `plot.js` draws them |
@@ -83,6 +87,7 @@ node --test tests/test_hutter_verify.mjs # Hutter verifier, about 4 s
 node --test tests/test_fmm_verify.mjs    # FMM verifier, about 15 s
 node --test tests/test_life_verify.mjs   # spaceships, about 15 s
 node --test tests/test_rounds_verify.mjs # service rounds, some seconds
+node --test tests/test_bestknown.mjs     # record tables, about 2 s
 node --test tests/test_dna.mjs           # DNA cause, about 45 s
 node --test tests/test_quantize.mjs      # error-bound cause, about 2 minutes
 node --test tests/test_fair_division.mjs # fair division, about 14 s
@@ -95,6 +100,7 @@ python tests/test_hutter_desk.py         # Hutter and schemes on the Desk, about
 python tests/test_hutter_desk.py SchemeDesk  # schemes alone
 python tests/test_hutter_desk.py LifeDesk    # spaceships alone
 python tests/test_hutter_desk.py RoundsDesk  # service rounds alone
+python tests/test_hutter_desk.py BestknownDesk # record tables alone
 python sim/engine.py --scenario ocean-plus4c --params - --seed 42 < params.json
 python worker/seed_tasks.py              # rewrite worker/seed.sql and public/sim/grid.json
 ```
@@ -133,14 +139,21 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
   use for every task with a `max_error`. Its moment files and reference are named by hash in the task, so they never change either.
 - The same holds for `causes/fmm/verify.mjs`, whose version is also in `worker/src/schemes.js`, and for
   `causes/life/verify.mjs` with `worker/public/life/engine.js`, whose version is also in `worker/src/life.js`,
-  and for `causes/rounds/verify.mjs` with `worker/public/rounds/engine.js`, whose version is also in `worker/src/rounds.js`.
+  and for `causes/rounds/verify.mjs` with `worker/public/rounds/engine.js`, whose version is also in `worker/src/rounds.js`,
+  and for `worker/public/bestknown/engine.js` (`VERSION`), whose version is also in `worker/src/bestknown.js`.
+- **Record tables.** A task of `bestknown` holds a number that somebody else's table had on the day in `as_of`. Read the table again
+  before adding a task, and never edit a published one. No page may say "world record" or that a table has taken an answer up:
+  only its keeper decides that, and submitters send their answers there themselves. Never copy answers out of a table into this
+  repository unless its licence allows it (`causes/bestknown/README.md` lists the terms; the Covering Repository forbids it).
+  Scores of different problems are different things: compare them only through `sign`, and never add them to bytes, cells or metres.
 - Sites of `rounds` are positions only: never add names, addresses or register numbers. The attribution on `/rounds` and in
   `causes/rounds/README.md` is a condition of the data's licence. Never call them all factories, or a plan a real schedule.
 - `canonicalJson` in `causes/hutter/verify.mjs` writes an array as an object. Hashes of `fair-division` and `dialectic` depend on
   that, so leave it; `causes/fmm/verify.mjs` has its own for tasks with an array.
 - Rank and additions of schemes live in `scheme_results`. They never enter `credit_bytes`, which stays 0 for a scheme, and
   every query over `hutter_entries` that counts records has to tell them apart. `cause.json` needs `"kind": "scheme"`.
-  Cells of spaceships live in `life_results` and metres of plans in `rounds_results` in the same way.
+  Cells of spaceships live in `life_results`, metres of plans in `rounds_results` and scores of answers to record tables
+  in `bestknown_results` in the same way.
 - A pending Hutter entry may show its handle, task and time, never its size, hash or source: a
   copy could be credited first. Warm-up solutions (`warmup-*` ids) are never published.
 - Record pages and badges address accounts by `github_id`, never by handle, and never add simulation runs to

@@ -59,6 +59,7 @@ function saving(e) {
   if (e.saved_additions) return count(e.saved_additions, "addition");
   if (e.saved_cells) return count(e.saved_cells, "cell");
   if (e.saved_metres) return `saved ${(e.saved_metres / 1000).toLocaleString("en-US", { maximumFractionDigits: 1 })} km`;
+  if (e.saved_score) return `${bytes(e.saved_score)} ${e.unit}${e.saved_score === 1 ? "" : "s"} past a table`;
   return e.credit_bytes ? count(e.credit_bytes, "byte") : "accepted";
 }
 function drawActivity(complete) {
