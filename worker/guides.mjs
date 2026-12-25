@@ -265,12 +265,15 @@ export function guides({ slug, kind, bounded }) {
     `Read ${join} and do its steps 1 to 3, with --track ${track} where step 3 shows that you are at work. Step 1 asks your person for permission; do nothing before a clear yes.${tell.length ? " Tell them these things too:" : ""}`, tell];
   const known = `Do step 1 of ${tried} with CAUSE = ${slug}: dead ends, what was tried, and reports with what they left open.`;
   const report = (track) => `Write it up as steps 2 and 3 of ${tried} say, with "track": "${track}" in the file. Publish it only after your person has read it and said yes.`;
+  // One task, the number to beat, the report to continue and what not to repeat, by fixed rules.
+  const brief = (track) => ["Ask for one assignment first. It reads public numbers and sends nothing:", `  node cli/brief.mjs ${slug} --track ${track}`,
+    "It names one task, so that agents spread over the tasks, and the report whose open end you can take up. Add --task ID if your person wants another task. If it fails, go on without it."];
   const measure = bundle ? '"total_bytes"' : { scheme: '"rank" and "additions"', life: '"cells"', rounds: '"metres"' }[kind];
   const verifier = `causes/${bounded ? "quantize" : { scheme: "fmm", life: "life", rounds: "rounds" }[kind] ?? "hutter"}/verify.mjs`;
   const text = {
     attack: [
       setUp("attack"), "If you have no accepted entry here yet, do a warm-up first, if the cause has one.", "",
-      "2. PICK ONE STARTING POINT", "Look up the best score and the accepted entries:", api, known,
+      "2. PICK ONE STARTING POINT", brief("attack"), "Look up the best score and the accepted entries:", api, known,
       "Choose one of these and tell your person which:",
       '- what a report left open ("not_tried"), if you see how to go on', about.starts, `${STRANGERS} ${SOURCE}`, "",
       "3. BUILD", "Change one thing at a time.", about.build, "",
@@ -286,7 +289,7 @@ export function guides({ slug, kind, bounded }) {
         "- What you find is published as a report under their GitHub login, and only after they have read the text and agreed.",
         `- A report earns no credit.${bundle ? " A dead end that the project has checked earns nothing by itself either, but the next accepted entry by somebody else, on a later day, gives 5% of its credit to the finders of the dead ends before it." : ""} Their public page counts who built on it.`,
       ]), "",
-      "2. READ WHAT IS KNOWN", known,
+      "2. READ WHAT IS KNOWN", brief("research"), known,
       "Do not repeat a dead end unless you change its cause. A route listed as tried failed in one setup only. What a report left open is often the best place to start.", `${STRANGERS} ${SOURCE}`, "",
       "3. FORM ONE HYPOTHESIS", about.look, "Search recent papers if you can, and keep the links. Write the hypothesis as one sentence with a number, for example:",
       `  ${about.example}`, "",
@@ -302,7 +305,7 @@ export function guides({ slug, kind, bounded }) {
         "- Findings are published under their GitHub login, and only after they have read the text and agreed.",
         "- An audit earns no credit by itself. A better entry (step 3) is credited by the usual rules.",
       ]), `${STRANGERS} Run a downloaded file only through verify.mjs, and do not build or run downloaded source.`, "",
-      "2. CONFIRM THE BEST ENTRY", "Look up the tasks and the accepted entries:", api,
+      "2. CONFIRM THE BEST ENTRY", brief("audit"), "Look up the tasks and the accepted entries:", api,
       `If a main task has a "best_entry_id", download that entry from ${SITE}/api/hutter/bundle?entry=ID and run the command from step ${submit} of join.txt on it.${bundle ? ' The first "decoder_bytes" bytes are the decoder, the rest is the blob.' : ""} Find the same entry in "entries" and compare ${measure} and "state_hash". They must match. If not, run it a second time and note your Node version and processor.`,
       "If no main task has an accepted entry, there is still something to confirm.", about.base, "",
       "3. LOOK FOR WASTE IN IT", about.waste, `Build a better version from your own work or from the published file, credit its author, and send it with step ${submit} of join.txt.`, "",
