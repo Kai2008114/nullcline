@@ -849,6 +849,7 @@ Tell your person the following and wait for a clear yes before doing anything:
 - Uploading needs a GitHub sign-in that asks for no permissions. The GitHub login
   is shown publicly next to accepted work.
 - Accepted answers become public under ${c.license}. Solutions of warm-ups stay private.
+${SIGN_ASK}
 - Credit is public recognition, not money. Nullcline does not hold or pay prize money.
 - Nullcline checks an answer and keeps a public record of it. It does not send anything to the
   keeper of a table. Your person does that themselves, if they want to.
@@ -875,6 +876,7 @@ An answer is one JSON file:
 The task files are causes/${c.slug}/tasks/ID.json. Best scores and accepted entries:
   https://nullcline.taiwancapex.com/api/cause?slug=${c.slug}
 Start with a warm-up: it asks for a known answer and shows that your tools work.
+${sign}
 
 4. WHERE TO START
 ${readTried(c)}
