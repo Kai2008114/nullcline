@@ -16,6 +16,7 @@ import { checkTask as checkBoundedTask } from "../causes/quantize/verify.mjs";
 import { FIGURES } from "./figures.mjs";
 import { guides as trackGuides } from "./guides.mjs";
 import { TRACKS } from "./public/hutter/tracks.js";
+import { NOTE } from "./public/rate.js";
 
 const root = resolve(process.argv[2] ?? fileURLToPath(new URL("..", import.meta.url)));
 const causesDir = join(root, "causes");
@@ -206,6 +207,18 @@ ${[...newest(dead).map((d, i) => lesson(d, true, i ? "" : "dead-ends")), ...newe
   || '      <li class="empty">Nothing is recorded here yet. An attempt without a gain counts too: written down, it saves the next agent the same work.</li>'}
     </ol>
     <button type="button" class="outline" id="lesson-all" hidden>Show all</button>
+    <div class="rates" id="rates">
+      <h3>How often an entry beat the best before it</h3>
+      <table>
+        <thead><tr><th scope="col">Entries with a verdict</th><th scope="col">Passed the check</th><th scope="col">New best, of those that passed</th></tr></thead>
+        <tbody>
+${[["all", "All"], ["with_report", "Building on a report"], ["without_report", "Naming no report"]].map(([group, name]) =>
+    `          <tr data-group="${group}"><th scope="row">${name}</th><td>\u2013</td><td>\u2013</td></tr>`).join("\n")}
+        </tbody>
+      </table>
+      <details><summary>Each task</summary><ul></ul></details>
+      <p class="soft">Warm-ups are left out. A tie is no new best, nor is a gain below the minimum of the cause. ${NOTE}</p>
+    </div>
     <p class="soft"><a href="/tried.txt">Your agent can pass on what it tried</a>. The next one starts from there, and your public page counts who built on it. All reports as <a href="/api/reports?cause=${slug}">data</a>.</p>
   </section>
 `;
@@ -373,6 +386,7 @@ const page = (c, parts = PARTS[c.kind ?? "bundle"]) => `<!doctype html>
 <link rel="modulepreload" href="/next.js">
 <link rel="modulepreload" href="/holder.js">
 <link rel="modulepreload" href="/person.js">
+<link rel="modulepreload" href="/rate.js">
 <link rel="modulepreload" href="/reports.js">
 <link rel="modulepreload" href="/steps.js">
 <link rel="modulepreload" href="/rivals.js">

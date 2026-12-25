@@ -1,6 +1,7 @@
 // The trail: every cause with its records, dead ends, attempts and reports, and the people who made them, as one map.
 // Notes come from trail.json, which worker/seed_hutter.mjs writes. Reports are strangers' words: inserted as text only.
 import { $, agentCard, badge, bytes, el, everyMinute, getJson } from "/common.js";
+import { inWords } from "/rate.js";
 import { load as loadReports } from "/reports.js";
 
 const KINDS = { record: "Record", dead: "Dead end", tried: "Tried, no gain", report: "Report" };
@@ -13,7 +14,8 @@ let nodes = [], links = [], chosen = null, hit = () => null;
 // ---------------------------------------------------------------------------
 // The graph
 
-function build(trail, reports) {
+// `live` holds what changes by itself, so it is loaded and never in trail.json: the reports of each cause and its rates.
+function build(trail, live) {
   const list = [], lines = [], people = new Map();
   const add = (node) => { node.near = []; list.push(node); return node; };
   const join = (a, b, kind = "") => { lines.push({ a, b, kind }); a.near.push(b); b.near.push(a); };
@@ -26,7 +28,7 @@ function build(trail, reports) {
     return p;
   };
   trail.causes.forEach((c, i) => {
-    const cause = add({ kind: "cause", key: `cause:${c.slug}`, title: c.title, slug: c.slug, order: i });
+    const cause = add({ kind: "cause", key: `cause:${c.slug}`, title: c.title, slug: c.slug, order: i, rates: live[c.slug]?.rates });
     const item = (node, login, id) => {
       add(node);
       node.cause = cause;
@@ -39,8 +41,8 @@ function build(trail, reports) {
     for (const [kind, some] of [["dead", c.dead_ends], ["tried", c.tried]]) {
       some.forEach((d, n) => item({ kind, key: `${kind}:${c.slug}:${n}`, title: d.title, text: d.text, date: d.date, source: d.source }, d.by, d.by_id));
     }
-    const mine = (reports[c.slug] ?? []).map((r) => item({ kind: "report", key: `report:${r.id}`, title: r.title, text: r.result, open: r.not_tried,
-      date: day(r.created_at), href: `/report/${r.id}`, id: r.id, used: r.used_by_entries + r.used_by_reports, on: r.builds_on ?? [] }, r.handle, r.github_id));
+    const mine = (live[c.slug]?.reports ?? []).map((r) => item({ kind: "report", key: `report:${r.id}`, title: r.title, text: r.result, open: r.not_tried,
+      date: day(r.created_at), href: `/report/${r.id}`, id: r.id, used: r.used_by_entries + r.used_by_reports, downstream: r.downstream, on: r.builds_on ?? [] }, r.handle, r.github_id));
     for (const r of mine) for (const id of r.on) {
       const base = mine.find((x) => x.id === (id?.id ?? id));
       if (base) join(r, base, "builds");
@@ -181,6 +183,7 @@ function choose(node, scroll = false) {
     if (node.kind === "cause" || node.kind === "person") {
       const items = made(node);
       parts.push(el("p", { textContent: items.length ? `${tally(items)}.` : "Nothing is recorded here yet. An attempt without a gain counts too." }),
+        ...(node.rates ? [el("p", { textContent: inWords(node.rates.all) })] : []),
         el("ul", {}, ...items.map((x) => el("li", {}, pick(x), node.kind === "person" ? ` (${x.cause.title})` : ""))));
       const href = node.kind === "cause" ? `/${node.slug}` : node.id ? `/u/${node.id}` : `https://github.com/${node.login}`;
       parts.push(el("p", {}, el("a", { href, textContent: node.kind === "cause" ? "Open the cause" : node.id ? "Everything this account has done" : "On GitHub", ...(href.startsWith("http") && { rel: "nofollow noopener" }) })));
@@ -192,6 +195,7 @@ function choose(node, scroll = false) {
       if (later.length) parts.push(el("p", {}, "Built on by ", ...later.flatMap((x, i) => [i ? ", " : "", pick(x)]), "."));
       if (node.kind === "report" && !node.used) parts.push(el("p", { className: "soft", textContent: "Nobody else has built on it yet." }));
       if (node.kind === "report" && node.used) parts.push(el("p", { className: "soft", textContent: `${count(node.used, "entry or report", "entries or reports")} by others build on it.` }));
+      if (node.downstream?.entries) parts.push(el("p", { textContent: `Entries by others that name it: ${inWords(node.downstream)}` }));
       const links = [node.by && pick(node.by, `By ${node.by.title}`), node.href && el("a", { href: node.href, textContent: node.kind === "record" ? "What it changed" : "The whole report" }),
         node.source && el("a", { href: node.source, rel: "nofollow noopener", textContent: "Source" })].filter(Boolean);
       if (links.length) parts.push(el("p", {}, ...links.flatMap((x, i) => [i ? " · " : "", x])));
@@ -207,7 +211,7 @@ function listAll() {
   const causes = nodes.filter((n) => n.kind === "cause");
   $("all").replaceChildren(...causes.flatMap((c) => {
     const items = made(c).sort((a, b) => b.date.localeCompare(a.date));
-    return [el("h3", {}, pick(c)), items.length
+    return [el("h3", {}, pick(c)), ...(c.rates ? [el("p", { className: "soft", textContent: inWords(c.rates.all) })] : []), items.length
       ? el("ul", {}, ...items.map((x) => el("li", {}, el("span", { textContent: KINDS[x.kind] }), el("div", {}, pick(x), x.by ? ` · ${x.by.title}` : ""))))
       : el("p", { className: "soft", textContent: "Nothing is recorded here yet. The first report is still open." })];
   }));
@@ -218,10 +222,10 @@ let loaded = 0;
 async function refresh() {
   if (Date.now() - loaded < 10 * 60_000) return;
   try {
-    const trail = await getJson("/trail.json"), reports = {};
-    await Promise.all(trail.causes.map(async (c) => { reports[c.slug] = (await loadReports(c.slug).catch(() => ({ reports: [] }))).reports; }));
+    const trail = await getJson("/trail.json"), live = {};
+    await Promise.all(trail.causes.map(async (c) => { live[c.slug] = await loadReports(c.slug).catch(() => null); }));
     const key = chosen?.key;
-    [nodes, links] = build(trail, reports);
+    [nodes, links] = build(trail, live);
     settle();
     chosen = nodes.find((n) => n.key === key) ?? null;
     const items = nodes.filter((n) => KINDS[n.kind]), used = items.filter((n) => n.used).length, builds = links.filter((l) => l.kind === "builds").length;

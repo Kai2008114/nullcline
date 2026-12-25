@@ -8,7 +8,7 @@
 import { LOGIN_RE, saveAccount } from "./auth.js";
 import { HttpError, isObject, json, nowSeconds, readJsonBody, sha256Hex } from "./http.js";
 import { placeOf, publishEntryBadges, shareLinks } from "./records.js";
-import { namedReports, publishUsesOf, saveEntryUses } from "./reports.js";
+import { namedReports, publishReportsOf, saveEntryUses } from "./reports.js";
 import { describesLife, lifeOf, lifeSummary, lifeVerdict, maxLifeBytes } from "./life.js";
 import { describesRounds, maxRoundsBytes, roundsOf, roundsSummary, roundsVerdict } from "./rounds.js";
 import { describesScheme, maxSchemeBytes, schemeOf, schemeSummary, schemeVerdict } from "./schemes.js";
@@ -489,8 +489,8 @@ export async function judgeVerdict({ request, env, ctx }) {
 
   const row = (await env.DB.batch([...updates, ...payDeadEnds(env, id, now)]))[updates.length - 1].results[0]; // one transaction
   if (!row) throw new HttpError(409, "not_next", "this entry is not the next one to judge");
-  ctx.waitUntil(publishCauseOf(env, id));
-  if (row.status === "verified") ctx.waitUntil(Promise.all([publishEntryBadges(env, id), publishUsesOf(env, id)]));
+  ctx.waitUntil(Promise.all([publishCauseOf(env, id), publishReportsOf(env, id)]));
+  if (row.status === "verified") ctx.waitUntil(publishEntryBadges(env, id));
   else await env.BUNDLES.delete(objectKey(id));
   return json({ entry_id: id, status: row.status, credit_bytes: row.credit_bytes });
 }

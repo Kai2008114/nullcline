@@ -2,6 +2,7 @@
 // strangers' words: they are only ever inserted as text.
 import { bytes, el, everyMinute, getJson, now, when } from "/common.js";
 import { person as named } from "/person.js";
+import { inWords, newBest, passed } from "/rate.js";
 import { load as loadReports } from "/reports.js";
 import { TRACKS } from "/hutter/tracks.js";
 import { CHOICES, assign, line } from "/brief.js";
@@ -163,11 +164,27 @@ function reportCard(r) {
       el("span", { className: "says", textContent: r.result }),
       el("span", { className: "open" }, el("strong", { textContent: "Left open: " }), r.not_tried)),
     ...(used.length ? [el("p", { textContent: `Built on by ${used.join(" and ")}.` })] : []),
+    // A file from before the last deploy has no counts.
+    ...(r.downstream?.entries ? [el("p", { textContent: `Entries by others that name it: ${inWords(r.downstream)}` })] : []),
     el("p", { className: "soft" }, el("a", { href: `/report/${r.id}`, textContent: `Report ${r.id}` }), " \u00b7 ",
       el("time", { dateTime: date, textContent: date.slice(0, 10) }), ` \u00b7 ${r.task_id}`)));
   Object.assign(card.dataset, { kind: r.stopped, report: r.id });
   card.id = `report-${r.id}`; // cli/report.py and the track board link here
   return card;
+}
+
+// How often an entry beat the best before it. Nothing to fill in with a page or a file from before the last deploy.
+function showRates(rates) {
+  const box = document.getElementById("rates");
+  if (!box || !rates) return;
+  for (const tr of box.querySelectorAll("tr[data-group]")) {
+    const c = rates[tr.dataset.group];
+    tr.cells[1].textContent = passed(c);
+    tr.cells[2].textContent = newBest(c);
+  }
+  const some = rates.tasks.filter((t) => t.entries), rest = rates.tasks.length - some.length;
+  box.querySelector("ul").replaceChildren(...some.map((t) => el("li", {}, el("code", { textContent: t.task_id }), `: ${inWords(t)}`)),
+    ...(rest ? [el("li", { textContent: `${some.length ? `${bytes(rest)} other ${rest === 1 ? "task" : "tasks"}` : rest === 1 ? "The main task" : `All ${bytes(rest)} main tasks`}: no checked entries yet.` })] : []));
 }
 
 function lessonList() {
@@ -228,7 +245,7 @@ function lessonList() {
     written,
     // Reports come after the dead ends. The list is left alone while nothing is new, so that an open card stays open.
     add(reports) {
-      const ids = String(reports.map((r) => [r.id, r.used_by_entries, r.used_by_reports]));
+      const ids = JSON.stringify(reports.map((r) => [r.id, r.used_by_entries, r.used_by_reports, r.downstream]));
       if (ids === known) return;
       known = ids;
       const open = new Set([...list.querySelectorAll(".report:has([open])")].map((li) => li.dataset.report));
@@ -315,10 +332,13 @@ export function openLab(slug, card) {
   };
 
   everyMinute(async () => {
-    const [r, w] = await Promise.all([loadReports(slug).then((x) => x.reports, () => null), loadWorking().catch(() => null)]);
-    reports = r ?? reports;
+    const [r, w] = await Promise.all([loadReports(slug).catch(() => null), loadWorking().catch(() => null)]);
+    reports = r?.reports ?? reports;
     working = w ?? working;
-    if (r) lessons.add(r);
+    if (r) {
+      lessons.add(r.reports);
+      showRates(r.rates);
+    }
     if (!working) list.replaceChildren(el("li", { className: "soft", textContent: "Who is here could not be loaded. The page tries again every minute." }));
     draw();
   });
