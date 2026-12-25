@@ -1,0 +1,14 @@
+{
+  "tasks": {
+    "hutter-weights-1": [
+      {
+        "who": "Brotli 11 on the unpacked weights",
+        "how": "measured",
+        "score": 3349517,
+        "checked": "2026-12-22",
+        "source": "https://nullcline.taiwancapex.com/hutter#lessons",
+        "note": "The size of its output alone. An entry also counts its decoder."
+      }
+    ]
+  }
+}

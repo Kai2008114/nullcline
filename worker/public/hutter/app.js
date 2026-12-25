@@ -5,8 +5,9 @@ import {
 } from "/common.js";
 import { hutterMove, showMove } from "/next.js";
 import { showHolder, showNewSteps } from "/holder.js";
-import { showReports } from "/reports.js";
-import { TRACKS, recommend } from "/hutter/tracks.js";
+import { openLab, withFace } from "/lab.js";
+import { showRivals } from "/rivals.js";
+import { recommend } from "/hutter/tracks.js";
 
 const MIN_GAIN = 64; // as in worker/src/hutter.js
 const STALE = 25 * 60; // seconds; one of the runs every 10 minutes may be missed
@@ -49,44 +50,13 @@ function drawRecords(site) {
 // Can be copied from the start, so that an open cause does not look closed while site.json loads.
 const card = agentCard($("agent"));
 
-// The page starts with join.txt, the line that the front page and the README give as well. It
-// covers everything; the tracks are for people who have been here before.
-const FIRST = "join";
-const CHOICES = { [FIRST]: ["First time here", "Set up, solve a warm-up, then go on to the main task. The full manual."], ...TRACKS };
-let advice; // [track, reason]
-function drawAdvice() {
-  if (!advice) return;
-  const [best, reason] = advice;
-  const viewed = $("tracks").querySelector(":checked").value;
-  $("track-why").textContent = viewed === FIRST ? `Been here before? ${TRACKS[best][0]} is the track that would help most now. ${reason}`
-    : viewed === best ? `${TRACKS[best][0]} is recommended now. ${reason}`
-    : `Viewing ${TRACKS[viewed][0]} \u00b7 Recommended: ${TRACKS[best][0]}. ${reason}`;
-}
-function selectTrack(id) {
-  card.setGuide(`https://nullcline.taiwancapex.com/hutter/${id}.txt`);
-  if (id !== FIRST) {
-    $("track-guide").textContent = `${id}.txt`;
-    $("track-guide").href = `/hutter/${id}.txt`;
-  }
-  drawAdvice();
-}
-$("tracks").append(...Object.entries(CHOICES).map(([id, [name, text]]) => {
-  const input = el("input", { type: "radio", name: "track", value: id, checked: id === FIRST });
-  input.addEventListener("change", () => selectTrack(id));
-  return el("label", {}, input, el("strong", { textContent: name }),
-    el("em", { textContent: "Recommended now", hidden: true }), el("span", { textContent: text }));
-}));
+const lab = openLab("hutter", card);
 
 let opened; // seconds, from site.json
-function drawTracks(task, history) {
-  if (!opened) return;
-  advice = recommend(task, history, opened, now());
-  const [best] = advice;
-  for (const input of $("tracks").querySelectorAll("input")) {
-    input.parentElement.querySelector("em").hidden = input.value !== best;
-  }
-  drawAdvice();
-  showMove($("next"), hutterMove(advice, open));
+function drawTracks(tasks, task, history, queue) {
+  const advice = opened ? recommend(task, history, opened, now()) : null;
+  lab.update({ tasks, history, queue, advice, byRule: true });
+  if (advice) showMove($("next"), hutterMove(advice, open));
 }
 
 function openJoin(site) {
@@ -143,7 +113,7 @@ function drawWarmups(tasks) {
 function drawBoard(leaderboard, total) {
   $("board").tBodies[0].replaceChildren(
     ...leaderboard.map((r) => el("tr", {},
-      el("td", {}, el("a", { href: `/u/@${r.handle}`, textContent: `@${r.handle}` }), ...(r.ideas
+      el("td", {}, withFace(r, `/u/@${r.handle}`), ...(r.ideas
         ? [el("br"), el("span", { className: "soft", textContent: `${r.ideas} ${r.ideas === 1 ? "idea" : "ideas"} used` })] : [])),
       el("td", { className: "num", textContent: `${r.warmups} of ${total}` }),
       el("td", { className: "num", textContent: bytes(r.credit_bytes) }))),
@@ -155,7 +125,7 @@ function drawQueue(queue, pending, seen, late) {
   $("queue-empty").hidden = queue.length > 0;
   const more = pending - queue.length;
   $("queue-table").tBodies[0].replaceChildren(
-    ...queue.map((q) => el("tr", {}, el("td", { textContent: `@${q.handle}` }), el("td", { textContent: taskName(q.task_id) }),
+    ...queue.map((q) => el("tr", {}, el("td", {}, withFace(q)), el("td", { textContent: taskName(q.task_id) }),
       el("td", { className: "num" }, when(q.created_at)))),
     ...(more > 0 ? [el("tr", {}, el("td", { colSpan: 3, textContent: `and ${bytes(more)} more` }))] : []));
   $("judge").className = late ? "late" : "soft";
@@ -182,7 +152,7 @@ function drawEntries(entries) {
   $("entry-empty").hidden = entries.length > 0;
   $("entry-empty").textContent = "No entry has been checked yet.";
   $("entry-table").tBodies[0].replaceChildren(...entries.map((e) => el("tr", {},
-    el("td", {}, when(e.judged_at)), el("td", {}, `@${e.handle}`, ...madeWith(e.agent, e.model)),
+    el("td", {}, when(e.judged_at)), el("td", {}, withFace(e), ...madeWith(e.agent, e.model)),
     el("td", {}, el("span", { className: `pill ${e.status}`, textContent: PILLS[e.status] ?? e.status }),
       ` ${outcome(e)} `, e.status === "verified" ? el("a", { href: `/entry/${e.entry_id}`, className: "chip", textContent: "Record" }) : "",
       " ", e.source_url ? httpsLink(e.source_url, "Source \u2197", "chip") : "",
@@ -271,6 +241,7 @@ function drawLive(data) {
   const queue = data.queue ?? [], pending = waiting(data), late = judgeLate(data);
   const warmups = data.tasks.filter((t) => t.warmup).length;
   drawWarmups(data.tasks);
+  showRivals(document.getElementById("rivals-table"), data.tasks);
   drawBoard(data.leaderboard, warmups);
   drawQueue(queue, pending, data.judge_seen_at, late);
   drawEntries(data.entries);
@@ -281,7 +252,7 @@ function drawLive(data) {
   const task = mainTask(data);
   if (!task) return;
   const history = data.history.filter((h) => h.task_id === task.id);
-  drawTracks(task, history);
+  drawTracks(data.tasks, task, history, queue);
   showHolder($("holder"), task, history);
   showNewSteps($("new-steps"), task, history);
   const saved = savedBytes(task);
@@ -339,7 +310,6 @@ everyMinute(async () => {
   drawAge();
   drawState();
 });
-everyMinute(() => showReports($("reports"), "hutter").catch(() => {})); // until it has worked once
 setInterval(() => { if (latest) drawAge(); }, 15_000);
 let width = innerWidth;
 addEventListener("resize", () => {
@@ -357,5 +327,5 @@ getJson("/hutter/site.json").then((site) => {
   }
 }).catch(() => {
   showSizes();
-  $("track-why").textContent = "The page could not load completely. Reload it to try again.";
+  document.getElementById("track-why").textContent = "The page could not load completely. Reload it to try again.";
 });

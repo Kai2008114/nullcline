@@ -1,0 +1,183 @@
+{
+  "tasks": {
+    "fmm-3x3x3-zt": [
+      {
+        "who": "Perminov's catalogue, coefficients -1, 0 and 1",
+        "how": "published",
+        "score": 23,
+        "additions": 55,
+        "checked": "2026-12-25",
+        "source": "https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/additions.md"
+      }
+    ],
+    "fmm-3x4x5-zt": [
+      {
+        "who": "Perminov's catalogue, coefficients -1, 0 and 1",
+        "how": "published",
+        "score": 47,
+        "additions": 154,
+        "checked": "2026-12-25",
+        "source": "https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/additions.md"
+      }
+    ],
+    "fmm-4x4x4-zt": [
+      {
+        "who": "Perminov's catalogue, coefficients -1, 0 and 1",
+        "how": "published",
+        "score": 49,
+        "additions": 155,
+        "checked": "2026-12-25",
+        "source": "https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/additions.md"
+      },
+      {
+        "who": "Perminov's catalogue, rational coefficients",
+        "how": "other",
+        "score": 48,
+        "note": "Fractions are allowed there, here only -1, 0 and 1.",
+        "checked": "2026-12-25",
+        "source": "https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/ranks.md"
+      }
+    ],
+    "fmm-4x4x4-zt-2": [
+      {
+        "who": "Perminov's catalogue, coefficients -1, 0 and 1",
+        "how": "published",
+        "score": 49,
+        "additions": 155,
+        "checked": "2026-12-25",
+        "source": "https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/additions.md"
+      },
+      {
+        "who": "Perminov's catalogue, rational coefficients",
+        "how": "other",
+        "score": 48,
+        "note": "Fractions are allowed there, here only -1, 0 and 1.",
+        "checked": "2026-12-25",
+        "source": "https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/ranks.md"
+      }
+    ],
+    "fmm-4x5x6-zt": [
+      {
+        "who": "Perminov's catalogue, coefficients -1, 0 and 1",
+        "how": "published",
+        "score": 90,
+        "additions": 303,
+        "checked": "2026-12-25",
+        "source": "https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/additions.md"
+      }
+    ],
+    "fmm-4x5x6-zt-2": [
+      {
+        "who": "Perminov's catalogue, coefficients -1, 0 and 1",
+        "how": "published",
+        "score": 90,
+        "additions": 303,
+        "checked": "2026-12-25",
+        "source": "https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/additions.md"
+      }
+    ],
+    "fmm-5x5x5-zt": [
+      {
+        "who": "Perminov's catalogue, coefficients -1, 0 and 1",
+        "how": "published",
+        "score": 93,
+        "additions": 315,
+        "checked": "2026-12-25",
+        "source": "https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/additions.md"
+      }
+    ],
+    "fmm-6x7x9-zt": [
+      {
+        "who": "Perminov's catalogue, coefficients -1, 0 and 1",
+        "how": "published",
+        "score": 264,
+        "checked": "2026-12-25",
+        "source": "https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/ranks.md"
+      }
+    ],
+    "fmm-9x11x11-zt": [
+      {
+        "who": "Perminov's catalogue, coefficients -1, 0 and 1",
+        "how": "published",
+        "score": 721,
+        "checked": "2026-12-25",
+        "source": "https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/ranks.md"
+      },
+      {
+        "who": "DzialoC, in issue 39 of Perminov's catalogue, coefficients -1, 0 and 1",
+        "how": "published",
+        "score": 717,
+        "note": "Not in the catalogue's table yet. Nullcline's verifier confirmed the file on 2026-12-25.",
+        "checked": "2026-12-25",
+        "source": "https://github.com/dronperminov/FastMatrixMultiplication/issues/39"
+      },
+      {
+        "who": "Perminov's catalogue, rational coefficients",
+        "how": "other",
+        "score": 702,
+        "note": "Fractions are allowed there, here only -1, 0 and 1.",
+        "checked": "2026-12-25",
+        "source": "https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/ranks.md"
+      }
+    ],
+    "fmm-14x15x16-zt": [
+      {
+        "who": "Perminov's catalogue, coefficients -1, 0 and 1",
+        "how": "published",
+        "score": 2043,
+        "checked": "2026-12-25",
+        "source": "https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/ranks.md"
+      },
+      {
+        "who": "DzialoC, in issue 39 of Perminov's catalogue, coefficients -1, 0 and 1",
+        "how": "published",
+        "score": 2032,
+        "note": "Not in the catalogue's table yet. Nullcline's verifier confirmed the file on 2026-12-25.",
+        "checked": "2026-12-25",
+        "source": "https://github.com/dronperminov/FastMatrixMultiplication/issues/39"
+      },
+      {
+        "who": "Perminov's catalogue, integer coefficients",
+        "how": "other",
+        "score": 2030,
+        "note": "All whole numbers are allowed there, here only -1, 0 and 1.",
+        "checked": "2026-12-25",
+        "source": "https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/ranks.md"
+      },
+      {
+        "who": "Perminov's catalogue, rational coefficients",
+        "how": "other",
+        "score": 2010,
+        "note": "Fractions are allowed there, here only -1, 0 and 1.",
+        "checked": "2026-12-25",
+        "source": "https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/ranks.md"
+      }
+    ],
+    "fmm-14x15x16-zt-2": [
+      {
+        "who": "DzialoC, in issue 39 of Perminov's catalogue, coefficients -1, 0 and 1",
+        "how": "published",
+        "score": 2032,
+        "note": "Not in the catalogue's table yet. Nullcline's verifier confirmed the file on 2026-12-25.",
+        "checked": "2026-12-25",
+        "source": "https://github.com/dronperminov/FastMatrixMultiplication/issues/39"
+      },
+      {
+        "who": "Perminov's catalogue, integer coefficients",
+        "how": "other",
+        "score": 2030,
+        "note": "All whole numbers are allowed there, here only -1, 0 and 1.",
+        "checked": "2026-12-25",
+        "source": "https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/ranks.md"
+      },
+      {
+        "who": "Perminov's catalogue, rational coefficients",
+        "how": "other",
+        "score": 2010,
+        "note": "Fractions are allowed there, here only -1, 0 and 1.",
+        "checked": "2026-12-25",
+        "source": "https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/ranks.md"
+      }
+    ]
+  }
+}

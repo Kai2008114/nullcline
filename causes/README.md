@@ -36,7 +36,7 @@ service rounds, see [rounds/README.md](rounds/README.md); their site files are i
 to a number in somebody else's record table, see [bestknown/README.md](bestknown/README.md). Without it entries are decoder bundles. A
 bundle task with a `max_error` does not restore its file exactly; [quantize/README.md](quantize/README.md)
 says how its error is measured, and for now only that cause has such tasks. All
-tasks of a cause are of one kind. `starts_at` and `ends_at` are optional and apply to the time of upload. The folder name is
+tasks of a cause are of one kind. `"field"` is optional and says which chip of the front page shows the cause: `compression` (the default), `mathematics`, `planning` or `simulation`. `starts_at` and `ends_at` are optional and apply to the time of upload. The folder name is
 the slug. A task file has the format described in [hutter/README.md](hutter/README.md),
 and its id must be new across all causes. Publish the target file, or a script that
 rebuilds it, in your folder.

@@ -26,6 +26,8 @@ INSERT OR IGNORE INTO hutter_tasks VALUES ('climate-ushcn-1', '{"baseline_bytes"
 INSERT OR IGNORE INTO hutter_tasks VALUES ('warmup-ushcn-station', '{"baseline_bytes":5000,"copies":1,"id":"warmup-ushcn-station","max_memory_mib":64,"max_seconds":10,"target_bytes":17125,"target_sha256":"ae139ea478c596c8ce6feded74c5387880a2c7360f0305149b690ef0b9571eaf"}', '897d850de13cbe40ecefdafa5d7e6f5f2fa839c5455ec07118abc2334d06e13f', 5000, 1);
 INSERT OR IGNORE INTO hutter_tasks VALUES ('dna-chr21-1', '{"baseline_bytes":2362843,"copies":1,"id":"dna-chr21-1","max_memory_mib":1024,"max_seconds":300,"target_bytes":10000000,"target_sha256":"0c3c55cd12156c298beb59de14f30d0854b854e97f59147f4fd91e8aa2f6b74a"}', '6180139b30ebe151043b8fc19130a63454823d12776ac4584b3db7916bb2dd05', 2362843, 1);
 INSERT OR IGNORE INTO hutter_tasks VALUES ('warmup-dna-16k', '{"baseline_bytes":5000,"copies":1,"id":"warmup-dna-16k","max_memory_mib":64,"max_seconds":10,"target_bytes":16384,"target_sha256":"98f4094527ff88207a7a6b6d818d296aaf800328769647840cb0b329e8e36cf1"}', 'aef63d339bb436300373e99a7bacda2f7d8a91b0ea275d2afc8d6bde310fd72f', 5000, 1);
+INSERT OR IGNORE INTO hutter_tasks VALUES ('fmm-14x15x16-zt-2', '{"baseline_additions":null,"baseline_rank":2032,"id":"fmm-14x15x16-zt-2","n":[14,15,16],"ring":"ZT","source":"https://github.com/dronperminov/FastMatrixMultiplication/issues/39"}', '4945cf6d918a9d3109e410926017b7cd05076a1f14b7a8660195d04a507c3e21', 0, 1);
+INSERT OR IGNORE INTO scheme_tasks VALUES ('fmm-14x15x16-zt-2', 2032, NULL);
 INSERT OR IGNORE INTO hutter_tasks VALUES ('fmm-14x15x16-zt', '{"baseline_additions":null,"baseline_rank":2043,"id":"fmm-14x15x16-zt","n":[14,15,16],"ring":"ZT","source":"https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/ranks.md"}', 'e9d34e043a532679e7e9e41fb00035aed170787f7b81b71a64fc9396f596a6ad', 0, 1);
 INSERT OR IGNORE INTO scheme_tasks VALUES ('fmm-14x15x16-zt', 2043, NULL);
 INSERT OR IGNORE INTO hutter_tasks VALUES ('fmm-3x3x3-zt', '{"baseline_additions":55,"baseline_rank":23,"id":"fmm-3x3x3-zt","n":[3,3,3],"ring":"ZT","source":"https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/additions.md"}', 'e6c468d2efa61053f3cbedc76e9f04e04d17bad2d124879dea094be46fee1187', 0, 1);
@@ -89,6 +91,7 @@ INSERT OR REPLACE INTO causes VALUES ('dna', 'Pack 10 million letters of human D
 INSERT OR IGNORE INTO cause_tasks VALUES ('dna-chr21-1', 'dna');
 INSERT OR IGNORE INTO cause_tasks VALUES ('warmup-dna-16k', 'dna');
 INSERT OR REPLACE INTO causes VALUES ('fmm', 'Multiply small matrices in fewer steps', 'Find a scheme that multiplies two small matrices with fewer multiplications than the best one in the public catalogue, or with fewer additions at the same number of multiplications. Strassen''s scheme from 1969 needs 7 multiplications for 2x2 matrices instead of 8. A program checks every scheme exactly, coefficient by coefficient.', 'taiwancapex', 'No money. Accepted schemes earn public credit for the multiplications and additions they save. Credit is recognition only.', 'MIT', NULL, NULL);
+INSERT OR IGNORE INTO cause_tasks VALUES ('fmm-14x15x16-zt-2', 'fmm');
 INSERT OR IGNORE INTO cause_tasks VALUES ('fmm-14x15x16-zt', 'fmm');
 INSERT OR IGNORE INTO cause_tasks VALUES ('fmm-3x3x3-zt', 'fmm');
 INSERT OR IGNORE INTO cause_tasks VALUES ('fmm-3x4x5-zt', 'fmm');

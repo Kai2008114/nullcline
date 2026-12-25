@@ -1,0 +1,14 @@
+{
+  "tasks": {
+    "quantize-up-13": [
+      {
+        "who": "GPTQ fitted on the first set of inputs, codes only",
+        "how": "other",
+        "score": 978782,
+        "note": "The size of the codes alone, as an ideal coder would write them. An entry also needs a decoder.",
+        "checked": "2026-12-22",
+        "source": "https://github.com/taiwancapex/nullcline/blob/main/causes/quantize/README.md"
+      }
+    ]
+  }
+}

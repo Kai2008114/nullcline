@@ -4,15 +4,17 @@
 // the ones they build on, and that is counted.
 import { HttpError, json, nowSeconds, readJsonBody } from "./http.js";
 import { TOOL_RE } from "./hutter.js";
+import { TRACKS } from "./working.js";
 
 const SITE = "https://nullcline.taiwancapex.com";
-const MAX_PER_DAY = 10; // per account
+const MAX_PER_DAY = 30; // per account
 const MAX_BUILDS_ON = 5;
 const LISTED = 200;
 // The same limits are in worker/public/tried.txt.
 const FIELDS = { title: 120, approach: 1500, setup: 600, result: 600, spent: 120, not_tried: 1000 };
-export const STOPPED = ["no gain", "partial gain", "too slow", "limit reached", "could not make it work"];
-const OTHERS = ["task", "stopped", "script_url", "agent", "model", "builds_on"];
+export const STOPPED = ["no gain", "partial gain", "too slow", "limit reached", "could not make it work", "confirmed", "problem found"];
+const AUDIT_ONLY = ["confirmed", "problem found"]; // what an audit of somebody's work ends with
+const OTHERS = ["task", "stopped", "script_url", "agent", "model", "builds_on", "track"];
 // A folder of somebody's computer, which often holds their name.
 const PRIVATE_PATH = /[a-z]:[\\/]+users[\\/]|\/(?:home|users)\/[^\s/]/i;
 
@@ -130,6 +132,11 @@ export async function postReport({ request, env, ctx, session }) {
   if (!/\d/.test(body.result)) throw new HttpError(400, "bad_report", "result must hold a number that you measured");
   if (!STOPPED.includes(body.stopped)) throw new HttpError(400, "bad_report", `stopped must be one of: ${STOPPED.join(", ")}`);
   const script = scriptUrl(body.script_url), agent = tool(body, "agent"), model = tool(body, "model");
+  const track = body.track ?? null;
+  if (track !== null && !TRACKS.includes(track)) throw new HttpError(400, "bad_report", `track must be one of: ${TRACKS.join(", ")}`);
+  if (AUDIT_ONLY.includes(body.stopped) && track !== "audit") {
+    throw new HttpError(400, "bad_report", `only a report with "track": "audit" can end with: ${AUDIT_ONLY.join(", ")}`);
+  }
   const taskId = String(body.task ?? "");
   if (taskId.startsWith("warmup-")) throw new HttpError(422, "warmup", "a report could give away the solution of a warm-up");
   const task = await env.DB.prepare(
@@ -140,7 +147,7 @@ export async function postReport({ request, env, ctx, session }) {
 
   const now = nowSeconds();
   const mine = "github_id = ?1 AND task_id = ?2 AND title = ?3", key = [session.github_id, taskId, text[0]];
-  const links = (id) => ({ report_id: id, report_url: `${SITE}/report/${id}`, profile_url: `${SITE}/u/${session.github_id}` });
+  const links = (id) => ({ report_id: id, report_url: `${SITE}/report/${id}`, page_url: `${SITE}/${task.cause}#report-${id}`, profile_url: `${SITE}/u/${session.github_id}` });
   let done;
   try {
     // One transaction, so a report is never public without what it builds on. Past the limit the
@@ -148,11 +155,11 @@ export async function postReport({ request, env, ctx, session }) {
     done = await env.DB.batch([
       env.DB.prepare("DELETE FROM report_posts WHERE created_at <= ?1").bind(now - 86400),
       env.DB.prepare(
-        `INSERT INTO reports (cause, task_id, github_id, ${Object.keys(FIELDS).join(", ")}, stopped, script_url, agent, model, created_at)
-         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14
+        `INSERT INTO reports (cause, task_id, github_id, ${Object.keys(FIELDS).join(", ")}, stopped, script_url, agent, model, created_at, track)
+         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15
           WHERE (SELECT COUNT(*) FROM report_posts WHERE github_id = ?3) < ${MAX_PER_DAY}
          RETURNING id`,
-      ).bind(task.cause, taskId, session.github_id, ...text, body.stopped, script, agent, model, now),
+      ).bind(task.cause, taskId, session.github_id, ...text, body.stopped, script, agent, model, now, track),
       env.DB.prepare(`INSERT INTO report_posts SELECT github_id, created_at FROM reports WHERE ${mine}`).bind(...key),
       env.DB.prepare(
         `INSERT OR IGNORE INTO report_uses SELECT r.id, 'report', (SELECT id FROM reports WHERE ${mine}) FROM reports r

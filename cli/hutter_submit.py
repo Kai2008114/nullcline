@@ -24,6 +24,7 @@ import tempfile
 import time
 
 import nullcline_worker as nc
+import standing
 
 CAUSES = os.path.join(nc.HERE, "..", "causes")
 SCHEME_TASK = ("id", "n", "ring", "baseline_rank", "baseline_additions", "source")  # the fields of its file
@@ -121,6 +122,7 @@ def main(argv=None):
             print("Desk error: %s" % err, file=sys.stderr)
             return 1
         show(e)
+        standing.show(desk, a.cause, e["task_id"])
         return 0
     single = a.scheme or a.pattern or a.plan or a.answer  # one file with a score of its own, not a decoder and its data
     if single and (a.decoder or a.blob or a.idea or [a.scheme, a.pattern, a.plan, a.answer].count(None) < 3):
@@ -172,6 +174,7 @@ def main(argv=None):
         print("Not submitted: %s %s" % (local["verdict"], local.get("reason", "")), file=sys.stderr)
         if local["verdict"] == "no_gain" and not a.task.startswith("warmup-"):
             print(PASS_ON, file=sys.stderr)
+            standing.show(desk, a.cause, a.task)
         return 1
     result = local["result"]
     if a.scheme:
@@ -182,6 +185,7 @@ def main(argv=None):
             print("Not submitted: %s does not beat the best entry, %s" % (
                 score(rank, result["additions"]), score(best, task["best_additions"])), file=sys.stderr)
             print(PASS_ON, file=sys.stderr)
+            standing.show(desk, a.cause, a.task, (rank, result["additions"] if task["best_additions"] is not None else None))
             return 1
         print("Verified here: " + score(rank, result["additions"]), flush=True)
     elif a.pattern:
@@ -189,6 +193,7 @@ def main(argv=None):
             print("Not submitted: %d cells do not beat the best ship, %d" % (
                 result["cells"], task["best_cells"]), file=sys.stderr)
             print(PASS_ON, file=sys.stderr)
+            standing.show(desk, a.cause, a.task, (result["cells"], None))
             return 1
         print("Verified here: %d cells, moves (%d, %d) in %d generations" % (
             result["cells"], result["dx"], result["dy"], result["period"]), flush=True)
@@ -197,6 +202,7 @@ def main(argv=None):
             print("Not submitted: %d metres are not at least %d shorter than the best plan, %d" % (
                 result["metres"], ROUNDS_MIN_GAIN, task["best_metres"]), file=sys.stderr)
             print(PASS_ON, file=sys.stderr)
+            standing.show(desk, a.cause, a.task, (result["metres"], None))
             return 1
         print("Verified here: %d metres in %d rounds" % (result["metres"], result["rounds"]), flush=True)
     elif a.answer:
@@ -238,6 +244,7 @@ def main(argv=None):
             return 0
         if e:
             show(e)
+            standing.show(desk, a.cause, a.task)
         else:
             print("Not judged yet. Use the command above later.")
     return 0

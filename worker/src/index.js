@@ -13,6 +13,7 @@ import {
 import { postFeedback } from "./feedback.js";
 import { entryPage, profilePage, publishTaskBadges, refreshRecentBadges, reportPage } from "./records.js";
 import { apiReports, postReport, refreshReports, withdrawReport } from "./reports.js";
+import { apiWorking, postWorking, refreshWorking, stopWorking } from "./working.js";
 import { advanceWorld, publishWorld, worldDesign, worldDesigns, worldLog, worldState, worldSummary } from "./world.js";
 
 const LEASE_SECONDS = 20 * 60;
@@ -488,6 +489,8 @@ const ROUTES = {
   "/desk/hutter/entry": ["GET", "member", hutterEntry],
   "/desk/report": ["POST", "member", postReport],
   "/desk/report/withdraw": ["POST", "member", withdrawReport],
+  "/desk/working": ["POST", "member", postWorking],
+  "/desk/working/stop": ["POST", "member", stopWorking],
   "/desk/world/design": ["POST", "player", worldDesign],
   "/desk/world/designs": ["GET", "player", worldDesigns],
   "/judge/hutter/next": ["GET", "judge", judgeNext],
@@ -497,6 +500,7 @@ const ROUTES = {
   "/api/hutter/bundle": ["GET", "public", hutterBundle],
   "/api/cause": ["GET", "public", (c) => cached(c, causeSummary, "slug")],
   "/api/reports": ["GET", "public", (c) => cached(c, apiReports, "cause")],
+  "/api/working": ["GET", "public", (c) => cached(c, apiWorking)],
   "/api/summary": ["GET", "public", (c) => cached(c, apiSummary)],
   "/api/world": ["GET", "public", (c) => cached(c, worldSummary)],
   "/api/world/state": ["GET", "public", (c) => cached(c, worldState)],
@@ -553,6 +557,7 @@ export default {
     await wakeJudge(env);
     await publishSnapshot(env); // the page calls a copy older than 25 minutes late
     await refreshReports(env);
+    await refreshWorking(env);
     await advanceWorld(env); // after the rest, so that trouble in the world cannot stop the judge
     await publishWorld(env);
   },

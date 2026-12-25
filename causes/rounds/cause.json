@@ -5,5 +5,6 @@
   "host_id": 84448966,
   "prize": "No money. An accepted plan earns public credit for the metres it saves. Credit is recognition only.",
   "license": "MIT",
-  "kind": "rounds"
+  "kind": "rounds",
+  "field": "planning"
 }

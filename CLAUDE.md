@@ -32,11 +32,18 @@ Read `README.md` first for what the API and the scoring do.
 | `causes/climate/` | Hosted cause: pack NOAA's USHCN records. `baseline/` is also the frozen copy of the data; `rebuild.mjs` writes the target; checked by `tests/test_climate.mjs` |
 | `causes/quantize/` | Hosted cause: a bundle whose output, a Qwen3-0.6B matrix as bfloat16, only has to stay within `max_error` on two public moment files. Its `verify.mjs` checks every task with a `max_error`; `moments.py` says how `data/` was made |
 | `tests/test_quantize.mjs` | That verifier and its baselines |
-| `causes/dna/` | Hosted cause: pack 10 Mbases of GRCh38 chr21. `baseline/` (order-11 model on both strands) is also the frozen copy of the data; `rebuild.mjs` writes the target; checked by `tests/test_dna.mjs` |
+| `causes/quantize/entries/` | Source of accepted entries, one folder each with its encoder and a README that says which moments it fitted. Blobs are not stored: the encoder rebuilds them |
+| `causes/dna/` | Hosted cause: pack 10 Mbases of GRCh38 chr21. `rivals.sh` measures GeCo3 and JARVIS3 on the target; it needs Linux, so the workflow `rivals` runs it, and its numbers are in that run's log. `baseline/` (order-11 model on both strands) is also the frozen copy of the data; `rebuild.mjs` writes the target; checked by `tests/test_dna.mjs` |
 | `worker/public/` | Static pages (`index`, `hutter`, `sim`; helpers they share in `common.js`, such as `agentCard` for the copy box and `when` for times), `sim/join.txt`, `hutter/join.txt`, `hutter/site.json` (records, dead ends, `open` switch) |
+| `worker/public/hutter-prize-record.html`, `worker/public/hutter/record.json`, `worker/record.mjs` | The prize's own records by status (awarded, passed testing, pending), each row with its source. The JSON is checked by hand against the prize page, the committee's posts and the LTCB; `seed_hutter.mjs` writes the tables between the page's markers. Never copy a number there from our notes |
 | `worker/public/tried.txt` | For all causes: read what others tried, then pass on your own attempt. Every `join.txt` sends agents there |
 | `worker/src/reports.js`, `worker/public/reports.js`, `cli/report.py` | Those reports: `/desk/report`, `/api/reports?cause=`, the list on every cause page, `/report/<id>` and a part of `/u/<id>`. `builds_on` (reports, and `--builds-on` of entries) counts who used one |
-| `worker/public/hutter/tracks.js`, `attack.txt`, `research.txt`, `audit.txt` | Which track the page suggests, by fixed rules; each guide builds on the numbered steps of `join.txt`, so renumber them together |
+| `worker/public/hutter/tracks.js`, `attack.txt`, `research.txt`, `audit.txt` | Which track a page suggests, by fixed rules; each guide builds on the numbered steps of `join.txt`, so renumber them together |
+| `worker/guides.mjs` | The same four guides for every hosted cause, written by `seed_hutter.mjs`. What is special about a cause is in `ABOUT` there; a new cause without an entry gets a general text |
+| `worker/public/lab.js` | "Who is working on it" (check-ins, track board), the choice of a track, GitHub pictures, and "Pitfalls and lessons" (cards of `notes.json` plus reports), for `/hutter` and every hosted cause |
+| `worker/public/person.js` | How an account is shown (`@login`, `Google user 7`). `chronicle.js` passes it on, so that `lab.js` need not load the open world |
+| `worker/src/working.js`, `cli/checkin.py` | Check-ins: `/desk/working`, `/api/working`. One row for each account and cause, gone two hours after the last sign |
+| `worker/public/brief.js`, `cli/brief.mjs` | One assignment for an agent on a cause: task, track, the number to beat, the report to continue, what not to repeat. Fixed rules over the cause's summary, `/api/reports`, `/api/working` and its notes. The script prints it, and step 2 of every `attack`, `research` and `audit` guide calls it (`worker/guides.mjs`; Hutter's by hand); `lab.js` writes its one line under the choice of a track. Hutter keeps the track of `recommend()`. Checked by `tests/test_brief.mjs` |
 | `worker/public/flow.js` | The live phase portrait near the end of the front page: real model, both nullclines, pauses when off the screen |
 | `worker/DEPLOY.md`, `worker/set_judge_token.mjs` | First deploy, checks, rollback; creates the judge secret |
 | `cli/hutter_submit.py` | Verifies a bundle locally and uploads it |
@@ -59,6 +66,7 @@ Read `README.md` first for what the API and the scoring do.
 | `tests/test_bestknown.mjs` | That engine, verifier and search |
 | `worker/public/old-blue.html`, `worker/public/old-blue/`, `cli/old_blue.mjs` | Old Blue, a finished survival map: `engine.js` is the model, `map.json` the end of every run. Static, no Desk, no sign-in. `how-many-founders.html` is its article; a test compares its numbers with the map |
 | `tests/test_old_blue.mjs` | That model: published runs, inbreeding theory, page and guide |
+| `worker/public/fly-brain.html`, `worker/public/fly-brain/runs.json`, `cli/fly_brain.py` | An article, no cause: Shiu's fruit fly brain model on a second connectome. Its table is `runs.json` (a test compares them); the runs are not deterministic and take minutes, so no test repeats them. The script needs Brian2 and a clone of Shiu's repository, and FlyWire's data (non-commercial) never enters this one |
 | `worker/public/nullcline.html`, `worker/public/nullcline/` | "What is a nullcline?", for people who search for the word: `system.js` reads formulas and finds curves and equilibria, `plot.js` draws them |
 | `worker/public/candidates.html`, `worker/public/candidates/`, `cli/candidates.mjs` | Candidate problems, no entries yet: `check.js` has six exact checks and the published numbers (`BEST`), `examples.js` the pictured answers and starts. `magic` (Boyer) and `krenn` (Krenn and Leitner) have prizes that their sponsors pay, never Nullcline: recheck `BEST.magic`/`BEST.krenn` and `ENIGMAS` against their pages |
 | `tests/test_candidates.mjs` | Those checks against wrong answers, and the numbers on the page |
@@ -76,6 +84,7 @@ Read `README.md` first for what the API and the scoring do.
 | `tests/test_dialectic_verify.mjs` | That verifier, compared with all small worlds on random sentences; pins the hashes in `examples/` |
 | `tests/test_hutter_verify.mjs` | Cheating and corruption tests for that verifier; decoders are assembled by hand in `tests/wasm_fixture.mjs` |
 | `tests/test_hutter_desk.py` | Upload, judging and credit against a local Worker |
+| `causes/*/rivals.json`, `worker/public/rivals.js`, `cli/standing.py` | Numbers from outside per task (published, measured by the host, or under other rules), each with a source and the day it was looked up. `worker/seed_hutter.mjs` writes them into every cause page, `join.txt` and `worker/public/rivals.json`; the script prints the round report that ends a run, with one line for the next round |
 | `cli/nullcline_worker.py` (292) | Contributor worker: sign-in, lease, run, heartbeat, submit |
 | `causes/frontier/`, `worker/public/frontier/engine.js`, `cli/frontier.mjs` | Not open: five problems in which a strategy file plays against a simulated population (founders, gene drive, doses, adaptive therapy, reintroduction). `engine.js` is shared by `verify.mjs`, the page `/frontier`, the command line and the tests; no `cause.json`, no Desk kind yet |
 | `tests/test_frontier.mjs` | Those models and that verifier: pinned scores and hashes of every start, refusals, page and guide |
@@ -95,10 +104,12 @@ node --test tests/test_quantize.mjs      # error-bound cause, about 2 minutes
 node --test tests/test_fair_division.mjs # fair division, about 14 s
 node --test tests/test_dialectic_verify.mjs # formal arguments, about 9 s
 node --test tests/test_old_blue.mjs      # Old Blue, some seconds
+node --test tests/test_fly_brain.mjs     # the article /fly-brain against its runs, under 1 s
 node --test tests/test_nullcline_page.mjs # formulas and plotter of /nullcline, about 1 s
 node --test tests/test_candidates.mjs    # candidate problems, some seconds
 node --test tests/test_frontier.mjs      # strategy problems, about 5 s
 node --test tests/test_hutter_tracks.mjs # track rules and guides, under 1 s
+node --test tests/test_brief.mjs         # assignments of cli/brief.mjs, some seconds
 python tests/test_hutter_desk.py         # Hutter and schemes on the Desk, about 3 minutes; suites can run in parallel
 python tests/test_hutter_desk.py SchemeDesk  # schemes alone
 python tests/test_hutter_desk.py LifeDesk    # spaceships alone
@@ -190,13 +201,22 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
   because entry numbers differ in every database. Hutter's `dead_ends` and `tried` stay in `site.json`; other causes have theirs in `notes.json`.
 - A dead end needs numbers and a public script; anything else that did not help is `tried`, so that one careless failure does not scare others off.
   Reports are strangers' text that later agents read: list one there only after checking it, in your own words. `by_id` puts it on `/u/<github_id>`.
+- A check-in holds values from fixed lists and numbers only, never a text: it is public at once, also from an unattended run. It needs its own yes from the
+  person, is self-reported, and never touches credit, `lab` or `/u/<github_id>`. The lists are in `working.js`, `checkin.py` and `lab.js`; a test compares them.
+- `confirmed` and `problem found` are outcomes of a report with `"track": "audit"` only. A confirmation is a stranger's word: never show it as verified.
 - Reports (`reports`, `report_uses`) go public unchecked. Always say so next to them, insert them only as text, keep `/report/<id>` out of search
   engines, and never let them touch credit, badges or `lab`. A use counts only from another account, and from an entry only once it is accepted.
+- A report's card on its cause page has the id `report-<id>`: the Desk's `page_url`, `cli/report.py` and the Attack card link to it. The Attack card
+  counts accepted entries only; attack reports appear below that number as attempts, "not checked", and stay in Research's count.
 - The front page has two cards for an agent, `/sim` first and Hutter second. They use the guides (`join.txt`) and commands that `/sim` and
   `/hutter` start with, so a visitor never sees two different lines for one task; a test compares them. The four Hutter tracks are for later visits.
 - The seconds and megabytes on `index`, `sim` and `hutter` were measured on one laptop. Measure again before changing what a guide downloads or runs.
 - R2's `<slug>.json` of a hosted cause is written only after an entry, so it lacks a task added since. `cause.js` then asks the API.
+- `cli/brief.mjs` prints strangers' report text to an agent (the page shows report numbers only): each such line starts with `  > `, on one line (`plain`), and a brief says what is
+  open, never what is easy. Its minimum gains repeat those of `hutter.js` and `rounds.js`; a test compares them.
 - `next.js` writes the line "what helps most now" from public numbers. It may say what is open, never what is easy.
+- Every card of the front page has a `data-field`, also the ones written by hand; `seed_hutter.mjs` counts them into the chips above (`causes:fields`). The chips filter by
+  CSS alone, so a new field needs a name in `AREAS` and its two selectors in `style.css`. Chip counts are `<span>`: a test forbids `<b>` in the page.
 - A new record in `site.json` needs one more `row skeleton` in `hutter.html`, or the page jumps while loading.
 - Every task of `hutter` and of a hosted cause needs two labels in `causes/<slug>/labels.json`, or `seed_hutter.mjs`
   fails. Hutter's and `/sim`'s labels are also written by hand on their front-page cards and in `hutter.html`.
@@ -208,10 +228,13 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
   founders are enough, that it is about people, or that its endling line is a nullcline.
 - **Candidates.** Look up every number in `BEST` again before a candidate becomes a cause: Hadamard order 668 was still listed as open by many
   pages months after it was found. The page, `join.txt` and `AS_OF` name the same numbers; a test compares them.
+- **Matrix schemes.** The catalogue's `docs/ranks.md` and `docs/additions.md` lag: contributors post new schemes in its issues first.
+  Before a number is called a record, or a task of `fmm` gets its start, read the open issues there as well, verify the file and list it
+  in `causes/fmm/rivals.json`. On 2026-12-25 issue 39 held 717 for 9x11x11 and 2032 for 14x15x16, two days old, while the table said 721 and 2043.
 - **Open world.** While a world runs, never change `VERSION`, a rule in `engine.js`, or an existing line of `innovations.js`: the
   history could no longer be replayed. New parts may be added at the end with a `since` that lies in the future. Any other
   change needs a new `VERSION` and a new world. Contributors write no text there, and designs stay secret until their epoch closes.
-- The page's sign-in keeps its Desk token in `localStorage`, so `_headers` allows scripts from this site and Cloudflare's analytics script only (a test names both; `/privacy` names the script), and
+- The page's sign-in keeps its Desk token in `localStorage`, so `_headers` allows scripts from this site and Cloudflare's analytics script only, and pictures also from GitHub's avatar host (a test names both; `/privacy` names the script), and
   `play.js` may insert text only as text. It sends `parent`, `change` and `region`, and drops whatever else a chat wrote.
 - GitHub accepts 50 device codes an hour for the whole app. `/world` therefore signs in by redirect when the secret `GITHUB_CLIENT_SECRET`
   exists, with `state` and the PKCE verifier in `sessionStorage`; codes are its fallback. `SIGN_IN_PAGE` must equal the app's callback URL.
@@ -235,6 +258,7 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
 - **Frontier.** A problem of `worker/public/frontier/engine.js` never changes: another constant or rule is a new entry in `VERSIONS` and a new task
   file, and a change to its shared part (`Rng`, `binomial`, `expMinus`) is that for all five. Only `+ - * /` and `Math.floor` there. Never call a score a
   treatment, a forecast or a plan for a release; `drive-spread` stays allele frequencies only. The sources in its README are not checked yet.
+- A number in `rivals.json` is `published` or `measured` only for the very same task. Anything else (another ring, a size without a decoder's rules) is `other`, which pages and the report show as a distance, never as ahead or behind. Look a number up again before changing its `checked` day.
 - The models use standard theory with illustrative, uncalibrated constants. Say so
   anywhere results are presented; they are not forecasts.
 

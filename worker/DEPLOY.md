@@ -172,6 +172,18 @@ The open world needs five new tables (`worlds`, `world_*`) and changes no existi
 Shares for dead ends need the new table `dead_ends` and change no existing one: `schema.sql`, then
 `seed_hutter.sql`, then the deploy. The seed is the whole list of dead ends that can still be paid: it removes unpaid ones that are no longer in it. Until the table exists every verdict of the judge fails.
 
+Check-ins and the tracks of reports need the new table `working` and one new column. Do both before the deploy: without
+the column nobody can publish a report, and without the table nobody can check in. The older Worker runs with both, so a
+rollback needs nothing.
+
+```sh
+npx wrangler@4 d1 execute nullcline --remote --command "ALTER TABLE reports ADD COLUMN track TEXT"
+npx wrangler@4 d1 execute nullcline --remote --file schema.sql
+```
+
+To take somebody off the pages at once (they can check in again): `DELETE FROM working WHERE github_id = N`. The public copy
+follows within ten minutes.
+
 Feedback from the pages needs the new table `feedback` and changes no existing one: `schema.sql`, then the deploy.
 Without the table the form says that the message could not be sent. To read what came in:
 

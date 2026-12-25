@@ -136,7 +136,7 @@ NULLCLINE_JUDGE_TOKEN=... node causes/hutter/judge.mjs --desk URL
 contributors publish with `cli/report.py` (`tried.txt`) show up by themselves; the part on `notes.json` in [causes/README.md](../README.md) says how a checked one gets on that list.
 `by` is the GitHub login of whoever tried the route: it must be the author of the report or of the linked script.
 
-The page suggests one of three guides: `attack.txt`, `research.txt` or `audit.txt`. A visitor can also pick
+The page suggests one of three guides: `attack.txt`, `research.txt` or `audit.txt`. Hosted causes have the same four, from `worker/guides.mjs`. A visitor can also pick
 `overnight.txt`, a run of 30 minutes or 5 rounds that `cli/overnight.py` counts and that uploads nothing. The rules
 in `hutter/tracks.js` count from `opened` in `site.json` or the last accepted entry: research
 after 48 hours without a new best size or after three gains below 0.05% in a row, audit for a

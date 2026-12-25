@@ -5,5 +5,6 @@
   "host_id": 84448966,
   "prize": "No money. Accepted schemes earn public credit for the multiplications and additions they save. Credit is recognition only.",
   "license": "MIT",
-  "kind": "scheme"
+  "kind": "scheme",
+  "field": "mathematics"
 }
