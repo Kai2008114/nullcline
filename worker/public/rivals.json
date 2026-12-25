@@ -142,6 +142,14 @@
      "source": "https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/ranks.md"
     },
     {
+     "who": "DzialoC, in issue 39 of Perminov's catalogue, coefficients -1, 0 and 1",
+     "how": "published",
+     "score": 717,
+     "note": "Not in the catalogue's table yet. Nullcline's verifier confirmed the file on 2026-12-25.",
+     "checked": "2026-12-25",
+     "source": "https://github.com/dronperminov/FastMatrixMultiplication/issues/39"
+    },
+    {
      "who": "Perminov's catalogue, rational coefficients",
      "how": "other",
      "score": 702,
@@ -157,6 +165,40 @@
      "score": 2043,
      "checked": "2026-12-25",
      "source": "https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/ranks.md"
+    },
+    {
+     "who": "DzialoC, in issue 39 of Perminov's catalogue, coefficients -1, 0 and 1",
+     "how": "published",
+     "score": 2032,
+     "note": "Not in the catalogue's table yet. Nullcline's verifier confirmed the file on 2026-12-25.",
+     "checked": "2026-12-25",
+     "source": "https://github.com/dronperminov/FastMatrixMultiplication/issues/39"
+    },
+    {
+     "who": "Perminov's catalogue, integer coefficients",
+     "how": "other",
+     "score": 2030,
+     "note": "All whole numbers are allowed there, here only -1, 0 and 1.",
+     "checked": "2026-12-25",
+     "source": "https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/ranks.md"
+    },
+    {
+     "who": "Perminov's catalogue, rational coefficients",
+     "how": "other",
+     "score": 2010,
+     "note": "Fractions are allowed there, here only -1, 0 and 1.",
+     "checked": "2026-12-25",
+     "source": "https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/ranks.md"
+    }
+   ],
+   "fmm-14x15x16-zt-2": [
+    {
+     "who": "DzialoC, in issue 39 of Perminov's catalogue, coefficients -1, 0 and 1",
+     "how": "published",
+     "score": 2032,
+     "note": "Not in the catalogue's table yet. Nullcline's verifier confirmed the file on 2026-12-25.",
+     "checked": "2026-12-25",
+     "source": "https://github.com/dronperminov/FastMatrixMultiplication/issues/39"
     },
     {
      "who": "Perminov's catalogue, integer coefficients",
