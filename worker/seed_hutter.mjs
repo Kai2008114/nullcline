@@ -16,14 +16,15 @@ import { checkTask as checkBoundedTask } from "../causes/quantize/verify.mjs";
 import { FIGURES } from "./figures.mjs";
 import { guides as trackGuides } from "./guides.mjs";
 import { TRACKS } from "./public/hutter/tracks.js";
+import { recordSection } from "./record.mjs";
 
 const root = resolve(process.argv[2] ?? fileURLToPath(new URL("..", import.meta.url)));
 const causesDir = join(root, "causes");
 const publicDir = join(root, "worker", "public");
 
 const SITE = "https://nullcline.taiwancapex.com";
-const PAGES = ["", "nullcline", "hutter", "sim", "old-blue", "how-many-founders", "fly-brain", "world", "candidates", "trail", "privacy"]; // written by hand; hosted causes are added to the sitemap below
-const RESERVED = ["nullcline", "hutter", "api", "auth", "brand", "cause", "desk", "entry", "index", "judge", "records", "style", "favicon", "common", "home", "sim", "u", "world", "old-blue", "how-many-founders", "fly-brain", "candidates", "privacy", "tried", "report", "reports"];
+const PAGES = ["", "nullcline", "hutter", "hutter-prize-record", "sim", "old-blue", "how-many-founders", "fly-brain", "world", "candidates", "trail", "privacy"]; // written by hand; hosted causes are added to the sitemap below
+const RESERVED = ["nullcline", "hutter", "hutter-prize-record", "api", "auth", "brand", "cause", "desk", "entry", "index", "judge", "records", "style", "favicon", "common", "home", "sim", "u", "world", "old-blue", "how-many-founders", "fly-brain", "candidates", "privacy", "tried", "report", "reports"];
 // What a cause is about, for the chips above the cards of the front page. style.css has one rule for each.
 const AREAS = { compression: "Compression", mathematics: "Mathematics", planning: "Planning", simulation: "Simulation" };
 const FIELDS = { title: 80, summary: 600, host: 39, prize: 600, license: 40 };
@@ -912,6 +913,18 @@ writeFileSync(join(publicDir, "trail.json"), `${JSON.stringify({ causes: trail }
 writeFileSync(join(root, "worker", "seed_hutter.sql"), [...taskRows, ...causeRows,
   // A dead end that was withdrawn, renamed or is now the host's own must not wait for a share. Paid ones stay.
   `DELETE FROM dead_ends WHERE entry_id IS NULL${deadIds.length ? ` AND id NOT IN (${deadIds.map(quote).join(", ")})` : ""};\n`, ...deadRows].join(""));
+
+// /hutter-prize-record: the prize's own records by status, from a file that is checked by hand.
+// A test builds another root without these two files.
+if (existsSync(join(publicDir, "hutter-prize-record.html")) && existsSync(join(publicDir, "hutter", "record.json"))) {
+  const file = join(publicDir, "hutter-prize-record.html");
+  const old = readFileSync(file, "utf8");
+  const marker = /(<!-- record -->)[\s\S]*?(<!-- \/record -->)/;
+  if (!marker.test(old)) throw new Error("hutter-prize-record.html has lost its record markers");
+  const text = recordSection(JSON.parse(readFileSync(join(publicDir, "hutter", "record.json"), "utf8")));
+  const next = old.replace(marker, (_, x, y) => x + text + y);
+  if (next !== old) writeFileSync(file, next);
+}
 
 writeFileSync(join(publicDir, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
