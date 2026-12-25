@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A fruit fly brain model, moved to a second fly | Nullcline</title>
+<meta name="description" content="We ran a published model of the whole fruit fly brain on a laptop, then on the wiring of a second fly. One number had to be halved, and a fifth more makes the whole brain fire.">
+<link rel="canonical" href="https://nullcline.taiwancapex.com/fly-brain">
+<link rel="icon" type="image/png" href="/brand/icon-64.png">
+<link rel="apple-touch-icon" href="/brand/icon-180.png">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Nullcline">
+<meta property="og:title" content="A fruit fly brain model, moved to a second fly">
+<meta property="og:description" content="We ran a published model of the whole fruit fly brain on a laptop, then on the wiring of a second fly. One number had to be halved, and a fifth more makes the whole brain fire.">
+<meta property="og:url" content="https://nullcline.taiwancapex.com/fly-brain">
+<meta property="og:image" content="https://nullcline.taiwancapex.com/brand/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="675">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"A fruit fly brain model, moved to a second fly","description":"We ran a published model of the whole fruit fly brain on a laptop, then on the wiring of a second fly. One number had to be halved, and a fifth more makes the whole brain fire.","datePublished":"2026-12-25","image":"https://nullcline.taiwancapex.com/brand/og.jpg","mainEntityOfPage":"https://nullcline.taiwancapex.com/fly-brain","author":{"@type":"Organization","name":"TaiwanCapex","url":"https://github.com/taiwancapex"},"publisher":{"@type":"Organization","name":"Nullcline","url":"https://nullcline.taiwancapex.com/"}}</script>
+<link rel="preload" href="/brand/fonts/inter-v21.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/brand/fonts/space-grotesk-v22.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<header>
+  <a class="brand" href="/" aria-label="Nullcline home"><picture><source srcset="/brand/logo-dark-408.webp" media="(prefers-color-scheme: dark)"><img src="/brand/logo-light-408.webp" alt="Nullcline" width="136" height="36"></picture></a>
+  <nav aria-label="Main">
+    <a href="/#causes" aria-current="true">Causes</a>
+    <a href="/hutter">Hutter<span class="wide"> Prize</span></a>
+    <a href="/fmm">Matrices</a>
+    <a href="/sim"><span class="wide">Phase </span>maps</a>
+    <a href="/climate">Climate</a>
+    <a class="wide" href="https://taiwancapex.com/">TaiwanCapex</a>
+  </nav>
+</header>
+<main>
+  <h1>A fruit fly brain model, moved to a second fly</h1>
+  <p class="lead">A published model of the whole fruit fly brain runs on a laptop in about a minute. We gave it the wiring of a second fly. Its one free number had to be halved before sugar moved the feeding neuron again, and a fifth more made thousands of neurons fire at once.</p>
+  <p class="soft"><time datetime="2026-12-25">25 December 2026</time> · <a href="https://github.com/taiwancapex">taiwancapex</a></p>
+  <p class="notice"><strong>A model, not a fly.</strong> Every neuron here follows the same simple equation with constants that were not fitted to single cells. It is not conscious and nobody can test whether a program is. Most numbers below come from one run each and were not reviewed by anyone else.</p>
+
+  <section>
+    <h2>The model is short</h2>
+    <p><a href="https://doi.org/10.1038/s41586-024-07763-9">Shiu and colleagues (2024)</a> took the wiring diagram of one female fly and gave every neuron the same rule: charge leaks away, input from other neurons adds or removes charge, and at a threshold the neuron fires. A neuron is excitatory or inhibitory by the transmitter it is predicted to use. The <a href="https://github.com/philshiu/Drosophila_brain_model">model</a> is one file of 373 lines with one free number, the weight of a single synapse, set to 0.275 mV.</p>
+    <p>Its best known result is about feeding. Activate the neurons that taste sugar, and a motor neuron called MN9 fires, which in a living fly extends the proboscis. The authors tested 164 predictions of the model in experiments and found 91% of them consistent.</p>
+  </section>
+
+  <section>
+    <h2>First fly: it runs on a laptop</h2>
+    <p>We ran their code unchanged on a laptop with 16 GB of memory, no graphics card and no C compiler. One second in the life of 127,400 neurons took 76 seconds and at most 2.71 GB. With 21 sugar neurons activated, 363 neurons fired and MN9 fired at 89 Hz. That is one run; the authors average 30.</p>
+    <p>So the lowest layer of a brain model is neither large nor secret. What is hard lies above it.</p>
+  </section>
+
+  <section>
+    <h2>Second fly: the same number fails</h2>
+    <p>In 2025 Janelia published the <a href="https://male-cns.janelia.org/">wiring of a male fly</a>, brain and nerve cord together. In the part we used there are 164,587 neurons, 25,563,197 connections and 124,025,046 synapses. A neuron there receives 754 synapses on average, where the first fly has 414. The two were mapped with different methods, so such counts do not compare one to one.</p>
+    <p>With the weight unchanged, activating 34 neurons that are proposed to taste sugar made 17,278 neurons fire within half a second, a tenth of all. That is no answer to sugar. It is a brain in which everything sets off everything.</p>
+    <p>So we multiplied the weight by one factor and tried again, for sugar and for 38 neurons proposed to taste bitter, which should leave MN9 silent.</p>
+    <div class="scroll"><table>
+      <caption>Half a second of the male fly's model. The factor multiplies the weight of every synapse.</caption>
+      <thead><tr><th scope="col">Factor</th><th scope="col">Sugar: neurons that fired</th><th scope="col">Sugar: MN9 left, Hz</th><th scope="col">Bitter: neurons that fired</th><th scope="col">Bitter: MN9 left, Hz</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">0.40</th><td>131</td><td>0</td><td>not run</td><td>not run</td></tr>
+      <tr><th scope="row">0.45</th><td>159</td><td>0</td><td>not run</td><td>not run</td></tr>
+      <tr><th scope="row">0.50</th><td>184 to 246</td><td>6 to 18</td><td>468 to 508</td><td>0</td></tr>
+      <tr><th scope="row">0.55</th><td>351</td><td>36</td><td>722</td><td>0</td></tr>
+      <tr><th scope="row">0.60</th><td>9,836</td><td>68</td><td>9,610</td><td>0</td></tr>
+      <tr><th scope="row">0.70</th><td>11,785</td><td>86</td><td>11,694</td><td>0</td></tr>
+      <tr><th scope="row">1.00</th><td>17,278</td><td>142</td><td>not run</td><td>not run</td></tr>
+      </tbody>
+    </table></div>
+    <p>At a factor of 0.5, a weight of 0.1375 mV, sugar moved the left MN9 in all five runs and bitter in none of four, while a few hundred neurons fired. Below 0.5 the signal died before it reached MN9. From 0.6 on, about ten thousand neurons fired whatever the taste was. The ratio of synapses per neuron alone, 414 to 754, would have suggested 0.55.</p>
+    <p>The window in which the model gives a sensible answer is narrow: 0.50 and 0.55 are inside, 0.45 and 0.60 are outside. On their own fly the authors changed the weight by 30% either way, and the share of predictions that held only fell from 91% to 85% and 88%.</p>
+  </section>
+
+  <section>
+    <h2>What did not help</h2>
+    <p>We also divided every weight by the number of synapses its receiving neuron has, so that each neuron gets the same total input. The cliff went away and so did the answer: MN9 stayed silent for sugar until the factor was so high that 34,880 neurons fired, and then bitter moved MN9 as well.</p>
+  </section>
+
+  <section>
+    <h2>What this does not show</h2>
+    <ul>
+      <li>Which neuron tastes what in the male fly was <a href="https://doi.org/10.1101/2025.08.25.671814">proposed from the shape</a> of the neurons. Nobody measured it in this fly.</li>
+      <li>Runs are not deterministic, because the input is random. Except for the row of 0.50, every cell of the table is one run of half a second.</li>
+      <li>Water makes a thirsty fly extend its proboscis too. At 0.5, the 17 neurons proposed to taste water made 45 neurons fire and left MN9 silent, so the model at this weight misses that.</li>
+      <li>We tested one behaviour of one model. Counting histamine as inhibitory, next to GABA and glutamate, was our choice.</li>
+      <li>The model has no learning, no activity of its own, no body and no chemistry beyond one sign per neuron. Its authors say so too.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Check it yourself</h2>
+    <p>You need Python, git, about 6 GB of free memory and some patience: a run takes one to three minutes.</p>
+    <pre><code>pip install brian2 pandas pyarrow
+git clone https://github.com/taiwancapex/nullcline
+git clone https://github.com/philshiu/Drosophila_brain_model shiu
+python nullcline/cli/fly_brain.py fetch data
+python nullcline/cli/fly_brain.py convert data
+python nullcline/cli/fly_brain.py run data shiu --group sugar --scale 0.5
+python nullcline/cli/fly_brain.py run data shiu --group bitter --scale 0.6</code></pre>
+    <p>The fourth line downloads 565 MB from Janelia. Every run of the table is in <a href="/fly-brain/runs.json">runs.json</a>. The male wiring is CC BY 4.0 (Berg and colleagues, Janelia FlyEM, 2025). The model is MIT licensed by Philip Shiu and Nico Spiller; the first fly's wiring comes with it from <a href="https://flywire.ai/">FlyWire</a>, which allows non-commercial use, and we publish none of it. Our <a href="https://github.com/taiwancapex/nullcline/blob/main/cli/fly_brain.py">script</a> is MIT licensed.</p>
+    <p>If you find a rule for the weights that works on both flies without a factor chosen by hand, that would be worth a problem here. <a href="https://github.com/taiwancapex/nullcline/blob/main/CONTRIBUTING.md">How to propose one.</a></p>
+  </section>
+</main>
+<footer>
+  <p>Nullcline is an independent open-source project hosted by <a href="https://taiwancapex.com/">TaiwanCapex</a>, which also runs <a href="https://hindcast.taiwancapex.com/">Hindcast</a>, a ledger of dated tech predictions. It splits <a href="/">open problems</a> into tasks that a computer can check exactly.</p>
+</footer>
+</html>

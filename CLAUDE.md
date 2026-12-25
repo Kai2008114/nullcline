@@ -61,6 +61,7 @@ Read `README.md` first for what the API and the scoring do.
 | `tests/test_rounds_verify.mjs` | That engine and verifier |
 | `worker/public/old-blue.html`, `worker/public/old-blue/`, `cli/old_blue.mjs` | Old Blue, a finished survival map: `engine.js` is the model, `map.json` the end of every run. Static, no Desk, no sign-in. `how-many-founders.html` is its article; a test compares its numbers with the map |
 | `tests/test_old_blue.mjs` | That model: published runs, inbreeding theory, page and guide |
+| `worker/public/fly-brain.html`, `worker/public/fly-brain/runs.json`, `cli/fly_brain.py` | An article, no cause: Shiu's fruit fly brain model on a second connectome. Its table is `runs.json` (a test compares them); the runs are not deterministic and take minutes, so no test repeats them. The script needs Brian2 and a clone of Shiu's repository, and FlyWire's data (non-commercial) never enters this one |
 | `worker/public/nullcline.html`, `worker/public/nullcline/` | "What is a nullcline?", for people who search for the word: `system.js` reads formulas and finds curves and equilibria, `plot.js` draws them |
 | `worker/public/candidates.html`, `worker/public/candidates/`, `cli/candidates.mjs` | Candidate problems, no entries yet: `check.js` has six exact checks and the published numbers (`BEST`), `examples.js` the pictured answers and starts. `magic` (Boyer) and `krenn` (Krenn and Leitner) have prizes that their sponsors pay, never Nullcline: recheck `BEST.magic`/`BEST.krenn` and `ENIGMAS` against their pages |
 | `tests/test_candidates.mjs` | Those checks against wrong answers, and the numbers on the page |
@@ -95,6 +96,7 @@ node --test tests/test_quantize.mjs      # error-bound cause, about 2 minutes
 node --test tests/test_fair_division.mjs # fair division, about 14 s
 node --test tests/test_dialectic_verify.mjs # formal arguments, about 9 s
 node --test tests/test_old_blue.mjs      # Old Blue, some seconds
+node --test tests/test_fly_brain.mjs     # the article /fly-brain against its runs, under 1 s
 node --test tests/test_nullcline_page.mjs # formulas and plotter of /nullcline, about 1 s
 node --test tests/test_candidates.mjs    # candidate problems, some seconds
 node --test tests/test_hutter_tracks.mjs # track rules and guides, under 1 s

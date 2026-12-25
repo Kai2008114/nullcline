@@ -1,0 +1,30 @@
+{
+  "about": "Runs behind https://nullcline.taiwancapex.com/fly-brain: the model of Shiu et al. (2024) on the male CNS connectome v1.0 of Janelia, 500 ms each, on 25 December 2026. Not deterministic; made with cli/fly_brain.py.",
+  "neurons": 164587,
+  "connections": 25563197,
+  "synapses": 124025046,
+  "weight_mv": 0.275,
+  "ms": 500,
+  "stimulated": {"sugar": 34, "bitter": 38, "water": 17},
+  "runs": [
+    {"group": "sugar", "scale": 0.4, "fired": 131, "mn9_left_hz": 0, "mn9_right_hz": 0},
+    {"group": "sugar", "scale": 0.45, "fired": 159, "mn9_left_hz": 0, "mn9_right_hz": 0},
+    {"group": "sugar", "scale": 0.5, "fired": 241, "mn9_left_hz": 16, "mn9_right_hz": 0},
+    {"group": "sugar", "scale": 0.5, "fired": 244, "mn9_left_hz": 18, "mn9_right_hz": 0},
+    {"group": "sugar", "scale": 0.5, "fired": 246, "mn9_left_hz": 6, "mn9_right_hz": 0},
+    {"group": "sugar", "scale": 0.5, "fired": 184, "mn9_left_hz": 6, "mn9_right_hz": 0},
+    {"group": "sugar", "scale": 0.5, "fired": 235, "mn9_left_hz": 8, "mn9_right_hz": 0},
+    {"group": "sugar", "scale": 0.55, "fired": 351, "mn9_left_hz": 36, "mn9_right_hz": 0},
+    {"group": "sugar", "scale": 0.6, "fired": 9836, "mn9_left_hz": 68, "mn9_right_hz": 0},
+    {"group": "sugar", "scale": 0.7, "fired": 11785, "mn9_left_hz": 86, "mn9_right_hz": 2},
+    {"group": "sugar", "scale": 1, "fired": 17278, "mn9_left_hz": 142, "mn9_right_hz": 26},
+    {"group": "bitter", "scale": 0.5, "fired": 468, "mn9_left_hz": 0, "mn9_right_hz": 0},
+    {"group": "bitter", "scale": 0.5, "fired": 508, "mn9_left_hz": 0, "mn9_right_hz": 0},
+    {"group": "bitter", "scale": 0.5, "fired": 491, "mn9_left_hz": 0, "mn9_right_hz": 0},
+    {"group": "bitter", "scale": 0.5, "fired": 488, "mn9_left_hz": 0, "mn9_right_hz": 0},
+    {"group": "bitter", "scale": 0.55, "fired": 722, "mn9_left_hz": 0, "mn9_right_hz": 0},
+    {"group": "bitter", "scale": 0.6, "fired": 9610, "mn9_left_hz": 0, "mn9_right_hz": 0},
+    {"group": "bitter", "scale": 0.7, "fired": 11694, "mn9_left_hz": 0, "mn9_right_hz": 0},
+    {"group": "water", "scale": 0.5, "fired": 45, "mn9_left_hz": 0, "mn9_right_hz": 0}
+  ]
+}

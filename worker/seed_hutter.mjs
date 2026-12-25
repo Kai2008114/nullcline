@@ -22,8 +22,8 @@ const causesDir = join(root, "causes");
 const publicDir = join(root, "worker", "public");
 
 const SITE = "https://nullcline.taiwancapex.com";
-const PAGES = ["", "nullcline", "hutter", "sim", "old-blue", "how-many-founders", "world", "candidates", "trail", "privacy"]; // written by hand; hosted causes are added to the sitemap below
-const RESERVED = ["nullcline", "hutter", "api", "auth", "brand", "cause", "desk", "entry", "index", "judge", "records", "style", "favicon", "common", "home", "sim", "u", "world", "old-blue", "how-many-founders", "candidates", "privacy", "tried", "report", "reports"];
+const PAGES = ["", "nullcline", "hutter", "sim", "old-blue", "how-many-founders", "fly-brain", "world", "candidates", "trail", "privacy"]; // written by hand; hosted causes are added to the sitemap below
+const RESERVED = ["nullcline", "hutter", "api", "auth", "brand", "cause", "desk", "entry", "index", "judge", "records", "style", "favicon", "common", "home", "sim", "u", "world", "old-blue", "how-many-founders", "fly-brain", "candidates", "privacy", "tried", "report", "reports"];
 // What a cause is about, for the chips above the cards of the front page. style.css has one rule for each.
 const AREAS = { compression: "Compression", mathematics: "Mathematics", planning: "Planning", simulation: "Simulation" };
 const FIELDS = { title: 80, summary: 600, host: 39, prize: 600, license: 40 };
