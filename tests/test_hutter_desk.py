@@ -2060,11 +2060,82 @@ class Generator(unittest.TestCase):
             self.assertNotEqual(self.build(self.CAUSE, TASK, labels)[0], 0, labels)
 
 
+class Standing(unittest.TestCase):
+    """cli/standing.py: the report that ends a round, from public numbers alone."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, os.path.join(e2e.ROOT, "cli"))
+        import standing
+        cls.standing = standing
+        with open(os.path.join(e2e.WORKER, "public", "rivals.json"), encoding="utf-8") as f:
+            cls.rivals = json.load(f)
+
+    def lines(self, task, mine=None, cause="fmm", **summary):
+        return "\n".join(self.standing.report({"tasks": [task], "entries": [], "leaderboard": [], **summary}, self.rivals,
+                                              "https://desk.example", cause, task["id"], mine))
+
+    def test_scheme_behind_the_best_and_ahead_of_the_catalogue(self):
+        task = {"id": "fmm-9x11x11-zt", "ring": "ZT", "baseline_rank": 721, "baseline_additions": None,
+                "best_rank": 717, "best_additions": None, "best_entry_id": 21, "warmup": False}
+        text = self.lines(task, (719, None), entries=[{"entry_id": 21, "handle": "ada"}],
+                          leaderboard=[{"handle": "ada", "saved_multiplications": 4}])
+        self.assertIn("Best entry:   717 multiplications, by @ada. The task started at 721 multiplications.", text)
+        self.assertIn("Gap:          2 multiplications behind the best entry.", text)
+        self.assertIn("721 multiplications (published, looked up", text)
+        self.assertIn("the best entry is 4 multiplications ahead.", text)
+        # A result under other rules is a distance, never a loss.
+        self.assertIn("702 multiplications (other rules, looked up", text)
+        self.assertIn("the best entry is 15 multiplications away.", text)
+        self.assertIn("Next target:  at most 716 multiplications.", text)
+        self.assertIn("Read https://desk.example/fmm/attack.txt and follow it for the task fmm-9x11x11-zt. "
+                      "Beat 717 multiplications by @ada; the last round reached 719 multiplications.", text)
+
+    def test_additions_break_a_tie_and_an_untouched_task_names_its_start(self):
+        task = {"id": "fmm-4x4x4-zt", "ring": "ZT", "baseline_rank": 49, "baseline_additions": 156,
+                "best_rank": 49, "best_additions": 156, "best_entry_id": None, "warmup": False}
+        text = self.lines(task, (49, 157))
+        self.assertIn("Best entry:   none yet. The start stands at 49 multiplications and 156 additions.", text)
+        self.assertIn("Gap:          1 addition behind the start.", text)
+        self.assertIn("the start is 1 addition behind.", text)
+        self.assertIn("Board:        nobody has accepted work in this cause yet.", text)
+        self.assertIn("fewer than 49 multiplications, or as many and fewer than 156 additions", text)
+
+    def test_a_gain_below_the_minimum_is_not_called_enough(self):
+        task = {"id": "hutter-weights-1", "baseline_bytes": 3231847, "best_bytes": 3170837, "best_by": "ada",
+                "best_entry_id": 14, "warmup": False}
+        text = self.lines(task, (3170800, None), cause=None)
+        self.assertIn("37 bytes ahead of the best entry, which is not enough", text)
+        self.assertIn("Next target:  at most 3,170,773 bytes.", text)
+        self.assertIn("https://desk.example/hutter/attack.txt", text)
+        self.assertIn("counts once the judge has accepted it", self.lines(task, (3170000, None), cause=None))
+
+    def test_a_task_without_a_number_from_outside_says_so_and_a_warmup_shows_no_score(self):
+        plan = {"id": "rounds-new", "max_stops": 12, "baseline_metres": 5000, "best_metres": 5000, "warmup": False}
+        self.assertIn("Outside:      These are our own tasks", self.lines(plan, cause="rounds"))
+        ship = {"id": "warmup-life-straight", "step": [1, 0], "baseline_cells": 9, "best_cells": 7, "solvers": 2, "warmup": True}
+        text = self.lines(ship, cause="life")
+        self.assertIn("2 accounts solved it so far", text)
+        self.assertNotIn("7 cells", text)  # the smallest solution of a warm-up is not this script's to tell
+
+    def test_every_guide_ends_with_the_report_and_every_listed_task_exists(self):
+        for slug, listed in self.rivals.items():
+            with open(os.path.join(e2e.WORKER, "public", slug, "join.txt"), encoding="utf-8") as f:
+                guide = f.read()
+            self.assertIn("python cli/standing.py --desk https://nullcline.taiwancapex.com", guide, slug)
+            for task, rows in listed["tasks"].items():
+                self.assertTrue(os.path.exists(os.path.join(e2e.ROOT, "causes", slug, "tasks", task + ".json")), task)
+                for r in rows:
+                    self.assertIn(r["how"], ("published", "measured", "other"))
+                    self.assertTrue(r["source"].startswith("https://") and re.fullmatch(r"20\d\d-\d\d-\d\d", r["checked"]), task)
+
+
 class Seed(unittest.TestCase):
     def test_committed_files_match_their_sources(self):
         paths = [os.path.join(e2e.WORKER, *p.split("/")) for p in (
             "seed_hutter.sql", "src/notes.js", "public/hutter.html", "public/climate.html", "public/climate/join.txt", "public/fmm.html", "public/life.html", "public/life/join.txt", *("public/%s/%s.txt" % (c, t) for c in ("climate", "dna", "fmm", "life", "quantize", "rounds")
-                                                                  for t in ("attack", "research", "audit", "overnight")), "public/rounds.html", "public/rounds/join.txt", "public/index.html", "public/sitemap.xml", "public/llms.txt")]
+                                                                  for t in ("attack", "research", "audit", "overnight")), "public/rounds.html", "public/rounds/join.txt", "public/index.html", "public/sitemap.xml", "public/llms.txt", "public/rivals.json",
+            *("public/%s.html" % c for c in ("dna", "quantize")), *("public/%s/join.txt" % c for c in ("dna", "fmm", "quantize")))]
 
         def read():
             out = []

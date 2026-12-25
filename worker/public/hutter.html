@@ -27,6 +27,7 @@
 <link rel="modulepreload" href="/person.js">
 <link rel="modulepreload" href="/reports.js">
 <link rel="modulepreload" href="/lab.js">
+<link rel="modulepreload" href="/rivals.js">
 <link rel="modulepreload" href="/hutter/tracks.js">
 <script src="/hutter/app.js" type="module"></script>
 <header>
@@ -262,6 +263,19 @@
     <p id="summary" role="status"></p>
     <div class="chart" id="chart" hidden></div>
   </section>
+  <!-- rivals -->
+  <section id="rivals">
+    <h2>Numbers from outside</h2>
+    <p>An entry has to beat the best entry here. These lines say what that is worth elsewhere: what others have published for the same task, and what well-known tools reach on it.</p>
+    <div class="scroll"><table id="rivals-table" data-kind="bundle">
+      <thead><tr><th>Task</th><th>Who</th><th class="num">Their number</th><th class="num">Best here</th><th>Where that stands</th></tr></thead>
+      <tbody>
+        <tr data-task="hutter-weights-1" data-score="3349517" data-how="measured"><td>hutter-weights-1</td><td>Brotli 11 on the unpacked weights <a class="chip" href="https://nullcline.taiwancapex.com/hutter#lessons" rel="nofollow noopener">Source ↗</a><br><span class="soft">Measured, looked up 2026-12-22. The size of its output alone. An entry also counts its decoder.</span></td><td class="num">3,349,517</td><td class="num">–</td><td>Loading</td></tr>
+      </tbody>
+    </table></div>
+    <p class="soft">Published: somebody else's result for the same task. Measured: a known tool or method that the host ran on this task. Other rules: not the same task, so the distance is shown and nothing more. A number may have moved since the day it was looked up.</p>
+  </section>
+  <!-- /rivals -->
 
   <section id="progress">
     <h2>What worked</h2>

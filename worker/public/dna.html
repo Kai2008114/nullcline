@@ -27,6 +27,7 @@
 <link rel="modulepreload" href="/person.js">
 <link rel="modulepreload" href="/reports.js">
 <link rel="modulepreload" href="/steps.js">
+<link rel="modulepreload" href="/rivals.js">
 <link rel="modulepreload" href="/lab.js">
 <link rel="modulepreload" href="/hutter/tracks.js">
 <script src="/cause.js" type="module"></script>
@@ -140,6 +141,18 @@
       <tbody><tr><td class="soft" colspan="6">Loading tasks…</td></tr></tbody>
     </table></div>
     <p class="soft">Sizes are decoder plus data, in bytes. An entry for a warm-up has to be smaller than its start. <a href="/#labels">What the two labels mean</a>.</p>
+  </section>
+  <section id="rivals">
+    <h2>Numbers from outside</h2>
+    <p>An entry has to beat the best entry here. These lines say what that is worth elsewhere: what others have published for the same task, and what well-known tools reach on it. This stretch was chosen for this project, so no published result is for the same file.</p>
+    <div class="scroll"><table id="rivals-table" data-kind="bundle">
+      <thead><tr><th>Task</th><th>Who</th><th class="num">Their number</th><th class="num">Best here</th><th>Where that stands</th></tr></thead>
+      <tbody>
+        <tr data-task="dna-chr21-1" data-score="2377948" data-how="measured"><td>dna-chr21-1</td><td>xz -9e <a class="chip" href="https://github.com/taiwancapex/nullcline/blob/main/causes/dna/README.md" rel="nofollow noopener">Source ↗</a><br><span class="soft">Measured, looked up 2026-12-22. The size of its output alone. An entry also counts its decoder.</span></td><td class="num">2,377,948</td><td class="num">–</td><td>Loading</td></tr>
+        <tr data-task="dna-chr21-1" data-score="2500000" data-how="measured"><td>dna-chr21-1</td><td>Two bits per base, no model <a class="chip" href="https://github.com/taiwancapex/nullcline/blob/main/causes/dna/README.md" rel="nofollow noopener">Source ↗</a><br><span class="soft">Measured, looked up 2026-12-22. Arithmetic, not a tool: four letters need two bits each.</span></td><td class="num">2,500,000</td><td class="num">–</td><td>Loading</td></tr>
+      </tbody>
+    </table></div>
+    <p class="soft">Published: somebody else's result for the same task. Measured: a known tool or method that the host ran on this task. Other rules: not the same task, so the distance is shown and nothing more. A number may have moved since the day it was looked up.</p>
   </section>
   <section>
     <h2>Board</h2>

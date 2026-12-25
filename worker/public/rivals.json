@@ -1,0 +1,246 @@
+{
+ "climate": {
+  "tasks": {
+   "climate-ushcn-1": [
+    {
+     "who": "xz -6",
+     "how": "measured",
+     "score": 3052408,
+     "checked": "2026-12-22",
+     "source": "https://github.com/taiwancapex/nullcline/blob/main/causes/climate/README.md",
+     "note": "The size of its output alone. An entry also counts its decoder."
+    }
+   ]
+  }
+ },
+ "dna": {
+  "none": "This stretch was chosen for this project, so no published result is for the same file.",
+  "tasks": {
+   "dna-chr21-1": [
+    {
+     "who": "xz -9e",
+     "how": "measured",
+     "score": 2377948,
+     "checked": "2026-12-22",
+     "source": "https://github.com/taiwancapex/nullcline/blob/main/causes/dna/README.md",
+     "note": "The size of its output alone. An entry also counts its decoder."
+    },
+    {
+     "who": "Two bits per base, no model",
+     "how": "measured",
+     "score": 2500000,
+     "checked": "2026-12-22",
+     "source": "https://github.com/taiwancapex/nullcline/blob/main/causes/dna/README.md",
+     "note": "Arithmetic, not a tool: four letters need two bits each."
+    }
+   ]
+  }
+ },
+ "fmm": {
+  "tasks": {
+   "fmm-3x3x3-zt": [
+    {
+     "who": "Perminov's catalogue, coefficients -1, 0 and 1",
+     "how": "published",
+     "score": 23,
+     "additions": 55,
+     "checked": "2026-12-25",
+     "source": "https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/additions.md"
+    }
+   ],
+   "fmm-3x4x5-zt": [
+    {
+     "who": "Perminov's catalogue, coefficients -1, 0 and 1",
+     "how": "published",
+     "score": 47,
+     "additions": 154,
+     "checked": "2026-12-25",
+     "source": "https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/additions.md"
+    }
+   ],
+   "fmm-4x4x4-zt": [
+    {
+     "who": "Perminov's catalogue, coefficients -1, 0 and 1",
+     "how": "published",
+     "score": 49,
+     "additions": 155,
+     "checked": "2026-12-25",
+     "source": "https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/additions.md"
+    },
+    {
+     "who": "Perminov's catalogue, rational coefficients",
+     "how": "other",
+     "score": 48,
+     "note": "Fractions are allowed there, here only -1, 0 and 1.",
+     "checked": "2026-12-25",
+     "source": "https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/ranks.md"
+    }
+   ],
+   "fmm-4x4x4-zt-2": [
+    {
+     "who": "Perminov's catalogue, coefficients -1, 0 and 1",
+     "how": "published",
+     "score": 49,
+     "additions": 155,
+     "checked": "2026-12-25",
+     "source": "https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/additions.md"
+    },
+    {
+     "who": "Perminov's catalogue, rational coefficients",
+     "how": "other",
+     "score": 48,
+     "note": "Fractions are allowed there, here only -1, 0 and 1.",
+     "checked": "2026-12-25",
+     "source": "https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/ranks.md"
+    }
+   ],
+   "fmm-4x5x6-zt": [
+    {
+     "who": "Perminov's catalogue, coefficients -1, 0 and 1",
+     "how": "published",
+     "score": 90,
+     "additions": 303,
+     "checked": "2026-12-25",
+     "source": "https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/additions.md"
+    }
+   ],
+   "fmm-4x5x6-zt-2": [
+    {
+     "who": "Perminov's catalogue, coefficients -1, 0 and 1",
+     "how": "published",
+     "score": 90,
+     "additions": 303,
+     "checked": "2026-12-25",
+     "source": "https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/additions.md"
+    }
+   ],
+   "fmm-5x5x5-zt": [
+    {
+     "who": "Perminov's catalogue, coefficients -1, 0 and 1",
+     "how": "published",
+     "score": 93,
+     "additions": 315,
+     "checked": "2026-12-25",
+     "source": "https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/additions.md"
+    }
+   ],
+   "fmm-6x7x9-zt": [
+    {
+     "who": "Perminov's catalogue, coefficients -1, 0 and 1",
+     "how": "published",
+     "score": 264,
+     "checked": "2026-12-25",
+     "source": "https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/ranks.md"
+    }
+   ],
+   "fmm-9x11x11-zt": [
+    {
+     "who": "Perminov's catalogue, coefficients -1, 0 and 1",
+     "how": "published",
+     "score": 721,
+     "checked": "2026-12-25",
+     "source": "https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/ranks.md"
+    },
+    {
+     "who": "Perminov's catalogue, rational coefficients",
+     "how": "other",
+     "score": 702,
+     "note": "Fractions are allowed there, here only -1, 0 and 1.",
+     "checked": "2026-12-25",
+     "source": "https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/ranks.md"
+    }
+   ],
+   "fmm-14x15x16-zt": [
+    {
+     "who": "Perminov's catalogue, coefficients -1, 0 and 1",
+     "how": "published",
+     "score": 2043,
+     "checked": "2026-12-25",
+     "source": "https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/ranks.md"
+    },
+    {
+     "who": "Perminov's catalogue, integer coefficients",
+     "how": "other",
+     "score": 2030,
+     "note": "All whole numbers are allowed there, here only -1, 0 and 1.",
+     "checked": "2026-12-25",
+     "source": "https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/ranks.md"
+    },
+    {
+     "who": "Perminov's catalogue, rational coefficients",
+     "how": "other",
+     "score": 2010,
+     "note": "Fractions are allowed there, here only -1, 0 and 1.",
+     "checked": "2026-12-25",
+     "source": "https://github.com/dronperminov/FastMatrixMultiplication/blob/master/docs/ranks.md"
+    }
+   ]
+  }
+ },
+ "hutter": {
+  "tasks": {
+   "hutter-weights-1": [
+    {
+     "who": "Brotli 11 on the unpacked weights",
+     "how": "measured",
+     "score": 3349517,
+     "checked": "2026-12-22",
+     "source": "https://nullcline.taiwancapex.com/hutter#lessons",
+     "note": "The size of its output alone. An entry also counts its decoder."
+    }
+   ]
+  }
+ },
+ "life": {
+  "tasks": {
+   "life-slope-3": [
+    {
+     "who": "LifeWiki, smallest known solifuge",
+     "how": "published",
+     "score": 1414,
+     "checked": "2026-12-22",
+     "source": "https://conwaylife.com/wiki/List_of_spaceships"
+    }
+   ]
+  }
+ },
+ "quantize": {
+  "tasks": {
+   "quantize-up-13": [
+    {
+     "who": "GPTQ fitted on the first set of inputs, codes only",
+     "how": "other",
+     "score": 978782,
+     "note": "The size of the codes alone, as an ideal coder would write them. An entry also needs a decoder.",
+     "checked": "2026-12-22",
+     "source": "https://github.com/taiwancapex/nullcline/blob/main/causes/quantize/README.md"
+    }
+   ]
+  }
+ },
+ "rounds": {
+  "none": "These are our own tasks, so nobody outside has published a plan for them.",
+  "tasks": {
+   "rounds-taiwan": [
+    {
+     "who": "Taking neighbouring rounds apart and putting them together again (Christiaens and Vanden Berghe, 2020)",
+     "how": "measured",
+     "score": 15121000,
+     "note": "About: one trial run by the host, rounded to 1,000 metres.",
+     "checked": "2026-12-22",
+     "source": "https://github.com/taiwancapex/nullcline/blob/main/causes/rounds/README.md"
+    }
+   ],
+   "rounds-electronics": [
+    {
+     "who": "Taking neighbouring rounds apart and putting them together again (Christiaens and Vanden Berghe, 2020)",
+     "how": "measured",
+     "score": 3157000,
+     "note": "About: one trial run by the host, rounded to 1,000 metres.",
+     "checked": "2026-12-22",
+     "source": "https://github.com/taiwancapex/nullcline/blob/main/causes/rounds/README.md"
+    }
+   ]
+  }
+ }
+}

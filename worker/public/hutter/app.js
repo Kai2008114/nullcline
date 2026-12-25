@@ -6,6 +6,7 @@ import {
 import { hutterMove, showMove } from "/next.js";
 import { showHolder, showNewSteps } from "/holder.js";
 import { openLab, withFace } from "/lab.js";
+import { showRivals } from "/rivals.js";
 import { recommend } from "/hutter/tracks.js";
 
 const MIN_GAIN = 64; // as in worker/src/hutter.js
@@ -240,6 +241,7 @@ function drawLive(data) {
   const queue = data.queue ?? [], pending = waiting(data), late = judgeLate(data);
   const warmups = data.tasks.filter((t) => t.warmup).length;
   drawWarmups(data.tasks);
+  showRivals(document.getElementById("rivals-table"), data.tasks);
   drawBoard(data.leaderboard, warmups);
   drawQueue(queue, pending, data.judge_seen_at, late);
   drawEntries(data.entries);
