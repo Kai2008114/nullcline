@@ -1,0 +1,24 @@
+name: rivals
+# Measures tools from outside on a task, for causes/*/rivals.json. It runs when a measuring script
+# changes, or by hand. It uses no secret and uploads nothing: the numbers are in its log.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ["causes/dna/rivals.sh", ".github/workflows/rivals.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: rivals-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  dna:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: bash causes/dna/rivals.sh "$RUNNER_TEMP/dna"
