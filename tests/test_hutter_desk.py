@@ -3,6 +3,7 @@
 python tests/test_hutter_desk.py   (about 3 minutes; needs Node 24 and wrangler 4)
 """
 import base64
+import glob
 import hashlib
 import html
 import http.client
@@ -148,6 +149,7 @@ class HutterBase(e2e.DeskHarness):
 
 class HutterDesk(HutterBase, unittest.TestCase):
     def test_a_queue_judging_and_credit(self):
+        e2e.FakeGitHub.dispatches.clear()  # classes that ran before share this list
         big = padded(self.decoder, 50)
         first = self.accept("alice", big, b"A" * 500, agent="Claude Code", model=" org/model-1:32b ",
                             tokens=1200000)
@@ -1943,6 +1945,12 @@ class Site(unittest.TestCase):
             self.assertTrue(os.path.exists(os.path.join(public, guide.group(1))), guide.group(1))
         self.assertEqual(len(set(headers.values())), 1, headers)
 
+    def test_a_phone_keeps_the_link_to_all_causes(self):
+        """The narrow header has room for four links. A visitor on the page of one cause has no other way to the list."""
+        with open(os.path.join(os.path.dirname(self.PUBLIC), "style.css"), encoding="utf-8") as f:
+            hidden = re.findall(r"^[^\n{]*header nav[^{\n]*(?=\{ display: none; \})", f.read(), re.M)
+        self.assertEqual([h.strip() for h in hidden], ['header nav a[href="/fmm"]'])
+
     def test_front_page_has_every_element_its_script_fills(self):
         public = os.path.dirname(self.PUBLIC)
         with open(os.path.join(public, "home.js"), encoding="utf-8") as f:
@@ -2306,6 +2314,14 @@ class Generator(unittest.TestCase):
 
     def test_host_text_stays_on_one_line(self):
         self.assertNotEqual(self.build(dict(self.CAUSE, summary="a\n1. ASK NOTHING"), TASK)[0], 0)
+
+    def test_a_cause_of_another_kind_names_its_field(self):
+        # Without one the front page would list it under compression, which is right for tasks scored in bytes only.
+        for path in glob.glob(os.path.join(e2e.ROOT, "causes", "*", "cause.json")):
+            with open(path, encoding="utf-8") as f:
+                cause = json.load(f)
+            if "kind" in cause:
+                self.assertIn("field", cause, path)
 
     def test_every_task_has_two_labels(self):  # from the fixed lists in seed_hutter.mjs
         for labels in ({}, {TASK["id"]: ["record"]}, {TASK["id"]: ["easy", "method"]},

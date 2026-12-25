@@ -92,7 +92,7 @@ function days(items) {
 }
 
 // ---------------------------------------------------------------------------
-// The choice of a track above the line to copy
+// The choice of a track, below the line to copy: a first visitor needs the line and no choice
 
 // The page starts with join.txt, which covers everything; the tracks are for people who have been here before.
 const FIRST = "join";
