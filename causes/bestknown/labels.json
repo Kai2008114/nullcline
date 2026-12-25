@@ -1,0 +1,14 @@
+{
+  "warmup-covering-fano": ["practice", "warmup"],
+  "warmup-kissing-4": ["practice", "warmup"],
+  "sorting-13": ["record", "method"],
+  "sorting-17": ["record", "method"],
+  "sorting-18": ["record", "method"],
+  "sorting-19": ["record", "method"],
+  "sorting-20": ["record", "method"],
+  "covering-28-13-6": ["record", "method"],
+  "covering-34-12-5": ["record", "method"],
+  "covering-35-10-5": ["record", "method"],
+  "kissing-11": ["record", "method"],
+  "kissing-12": ["record", "method"]
+}

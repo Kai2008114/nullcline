@@ -30,7 +30,7 @@ export async function judgeAll(desk, token, log = console.log, limits = {}) {
     }
     let verdict;
     try {
-      const { result_json, state_hash } = ["scheme", "life", "rounds"].includes(entry.kind)
+      const { result_json, state_hash } = ["scheme", "life", "rounds", "bestknown"].includes(entry.kind)
         ? await verifyApart(entry.task, bundle, { ...limits, kind: entry.kind })
         : await (entry.task.max_error === undefined ? verify : verifyBounded)(
           entry.task, bundle.subarray(0, entry.decoder_bytes), bundle.subarray(entry.decoder_bytes));

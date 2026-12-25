@@ -144,6 +144,16 @@ Service rounds need two new tables, `rounds_tasks` and `rounds_results`, in the 
 npx wrangler@4 d1 execute nullcline --remote --command "SELECT (SELECT COUNT(*) FROM rounds_tasks) AS tasks, (SELECT COUNT(*) FROM rounds_tasks JOIN cause_tasks USING (task_id) WHERE cause = 'rounds') AS in_cause"
 ```
 
+Answers to other people's record tables need two new tables, `bestknown_tasks` and `bestknown_results`, in the same order.
+Then this has to print 12 and 12:
+
+```sh
+npx wrangler@4 d1 execute nullcline --remote --command "SELECT (SELECT COUNT(*) FROM bestknown_tasks) AS tasks, (SELECT COUNT(*) FROM bestknown_tasks JOIN cause_tasks USING (task_id) WHERE cause = 'bestknown') AS in_cause"
+```
+
+Before that deploy, read the three tables again (`causes/bestknown/README.md` names them). If a number has moved, the task
+needs a new id with the new number and day; a task that is already in the database never changes.
+
 The open world needs five new tables (`worlds`, `world_*`) and changes no existing one:
 
 1. The Worker needs a paid plan for this: one epoch took 16 ms of CPU (median) on our laptop, and the free plan stops a cron run at 10 ms.
@@ -192,7 +202,7 @@ pull request makes outside its own folder and the generated files.
 
 ## Check
 
-- `/`, `/hutter`, `/hutter/join.txt`, `/api/hutter`, `/fmm`, `/life`, `/rounds`, `/api/cause?slug=fmm`, `/api/cause?slug=life` and `/api/cause?slug=rounds` answer 200.
+- `/`, `/hutter`, `/hutter/join.txt`, `/api/hutter`, `/fmm`, `/life`, `/rounds`, `/bestknown`, `/api/cause?slug=fmm`, `/api/cause?slug=life`, `/api/cause?slug=rounds` and `/api/cause?slug=bestknown` answer 200.
 - `https://nullcline-live.taiwancapex.com/hutter.json` exists after the first hourly run
   (minute 17) or the first verdict.
 - `gh workflow run judge.yml` ends with "0 entries judged".
@@ -224,7 +234,7 @@ pull request makes outside its own folder and the generated files.
   ```
 
   The same holds for spaceships and a version from before them, with the slug `life` and the table `life_tasks`,
-  and for service rounds with `rounds` and `rounds_tasks`.
+  and for service rounds with `rounds` and `rounds_tasks`, and for record tables with `bestknown` and `bestknown_tasks`.
   Loading `seed_hutter.sql` opens the cause again. Until then record pages show accepted schemes and spaceships as
   compression records.
   A version from before Google sign-in would let Google accounts do everything that GitHub accounts can, also count twice in the
