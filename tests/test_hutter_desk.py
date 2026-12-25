@@ -107,7 +107,9 @@ class HutterBase(e2e.DeskHarness):
             self.assertIn("connect-src 'self' https://nullcline-live.taiwancapex.com https://hindcast.taiwancapex.com/news/feed.json https://cloudflareinsights.com/cdn-cgi/rum", parts)
             self.assertIn("img-src 'self' data: https://avatars.githubusercontent.com", parts)
         else:
-            self.assertIn("connect-src https://nullcline.taiwancapex.com/cdn-cgi/rum https://cloudflareinsights.com/cdn-cgi/rum", parts)
+            # wrangler dev puts its own address in place of nullcline.taiwancapex.com, with http or https depending on its version
+            here = "https?://" + re.escape(urllib.parse.urlsplit(self.base).netloc)
+            self.assertRegex("; ".join(parts), "; connect-src %s/cdn-cgi/rum https://cloudflareinsights\\.com/cdn-cgi/rum; " % here)
             self.assertEqual(len(re.findall("http", headers["content-security-policy"])), 3)
         for word in ("'unsafe-inline'", "'unsafe-eval'", "*"):
             self.assertNotIn(word, headers["content-security-policy"])
