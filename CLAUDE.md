@@ -191,6 +191,8 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
 - The seconds and megabytes on `index`, `sim` and `hutter` were measured on one laptop. Measure again before changing what a guide downloads or runs.
 - R2's `<slug>.json` of a hosted cause is written only after an entry, so it lacks a task added since. `cause.js` then asks the API.
 - `next.js` writes the line "what helps most now" from public numbers. It may say what is open, never what is easy.
+- Every card of the front page has a `data-field`, also the ones written by hand; `seed_hutter.mjs` counts them into the chips above (`causes:fields`). The chips filter by
+  CSS alone, so a new field needs a name in `AREAS` and its two selectors in `style.css`. Chip counts are `<span>`: a test forbids `<b>` in the page.
 - A new record in `site.json` needs one more `row skeleton` in `hutter.html`, or the page jumps while loading.
 - Every task of `hutter` and of a hosted cause needs two labels in `causes/<slug>/labels.json`, or `seed_hutter.mjs`
   fails. Hutter's and `/sim`'s labels are also written by hand on their front-page cards and in `hutter.html`.

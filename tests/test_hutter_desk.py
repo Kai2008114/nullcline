@@ -1917,7 +1917,8 @@ class Generator(unittest.TestCase):
                                ("causes/demo/labels.json", json.dumps({task["id"]: ["record", "method"]} if labels is None else labels)),
                                ("causes/demo/notes.json", json.dumps(notes or {})),
                                ("worker/public/index.html", "<!-- causes:records -->\n<!-- /causes:records -->\n"
-                                                            "<!-- causes:practice -->\n<!-- /causes:practice -->\n")):
+                                                            "<!-- causes:practice -->\n<!-- /causes:practice -->\n"
+                                                            "<!-- causes:fields -->\n<!-- /causes:fields -->\n")):
                 os.makedirs(os.path.join(tmp, os.path.dirname(path)), exist_ok=True)
                 with open(os.path.join(tmp, path), "w", encoding="utf-8") as f:
                     f.write(data)
@@ -1956,6 +1957,10 @@ class Generator(unittest.TestCase):
         records = re.search(r"<!-- causes:records -->(.*)<!-- /causes:records -->", out["index.html"], re.S).group(1)
         self.assertIn('href="/demo"', records)
         self.assertIn("Full record 1", records)
+        # Its field is on the card, and the chips above the cards count it.
+        self.assertIn('<article class="card" data-field="compression">', records)
+        chips = re.search(r"<!-- causes:fields -->(.*)<!-- /causes:fields -->", out["index.html"], re.S).group(1)
+        self.assertEqual(re.findall(r'value="(\w+)"[^>]*>(\w+) <span>(\d+)</span>', chips), [("all", "All", "1"), ("compression", "Compression", "1")])
         self.assertIn("A new method 1", records)
         labels = json.loads(html.unescape(re.search(r'data-labels="([^"]*)"', out["demo.html"]).group(1)))
         self.assertEqual(labels, {TASK["id"]: ["Full record", "A new method"]})

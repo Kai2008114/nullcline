@@ -24,6 +24,8 @@ const publicDir = join(root, "worker", "public");
 const SITE = "https://nullcline.taiwancapex.com";
 const PAGES = ["", "nullcline", "hutter", "sim", "old-blue", "how-many-founders", "world", "candidates", "trail", "privacy"]; // written by hand; hosted causes are added to the sitemap below
 const RESERVED = ["nullcline", "hutter", "api", "auth", "brand", "cause", "desk", "entry", "index", "judge", "records", "style", "favicon", "common", "home", "sim", "u", "world", "old-blue", "how-many-founders", "candidates", "privacy", "tried", "report", "reports"];
+// What a cause is about, for the chips above the cards of the front page. style.css has one rule for each.
+const AREAS = { compression: "Compression", mathematics: "Mathematics", planning: "Planning", simulation: "Simulation" };
 const FIELDS = { title: 80, summary: 600, host: 39, prize: 600, license: 40 };
 
 function readCause(slug, file) {
@@ -50,9 +52,10 @@ function readCause(slug, file) {
   // spaceship that causes/life/verify.mjs checks, or a plan that causes/rounds/verify.mjs checks.
   if (!["bundle", "scheme", "life", "rounds"].includes(cause.kind ?? "bundle")) fail('kind must be "bundle", "scheme", "life" or "rounds"');
   if (cause.host_id !== undefined && !(Number.isSafeInteger(cause.host_id) && cause.host_id > 0)) fail("host_id must be a GitHub id");
-  const known = [...Object.keys(FIELDS), "host_id", "kind", "starts_at", "ends_at"];
+  if (!Object.hasOwn(AREAS, cause.field ?? "compression")) fail(`field must be one of ${Object.keys(AREAS).join(", ")}`);
+  const known = [...Object.keys(FIELDS), "host_id", "kind", "field", "starts_at", "ends_at"];
   if (Object.keys(cause).some((k) => !known.includes(k))) fail("unknown field");
-  return { ...cause, slug, starts: time("starts_at"), ends: time("ends_at") };
+  return { ...cause, field: cause.field ?? "compression", slug, starts: time("starts_at"), ends: time("ends_at") };
 }
 
 // Two labels per task, kept in causes/<slug>/labels.json because a published task file never
@@ -882,10 +885,10 @@ ${guides.map((p) => [`- [${p.title}](${SITE}/${p.path}/join.txt)`, ...Object.key
 // records if a win at any task means more than practice, otherwise practice.
 const index = join(publicDir, "index.html");
 const card = (c, pairs = Object.values(c.labels)) => `
-      <article class="card">
+      <article class="card" data-field="${c.field}">
         <div class="status">
           <p class="badge" data-state="${c.slug}">Checking</p>
-          <p class="soft">Hosted by <a href="https://github.com/${escape(c.host)}" rel="nofollow noopener">@${escape(c.host)}</a></p>
+          <p class="soft">${AREAS[c.field]} · Hosted by <a href="https://github.com/${escape(c.host)}" rel="nofollow noopener">@${escape(c.host)}</a></p>
         </div>
         <h2><a href="/${c.slug}">${escape(c.title)}</a></h2>
         <p>${escape(c.summary)}</p>
@@ -903,5 +906,16 @@ for (const [group, keep] of [["records", isRecord], ["practice", (c) => !isRecor
   const marker = new RegExp(`(<!-- causes:${group} -->)[\\s\\S]*?(\\r?\\n\\s*<!-- /causes:${group} -->)`);
   if (!marker.test(html)) throw new Error(`index.html has lost its causes:${group} markers`);
   marked = marked.replace(marker, (_, a, b) => a + causes.filter(keep).map((c) => card(c)).join("") + b);
+}
+// The chips above the cards count every card of a field, also the ones written by hand.
+{
+  const marker = /(<!-- causes:fields -->)[\s\S]*?(\r?\n\s*<!-- \/causes:fields -->)/;
+  if (!marker.test(marked)) throw new Error("index.html has lost its causes:fields markers");
+  const count = (field) => marked.split(`class="card" data-field="${field}"`).length - 1;
+  const chip = (value, name, n, checked = "") => `
+      <label><input type="radio" name="field" value="${value}"${checked}>${name} <span>${n}</span></label>`;
+  const fields = Object.entries(AREAS).filter(([field]) => count(field));
+  marked = marked.replace(marker, (_, a, b) => a + chip("all", "All", fields.reduce((n, [field]) => n + count(field), 0), " checked")
+    + fields.map(([field, name]) => chip(field, name, count(field))).join("") + b);
 }
 if (marked !== html) writeFileSync(index, marked);
