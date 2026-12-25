@@ -31,7 +31,7 @@
      "score": 2142862,
      "checked": "2026-12-25",
      "source": "https://github.com/taiwancapex/nullcline/blob/main/causes/dna/rivals.sh",
-     "note": "The smallest of its levels 1 to 16, restored exactly. The size of its output alone: an entry also counts its decoder and has limits on time and memory."
+     "note": "The smallest of its levels 1 to 16, restored exactly; on another machine it differed by some tens of bytes. The size of its output alone: an entry also counts its decoder and has limits on time and memory."
     },
     {
      "who": "xz -9e",

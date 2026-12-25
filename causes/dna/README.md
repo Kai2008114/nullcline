@@ -42,6 +42,9 @@ private.
 The last two are compressors made for DNA, measured on 2026-12-25 by `rivals.sh` on a Linux runner of GitHub
 Actions (workflow `rivals`): GeCo3 at commit `6d5c4f4` with levels 1 to 16, JARVIS3 at commit `519b431` with
 levels 20 to 39, each output unpacked again and compared with the target. The table has the smallest of each.
+Two runs gave exactly these sizes. A third, on another machine, was stopped by the runner before it finished: its
+GeCo3 sizes differed from them by up to 91 bytes at the same level, so read the last digits of that line as one
+machine's.
 These are the sizes of their output alone: an entry also counts its decoder, has 300 seconds and 1,024 MiB, and
 may not import anything. So the baseline is behind what is known, by about 283,000 bytes, and an entry that
 gets below 2,079,495 bytes is ahead of both tools on this stretch.
