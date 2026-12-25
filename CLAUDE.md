@@ -209,6 +209,9 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
   founders are enough, that it is about people, or that its endling line is a nullcline.
 - **Candidates.** Look up every number in `BEST` again before a candidate becomes a cause: Hadamard order 668 was still listed as open by many
   pages months after it was found. The page, `join.txt` and `AS_OF` name the same numbers; a test compares them.
+- **Matrix schemes.** The catalogue's `docs/ranks.md` and `docs/additions.md` lag: contributors post new schemes in its issues first.
+  Before a number is called a record, or a task of `fmm` gets its start, read the open issues there as well, verify the file and list it
+  in `causes/fmm/rivals.json`. On 2026-12-25 issue 39 held 717 for 9x11x11 and 2032 for 14x15x16, two days old, while the table said 721 and 2043.
 - **Open world.** While a world runs, never change `VERSION`, a rule in `engine.js`, or an existing line of `innovations.js`: the
   history could no longer be replayed. New parts may be added at the end with a `since` that lies in the future. Any other
   change needs a new `VERSION` and a new world. Contributors write no text there, and designs stay secret until their epoch closes.
