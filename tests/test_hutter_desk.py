@@ -103,7 +103,7 @@ class HutterBase(e2e.DeskHarness):
         parts = [p.strip() for p in headers["content-security-policy"].split(";")]
         if "script-src 'self'" in headers["content-security-policy"]:  # a static page; a record page allows one hash in place of 'self'
             self.assertIn("script-src 'self' https://static.cloudflareinsights.com/beacon.min.js/", parts)
-            self.assertIn("connect-src 'self' https://nullcline-live.taiwancapex.com https://cloudflareinsights.com/cdn-cgi/rum", parts)
+            self.assertIn("connect-src 'self' https://nullcline-live.taiwancapex.com https://hindcast.taiwancapex.com/news/feed.json https://cloudflareinsights.com/cdn-cgi/rum", parts)
             self.assertIn("img-src 'self' data: https://avatars.githubusercontent.com", parts)
         else:
             self.assertIn("connect-src https://cloudflareinsights.com/cdn-cgi/rum", parts)

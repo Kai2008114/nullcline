@@ -305,4 +305,22 @@ function askFeedback() {
   });
   document.body.append(feedbackTab);
 }
-if (document.querySelector("footer")) askFeedback();
+// The three newest headlines of Hindcast's news page, which also carries what is new here. Without the feed the footer stays as it is.
+const HC_NEWS = "https://hindcast.taiwancapex.com/news/feed.json";
+export function newsLine(feed, origin = "https://hindcast.taiwancapex.com/news/") {
+  const items = (feed?.items ?? []).filter((item) => item?.title && String(item.url).startsWith(origin)).slice(0, 3);
+  if (!items.length) return null;
+  const line = el("p", { className: "hc-news" }, el("a", { href: origin, textContent: "News" }), ": ");
+  items.forEach((item, i) => line.append(i ? " · " : "", el("a", { href: item.url, textContent: item.title })));
+  return line;
+}
+async function showNews(footer) {
+  try {
+    const line = newsLine(await (await fetch(HC_NEWS, { credentials: "omit" })).json());
+    if (line) (feedbackBox.isConnected ? feedbackBox : footer.lastElementChild).before(line);
+  } catch { /* the footer already links to Hindcast */ }
+}
+if (document.querySelector("footer")) {
+  askFeedback();
+  showNews(document.querySelector("footer"));
+}
