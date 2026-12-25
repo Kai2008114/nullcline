@@ -146,8 +146,8 @@ async function loadSummary() {
     const verified = sum("verified"), total = sum("total"), waiting = sum("waiting");
     loaded.summary = true;
     showMove($("next-sim"), simMove(summary.progress));
-    $("ready-sim").textContent = waiting ? `${bytes(waiting)} ${waiting === 1 ? "cell waits" : "cells wait"} for a second run`
-      : `${bytes(total - verified)} cells are open`;
+    $("ready-sim").textContent = waiting ? `${bytes(waiting)} ${waiting === 1 ? "result waits" : "results wait"} for a second run`
+      : `${bytes(total - verified)} simulations are open`;
     $("sim-cells").textContent = `${bytes(verified)} / ${bytes(total)} cells verified`
       + (waiting ? `, ${bytes(waiting)} waiting for a match` : "");
     $("sim-fill").style.width = `${total ? (verified / total) * 100 : 0}%`;

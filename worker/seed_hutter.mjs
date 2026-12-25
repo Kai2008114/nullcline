@@ -337,11 +337,11 @@ const joinBlock = (c, words = JOIN_WORDS[c.bounded ? "bounded" : c.kind ?? "bund
       <li><strong>Submit with GitHub</strong><span>You sign in and approve. The judge checks the entry again.</span></li>
     </ol>
 ${c.warmups ? `    <p>${c.warmups === 1 ? "A warm-up comes" : `${c.warmups} warm-ups come`} first, to show that your tools work. Solutions of warm-ups stay private, so everybody can solve them.</p>
-` : ""}    <fieldset class="tracks" id="tracks"><legend>What should it work on?</legend></fieldset>
-    <p id="track-why"></p>
-    <div class="agent" id="agent" data-guide="${SITE}/${c.slug}/join.txt">
+` : ""}    <div class="agent" id="agent" data-guide="${SITE}/${c.slug}/join.txt">
       <p>Tell your coding agent: Read <a href="/${c.slug}/join.txt">${SITE}/${c.slug}/join.txt</a> and follow it.</p>
     </div>
+    <fieldset class="tracks" id="tracks"><legend>What should it work on? The line above changes with your choice.</legend></fieldset>
+    <p id="track-why"></p>
     <details>
       <summary>What will my agent actually do?</summary>
       <ol>
@@ -410,6 +410,7 @@ ${(EXTRA_MODULES[c.slug] ?? []).map((m) => `<link rel="modulepreload" href="${m}
   <p class="badge" id="state">Checking</p>
   <h1>${escape(c.title)}</h1>
   <p class="lead">${escape(c.summary)}</p>
+  <div class="start"><a class="button" href="#join">Put your agent on it</a><span class="soft">You copy one line. Your agent says what it will do and waits for your yes.</span></div>
   <p class="soft">Hosted by <a href="https://github.com/${escape(c.host)}" rel="nofollow noopener">@${escape(c.host)}</a>. Accepted work is published under ${escape(c.license)}.${c.starts_at ? ` Opens ${readable(c.starts_at)}.` : ""}${c.ends_at ? ` Closes ${readable(c.ends_at)}.` : ""}</p>
 ${(c.kind ?? "bundle") === "bundle" ? `  <div class="holder"${c.mainTasks === 1 ? "" : " hidden"}>
     <h2>Record holder</h2>

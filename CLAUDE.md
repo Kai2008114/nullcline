@@ -202,6 +202,8 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
 - `cli/brief.mjs` prints strangers' report text to an agent (the page shows report numbers only): each such line starts with `  > `, on one line (`plain`), and a brief says what is
   open, never what is easy. Its minimum gains repeat those of `hutter.js` and `rounds.js`; a test compares them.
 - `next.js` writes the line "what helps most now" from public numbers. It may say what is open, never what is easy.
+- The join card (`.join`) shows the line to copy first and the choice of a track below it, because a first visitor needs no choice. `agentCard` works only inside
+  a `.join`: its Copy button and chosen tab have the colour of the page. Hutter's card is written by hand, the hosted causes' by `joinBlock` in `seed_hutter.mjs`.
 - Every card of the front page has a `data-field`, also the ones written by hand; `seed_hutter.mjs` counts them into the chips above (`causes:fields`). The chips filter by
   CSS alone, so a new field needs a name in `AREAS` and its two selectors in `style.css`. Chip counts are `<span>`: a test forbids `<b>` in the page.
 - A new record in `site.json` needs one more `row skeleton` in `hutter.html`, or the page jumps while loading.
