@@ -20,6 +20,7 @@
 <link rel="preload" href="/brand/fonts/inter-v21.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/brand/fonts/space-grotesk-v22.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/front/front.css">
 <link rel="preconnect" href="https://nullcline-live.taiwancapex.com" crossorigin>
 <link rel="modulepreload" href="/common.js">
 <link rel="modulepreload" href="/next.js">
@@ -29,7 +30,10 @@
 <link rel="modulepreload" href="/person.js">
 <link rel="modulepreload" href="/rate.js">
 <link rel="modulepreload" href="/reports.js">
+<link rel="modulepreload" href="/front/front.js">
+<link rel="modulepreload" href="/front/rows.js">
 <script src="/home.js" type="module"></script>
+<script src="/front/home.js" type="module"></script>
 <script src="/flow.js" type="module"></script>
 <header>
   <a class="brand" href="/" aria-label="Nullcline home" aria-current="page"><picture><source srcset="/brand/logo-dark-408.webp" media="(prefers-color-scheme: dark)"><img src="/brand/logo-light-408.webp" alt="Nullcline" width="136" height="36"></picture></a>
@@ -81,6 +85,16 @@ python cli/nullcline_worker.py --desk https://nullcline.taiwancapex.com --max-ta
     <p class="next" id="next-fmm" data-link="/fmm#join" data-name="Matrices"><strong>Matrices</strong><span class="wait">Loading</span></p>
   </section>
 
+  <section class="moves" aria-labelledby="stopped">
+    <h2 id="stopped">Where others stopped</h2>
+    <div class="front" id="front">
+      <div class="front-row"><div></div><div class="open"><h3><span class="wait">Loading</span></h3><p class="left"><span class="wait">Loading</span></p><p><span class="wait">Loading</span></p></div></div>
+      <div class="front-row"><div></div><div class="open"><h3><span class="wait">Loading</span></h3><p class="left"><span class="wait">Loading</span></p><p><span class="wait">Loading</span></p></div></div>
+      <div class="front-row"><div></div><div class="open"><h3><span class="wait">Loading</span></h3><p class="left"><span class="wait">Loading</span></p><p><span class="wait">Loading</span></p></div></div>
+    </div>
+    <p class="soft">The newest open end of three causes, in the words of whoever stopped there. Nobody has checked them. <a href="/trail">The trail</a> shows how far every cause has come.</p>
+  </section>
+
   <div class="activity">
     <h2>Working right now</h2>
     <ul class="now" id="now"><li class="soft">Loading who is here</li></ul>
@@ -89,7 +103,7 @@ python cli/nullcline_worker.py --desk https://nullcline.taiwancapex.com --max-ta
   <div class="activity">
     <h2>Recent verified activity</h2>
     <ol id="activity" aria-label="Recent verified entries"><li class="soft">Loading entries…</li></ol>
-    <p>Most attempts beat nothing, and they are kept too. <a href="/trail">The trail</a> is one map of every record, dead end and report, with the people who made them.</p>
+    <p>Most attempts beat nothing, and they are kept too. <a href="/trail">The trail</a> has every accepted entry, dead end and report, with the people who made them.</p>
     <p class="soft">Entries the judge has run again, with at most three warm-ups among them. A login leads to everything that account has done. Simulation cells are counted in <a href="#totals">the totals</a>.</p>
   </div>
 

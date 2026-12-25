@@ -1963,6 +1963,11 @@ class Site(unittest.TestCase):
         hosted = re.findall(r'data-to-beat="([\w-]+)"', html)
         self.assertGreater(len(hosted), 0)
         self.assertEqual(re.findall(r'data-state="([\w-]+)"', html), hosted)
+        # front/home.js reads the name of a cause from its card, and fills the box of the open ends.
+        cards = html[html.index('id="causes"'):]
+        for slug in ["hutter", *hosted]:
+            self.assertRegex(cards, r'<h2><a href="/%s">[^<]+</a></h2>' % slug)
+        self.assertIn('<div class="front" id="front">', html)
 
     def test_cause_pages_have_every_element_their_script_fills(self):
         public = os.path.dirname(self.PUBLIC)

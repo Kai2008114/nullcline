@@ -1,5 +1,6 @@
 /* The front of a cause and of /trail. Loaded after style.css, whose colours it uses. */
 .front { --track: 44%; position: relative; min-height: 8rem; margin: 1.5rem 0 1rem; border-block: 1px solid var(--line); overflow: clip; }
+.moves .front { min-height: 28.6rem; margin-top: .5rem; } /* the front page: room for three open ends, so nothing below them moves */
 .front > svg { position: absolute; inset: 0; pointer-events: none; }
 .front .land { fill: var(--sheet); }
 .front .edge { fill: none; stroke: var(--strip); stroke-width: 3; }
@@ -54,6 +55,7 @@
 .tip b { display: block; }
 @media (max-width: 44rem) {
   .front { --track: 6.75rem; }
+  .moves .front { min-height: 46rem; }
   .front-row .left { -webkit-line-clamp: 3; }
   .front-panel { margin-left: 0; }
 }
