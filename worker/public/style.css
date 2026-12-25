@@ -667,8 +667,12 @@ pre { overflow-x: auto; margin: 0 0 1rem; padding: 1rem; background: var(--sheet
   #entry-table td:nth-child(2) { text-align: right; }
 }
 /* No room for every link in one line: first the parent site goes, which the footer names too, then the
-   name in the logo, whose left end is the mark, then "Causes", which is on the page behind the logo */
+   name in the logo, whose left end is the mark, then "Climate", one of many causes in the list behind "Causes".
+   On its own page "Causes" is marked in its place, as on the pages of the causes that no link names. */
 @media (max-width: 52rem) { header nav > .wide { display: none; } }
 @media (max-width: 34rem) { .brand img { width: 41px; object-fit: cover; object-position: left; } }
-@media (max-width: 27rem) { header nav a:first-child { display: none; } }
+@media (max-width: 27rem) {
+  header nav a[href="/climate"] { display: none; }
+  header nav:has([href="/climate"][aria-current]) a[href="/#causes"] { border-color: var(--strip); font-weight: 600; }
+}
 @media (max-width: 22rem) { header nav { gap: .6rem; font-size: .95rem; } }

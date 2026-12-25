@@ -1736,6 +1736,12 @@ class Site(unittest.TestCase):
             self.assertTrue(os.path.exists(os.path.join(public, guide.group(1))), guide.group(1))
         self.assertEqual(len(set(headers.values())), 1, headers)
 
+    def test_a_phone_keeps_the_link_to_all_causes(self):
+        """The narrow header has room for four links. A visitor on the page of one cause has no other way to the list."""
+        with open(os.path.join(os.path.dirname(self.PUBLIC), "style.css"), encoding="utf-8") as f:
+            hidden = re.findall(r"^[^\n{]*header nav[^{\n]*(?=\{ display: none; \})", f.read(), re.M)
+        self.assertEqual([h.strip() for h in hidden], ['header nav a[href="/climate"]'])
+
     def test_front_page_has_every_element_its_script_fills(self):
         public = os.path.dirname(self.PUBLIC)
         with open(os.path.join(public, "home.js"), encoding="utf-8") as f:

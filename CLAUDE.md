@@ -233,6 +233,7 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
 - `/privacy` says what is stored. A change to sign-in, `schema.sql` or logging must keep it true. Google's client needs that page.
 - An epoch's random value is the drand round 30 seconds after closing (`worker/public/world/clock.js`). Never replace a missing one; the world waits.
 - The header is written in five places: `index`, `hutter`, `sim`, `worker/seed_hutter.mjs` and `worker/src/records.js`; a test compares them. Its links just fit a 320 px phone, so one more needs a new narrow layout.
+  Below 27rem `style.css` hides Climate and keeps Causes, the only link to the list of all causes; a test checks.
 - `judge_seen_at` in a hosted cause's snapshot is as old as that file. Show the one from `hutter.json`, as `cause.js` does.
 - A snapshot's age is `written_at` in its text. `Last-Modified` is wrong when the text did not change: Cloudflare's 304 carries an old one.
 - Text that loads replaces a placeholder of about the same length, in the same elements, so nothing below it moves. The room for the maps of `/sim` is `.maps:empty::before`.
