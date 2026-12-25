@@ -10,6 +10,7 @@ import { speed } from "../public/life/engine.js";
 import { ROUNDS_MIN_GAIN } from "./rounds.js";
 import notes, { attempts, hosts } from "./notes.js";
 import { reportWithLinks, reportsBy, reportsUsedBy } from "./reports.js";
+import { NOTE, inWords } from "../public/rate.js";
 
 const SITE = "https://nullcline.taiwancapex.com";
 const LIVE = "https://nullcline-live.taiwancapex.com";
@@ -540,6 +541,8 @@ ${table([
   <section>
     <h2>Built on this</h2>
 ${uses.length ? list(uses) : `    <p>Nothing yet. An entry names this report with <code>--builds-on ${r.id}</code>, and a report with <code>"builds_on": [${r.id}]</code>.</p>`}
+    <p>Entries by others that name this report: ${inWords(r.downstream)}</p>
+    <p class="soft">Warm-ups are left out. ${NOTE}</p>
   </section>`, { index: false });
 }
 

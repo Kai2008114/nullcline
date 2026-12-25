@@ -130,6 +130,21 @@ class HutterBase(e2e.DeskHarness):
             with e:
                 return e.code, path, e.read().decode()
 
+    # Runs last in every class, on whatever its other tests left behind.
+    def test_z_rates_match_the_verdicts(self):
+        for slug in ("hutter", "schemes", "ships", "vans"):
+            status, data = self.call("GET", "/api/hutter" if slug == "hutter" else "/api/cause?slug=" + slug)
+            if status == 404:
+                continue
+            rates = self.call("GET", "/api/reports?cause=" + slug)[1]["rates"]
+            keys = ("entries", "passed", "new_best")
+            self.assertEqual([rates["with_report"][k] + rates["without_report"][k] for k in keys], [rates["all"][k] for k in keys])
+            self.assertEqual({t["task_id"] for t in rates["tasks"]}, {t["id"] for t in data["tasks"] if not t["warmup"]})
+            self.assertLess(len(data["entries"]), 50)  # the length of that list
+            for t in rates["tasks"]:
+                seen = [e["status"] for e in data["entries"] if e["task_id"] == t["task_id"]]
+                self.assertEqual([t[k] for k in keys], [len(seen), len(seen) - seen.count("rejected"), seen.count("verified")], t["task_id"])
+
 
 class HutterDesk(HutterBase, unittest.TestCase):
     def test_a_queue_judging_and_credit(self):
@@ -887,6 +902,14 @@ class ReportDesk(HutterBase, unittest.TestCase):
         self.judge()
         self.assertEqual(self.entry("bob", entry)["credit_bytes"], 2 * (1000 - len(self.decoder) - 500))
         self.assertEqual((self.used(first), self.used(second)), ((1, 1), (0, 0)))
+        # What became of the entries that name it: also those that were not accepted, and still only those of others.
+        reports, rates = self.reports(), self.call("GET", "/api/reports?cause=hutter")[1]["rates"]
+        self.assertEqual(reports[first]["downstream"], {"entries": 2, "passed": 1, "new_best": 1})
+        self.assertEqual(reports[second]["downstream"], {"entries": 0, "passed": 0, "new_best": 0})
+        self.assertEqual(rates["with_report"], {"entries": 2, "passed": 1, "new_best": 1})
+        self.assertIn("not proof", rates["note"])
+        self.assertIn("1 of 2 checked entries passed. 1 of 1 that passed set a new best.", self.page("/report/%d" % first)[2])
+        self.assertIn("No checked entries yet.", self.page("/report/%d" % second)[2])
         self.assertIn('<a href="/report/%d">' % first, self.page("/entry/%d" % entry)[2])
         self.assertIn('<a href="/entry/%d">' % entry, self.page("/report/%d" % first)[2])
         self.assertIn("Others have built on one of them", self.page("/u/@alice")[2])

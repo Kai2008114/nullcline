@@ -302,6 +302,9 @@ tr.skeleton td { height: 4.2rem; vertical-align: middle; }
 button.outline { box-shadow: inset 0 0 0 1px var(--ink); }
 #lesson-all { margin-top: 1rem; }
 #lessons > p:last-child { margin-top: 1rem; }
+.rates { max-width: 46rem; margin-top: 2.5rem; }
+.rates details { margin: .5rem 0; }
+.rates th[scope=row] { font-weight: 400; }
 /* The first cards only, until somebody asks for all of them. Without scripts all are there. */
 @media (scripting: enabled) {
   .lessons:not(.all) > li:nth-child(n+10) { display: none; }
