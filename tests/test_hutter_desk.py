@@ -1738,7 +1738,7 @@ class BestknownDesk(HutterBase, unittest.TestCase):
 
         # A pending entry leaks nothing.
         before = self.cause()
-        self.assertEqual(set(before["queue"][0]), {"handle", "task_id", "created_at"})
+        self.assertEqual(set(before["queue"][0]), {"handle", "github_id", "task_id", "created_at"})
         self.assertEqual((len(before["queue"]), before["entries"], before["leaderboard"]), (5, [], []))
         task = next(t for t in before["tasks"] if t["id"] == "cover-test")
         self.assertEqual((task["best_score"], task["best_entry_id"], task["pending"], task["solvers"], task["unit"], task["goal"]),
