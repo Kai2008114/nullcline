@@ -107,8 +107,8 @@ class HutterBase(e2e.DeskHarness):
             self.assertIn("connect-src 'self' https://nullcline-live.taiwancapex.com https://hindcast.taiwancapex.com/news/feed.json https://cloudflareinsights.com/cdn-cgi/rum", parts)
             self.assertIn("img-src 'self' data: https://avatars.githubusercontent.com", parts)
         else:
-            self.assertIn("connect-src https://cloudflareinsights.com/cdn-cgi/rum", parts)
-            self.assertEqual(len(re.findall("http", headers["content-security-policy"])), 2)
+            self.assertIn("connect-src https://nullcline.taiwancapex.com/cdn-cgi/rum https://cloudflareinsights.com/cdn-cgi/rum", parts)
+            self.assertEqual(len(re.findall("http", headers["content-security-policy"])), 3)
         for word in ("'unsafe-inline'", "'unsafe-eval'", "*"):
             self.assertNotIn(word, headers["content-security-policy"])
         self.assertEqual(headers["strict-transport-security"], "max-age=31536000; includeSubDomains")
