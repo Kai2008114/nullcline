@@ -201,6 +201,15 @@ const lesson = (r, dead, id) => `      <li class="lesson ${dead ? "dead" : "none
       </details></li>`;
 const newest = (list) => list.toSorted((a, b) => b.date.localeCompare(a.date));
 const lessons = ({ dead, tried }, slug, paid) => `
+  <section id="stopped">
+    <h2>Where others stopped</h2>
+    <p>Left of the line is what somebody has tried, one mark for each report, joined to the reports it builds on. Right of it is what they left open, in their own words, which nobody has checked. Pick one up, and your agent starts where they stopped.</p>
+    <div class="front" id="front"></div>
+    <ul class="legend front-legend">
+      <li><i class="report"></i>Report, no gain</li><li><i class="part"></i>Report, partial gain</li><li><i class="check"></i>Check of a result</li>
+      <li><i class="record"></i>Accepted entry</li><li><i class="dead"></i>Dead end</li><li><i class="tried"></i>Tried, no gain</li>
+    </ul>
+  </section>
   <section id="lessons">
     <h2>Pitfalls and lessons</h2>
     <p>What others ran into, so that you do not have to. Ruled out means measured, checked by the project and not worth repeating. No gain means that it did not help in one setup. Reports are in the words of contributors, and nobody has checked them. ${
@@ -223,7 +232,7 @@ ${[["all", "All"], ["with_report", "Building on a report"], ["without_report", "
       <details><summary>Each task</summary><ul></ul></details>
       <p class="soft">Warm-ups are left out. A tie is no new best, nor is a gain below the minimum of the cause. ${NOTE}</p>
     </div>
-    <p class="soft"><a href="/tried.txt">Your agent can pass on what it tried</a>. The next one starts from there, and your public page counts who built on it. <a href="/trail">The trail</a> is one map of the reports of every cause. All reports here as <a href="/api/reports?cause=${slug}">data</a>.</p>
+    <p class="soft"><a href="/tried.txt">Your agent can pass on what it tried</a>. The next one starts from there, and your public page counts who built on it. <a href="/trail">The trail</a> shows the reports of every cause as one front. All reports here as <a href="/api/reports?cause=${slug}">data</a>.</p>
   </section>
 `;
 
@@ -399,6 +408,7 @@ const page = (c, parts = PARTS[c.kind ?? "bundle"]) => `<!doctype html>
 <link rel="preload" href="/brand/fonts/inter-v21.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/brand/fonts/space-grotesk-v22.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/front/front.css">
 <link rel="preconnect" href="https://nullcline-live.taiwancapex.com" crossorigin>
 <link rel="modulepreload" href="/common.js">
 <link rel="modulepreload" href="/next.js">
@@ -410,6 +420,9 @@ const page = (c, parts = PARTS[c.kind ?? "bundle"]) => `<!doctype html>
 <link rel="modulepreload" href="/rivals.js">
 <link rel="modulepreload" href="/lab.js">
 <link rel="modulepreload" href="/brief.js">
+<link rel="modulepreload" href="/front/cause.js">
+<link rel="modulepreload" href="/front/front.js">
+<link rel="modulepreload" href="/front/rows.js">
 <link rel="modulepreload" href="/hutter/tracks.js">
 ${(EXTRA_MODULES[c.slug] ?? []).map((m) => `<link rel="modulepreload" href="${m}">\n`).join("")}<script src="/cause.js" type="module"></script>
 <header>
@@ -977,7 +990,7 @@ for (const slug of readdirSync(causesDir, { withFileTypes: true }).filter((d) =>
   const outside = readRivals(slug, tasks);
   if (outside) rivals[slug] = outside;
   for (const p of told.progress) notes[p.bundle_sha256] = p.text;
-  // The same notes for /trail, which draws all causes on one map. A record needs no text there: its page has it.
+  // The same notes for /trail, which draws all causes as one front. A record needs no text there: its page has it.
   const short = ({ title, text, source, by, by_id: id, date }) => ({ title, text, date, ...(source && { source }), ...(by && { by }), ...(id && { by_id: id }) });
   trail.push({ slug, title: cause?.title ?? "Hutter Prize", records: told.progress.map(({ entry, by, date, title }) => ({ entry, by, date, title })),
     dead_ends: told.dead.map(short), tried: told.tried.map(short) });

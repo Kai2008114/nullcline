@@ -1,0 +1,64 @@
+/* The front of a cause and of /trail. Loaded after style.css, whose colours it uses. */
+.front { --track: 44%; position: relative; min-height: 8rem; margin: 1.5rem 0 1rem; border-block: 1px solid var(--line); overflow: clip; }
+.front > svg { position: absolute; inset: 0; pointer-events: none; }
+.front .land { fill: var(--sheet); }
+.front .edge { fill: none; stroke: var(--strip); stroke-width: 3; }
+.front .ties path { fill: none; stroke: var(--soft); stroke-width: 1; opacity: .45; }
+.front .ties .near { stroke: var(--strip); stroke-width: 2; opacity: 1; }
+.front .ties .ahead { stroke: var(--soft); stroke-width: 1.5; stroke-dasharray: 2 6; opacity: .8; }
+.front .ties .off { opacity: .12; }
+.front-rows { position: relative; }
+.front-row { display: grid; grid-template-columns: var(--track) minmax(0, 1fr); padding: .8rem 0; }
+.front-cause + .front-cause { border-top: 1px solid var(--line); }
+.front-cause { margin: 0; padding: .5rem 0; }
+.front-row h3 { margin: 0 0 .4rem; font: 600 1.25rem/1.3 var(--font-display); }
+.front-row h3 a { text-decoration-thickness: 1px; }
+.front-row p { margin: 0; max-width: 62ch; overflow-wrap: anywhere; }
+.front-row .left { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.front-row .open { transition: opacity .2s; }
+.front-row.off .open { opacity: .4; }
+.front .rest { margin: 0 0 .8rem var(--track); }
+.front .link { all: unset; cursor: pointer; color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: .2em; }
+.front .link:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.marks { position: absolute; inset: 0; pointer-events: none; }
+.marks > * { position: absolute; top: 0; left: 0; }
+/* The square to click is larger than the mark in it. */
+.mark { all: unset; position: absolute; top: 0; left: 0; box-sizing: border-box; width: 1.5rem; height: 1.5rem; margin: -.75rem 0 0 -.75rem; cursor: pointer; pointer-events: none; }
+.mark::before { content: ""; position: absolute; inset: .4rem; box-sizing: border-box; background: var(--page); border: 2px solid var(--strip); border-radius: 2px; transform: scale(0); }
+.mark.in { pointer-events: auto; }
+.mark.in::before { transform: none; }
+.mark.part::before { background: linear-gradient(to top, var(--strip) 50%, var(--page) 50%); }
+.mark.record::before { background: var(--strip); border-radius: 50%; }
+.mark.dead::before { border-color: var(--goal); border-radius: 50%; }
+.mark.tried::before { border-color: var(--soft); border-radius: 50%; }
+.mark.check::before { background: var(--strip); transform: scale(0) rotate(45deg); }
+.mark.check.in::before { transform: rotate(45deg) scale(.85); }
+.mark.off::before { opacity: .2; }
+.mark:hover::before, .mark.chosen::before { outline: 2px solid var(--ink); outline-offset: 2px; }
+.older { margin-top: -.7rem; padding: 0 .3rem; line-height: 1.4rem; background: var(--page); border: 1px solid var(--line); border-radius: 4px; color: var(--soft); font-size: .8rem; }
+.here { width: 1.5rem; height: 1.5rem; margin-top: -.75rem; border-radius: 50%; box-shadow: 0 0 0 2px var(--page), 0 0 0 4px var(--strip); }
+.here .avatar { display: block; width: 1.5rem; height: 1.5rem; line-height: 1.5rem; font-size: .85rem; }
+.front-panel { margin: .25rem 0 1rem var(--track); padding: 1rem 1.25rem; background: var(--page); border: 1px solid var(--line); border-left: 3px solid var(--strip); border-radius: 0 6px 6px 0; }
+.front-panel h4 { margin: 0 0 .5rem; font-size: 1.0625rem; line-height: 1.4; }
+.front-panel p { margin: 0 0 .75rem; overflow-wrap: anywhere; }
+.front-panel .join { margin: 1rem 0; padding: 1.25rem; border-radius: 0 6px 6px 0; }
+.front-panel .agent { min-height: 0; }
+.front-legend { margin: 0 0 1rem; font-size: .95rem; }
+.front-legend i { width: .8rem; height: .8rem; border: 2px solid var(--strip); border-radius: 2px; vertical-align: -.05rem; }
+.front-legend .record { background: var(--strip); border-radius: 50%; }
+.front-legend .dead { border-color: var(--goal); border-radius: 50%; }
+.front-legend .tried { border-color: var(--soft); border-radius: 50%; }
+.front-legend .part { background: linear-gradient(to top, var(--strip) 50%, transparent 50%); }
+.front-legend .check { background: var(--strip); transform: rotate(45deg) scale(.85); }
+.tip { position: fixed; z-index: 9; max-width: 20rem; padding: .6rem .8rem; pointer-events: none; background: var(--page); border: 1px solid var(--line); border-radius: 6px; box-shadow: var(--lift); font-size: .95rem; line-height: 1.4; overflow-wrap: anywhere; }
+.tip b { display: block; }
+@media (max-width: 44rem) {
+  .front { --track: 6.75rem; }
+  .front-row .left { -webkit-line-clamp: 3; }
+  .front-panel { margin-left: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mark::before { transition: transform .45s cubic-bezier(.3, 1.9, .5, 1), opacity .2s; }
+  .here::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 4px var(--strip); animation: here 1.6s ease-out 5 both; }
+  @keyframes here { from { transform: scale(1); opacity: .7; } to { transform: scale(2.1); opacity: 0; } }
+}

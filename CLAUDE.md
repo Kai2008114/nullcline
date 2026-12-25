@@ -77,7 +77,8 @@ Read `README.md` first for what the API and the scoring do.
 | `worker/src/world.js`, `worker/start_world.mjs` | Its clock (the 10-minute cron), designs and public API; the script that prints the SQL to start a world |
 | `worker/public/world.html`, `worker/public/world/` | Its page, the replay that runs in a visitor's browser, and the agent guide `join.txt`. `drawParts` in `app.js` lays out the map of parts from `needs` and `up` alone, so new parts appear on it by themselves |
 | `cli/world.mjs`, `cli/world_submit.py` | Look at the world and try designs without signing in; send one |
-| `worker/public/trail.html`, `worker/public/trail/` | The trail: all causes with their records, dead ends, attempts and reports as one map. `trail.json` is written by `worker/seed_hutter.mjs`; reports are loaded live |
+| `worker/public/front/` | The front: tried ground, open ends and the line between them, on `/trail` and in "Where others stopped" of every cause page. `rows.js` lays the reports out in lines of work (tested by `tests/test_front.mjs`), `front.js` draws and replays them |
+| `worker/public/trail.html`, `worker/public/trail/` | The trail: the fronts of all causes under one line, with its history. `trail.json` is written by `worker/seed_hutter.mjs`; reports are loaded live |
 | `tests/test_world.mjs`, `tests/test_world_desk.py`, `tests/world_measure.mjs` | Engine tests; server tests with a fake drand; whether typical worlds stay worth watching (by hand, about 2 minutes) |
 | `causes/fair-division/` | Not open: `verify.mjs` scores instances where no division gives everybody a fair share (maximin share), exactly; published instances in `known/` |
 | `tests/test_fair_division.mjs` | That verifier, compared with listing every division |
@@ -110,6 +111,7 @@ node --test tests/test_nullcline_page.mjs # formulas and plotter of /nullcline, 
 node --test tests/test_candidates.mjs    # candidate problems, some seconds
 node --test tests/test_frontier.mjs      # strategy problems, about 5 s
 node --test tests/test_hutter_tracks.mjs # track rules and guides, under 1 s
+node --test tests/test_front.mjs         # lines of work of the front, under 1 s
 node --test tests/test_replay.mjs        # rates of new bests, under 1 s
 node --test tests/test_brief.mjs         # assignments of cli/brief.mjs, some seconds
 python tests/test_hutter_desk.py         # Hutter and schemes on the Desk, about 3 minutes; suites can run in parallel
@@ -228,7 +230,7 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
 - Cloudflare rewrites `max-age` to four hours on every reply that `caches.default` serves, so pages must fetch `/api/*` with
   `cache: "no-cache"` (`getJson` does). Otherwise a page can get a reply from before the last deploy.
 - Browsers keep `.css` and `.js` for five minutes (`_headers`), so for that long after a deploy a new page can run with an old script. A change that
-  needs both at once (an element one of them removes) must work with either for one deploy. Files in `/brand/fonts/` need a new name instead.
+  needs both at once (an element one of them removes) must work with either for one deploy. A new module may not import a name that the same deploy adds to an older file: the whole page would stop. Files in `/brand/fonts/` need a new name instead.
 - **Old Blue.** Any change to what `old-blue/engine.js` computes needs a new `VERSION` and `node cli/old_blue.mjs map` (15 minutes or more). Never write that two
   founders are enough, that it is about people, or that its endling line is a nullcline.
 - **Candidates.** Look up every number in `BEST` again before a candidate becomes a cause: Hadamard order 668 was still listed as open by many

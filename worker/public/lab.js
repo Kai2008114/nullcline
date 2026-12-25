@@ -192,7 +192,8 @@ function lessonList() {
   // What the page itself holds: checked by the project, with a day instead of a time.
   const written = [...list.querySelectorAll(".lesson")].map((li) => ({
     at: Date.parse(li.dataset.date) / 1000, github_id: Number(li.dataset.by) || null, handle: li.dataset.login ?? null,
-    text: li.querySelector("h3").textContent, href: `#${li.closest("section").id}` }));
+    text: li.querySelector("h3").textContent, href: `#${li.closest("section").id}`,
+    kind: li.dataset.kind === "ruled out" ? "dead" : "tried", says: li.querySelector(".says")?.textContent ?? "" }));
   let kind = null, known = "", shown = "";
   for (const li of list.querySelectorAll(".lesson[data-by]")) {
     li.querySelector(".author .avatar")?.replaceWith(avatar({ github_id: Number(li.dataset.by), handle: li.dataset.login }, 24));
@@ -271,7 +272,8 @@ function lessonList() {
 // `tasks` as the API lists them, `history` the accepted entries of the main tasks, `queue` what waits
 // for the judge, and `advice` what recommend() or recommendCause() says, or nothing while the cause is
 // closed. `byRule` says that the advised track stays, and the brief only adds the task and the start.
-export function openLab(slug, card) {
+// `front`, if given, draws where the reports stopped: causeFront() in front/cause.js.
+export function openLab(slug, card, front = null) {
   const picker = trackPicker(slug, card), lessons = lessonList();
   const board = document.getElementById("track-board"), list = document.getElementById("now");
   let page = null, reports = null, working = null;
@@ -329,6 +331,7 @@ export function openLab(slug, card) {
     const rows = [...mine, ...(page?.queue ?? []).map((q) => ({ ...q, seen_at: q.created_at }))];
     const recent = Object.values(items).flatMap((x) => x ?? []).filter((x) => x.at > now() - DAYS * DAY).sort((a, b) => b.at - a.at);
     showNow(list, rows, { recent });
+    if (page && reports) front?.({ history: page.history, written: lessons.written, reports, working: mine });
   };
 
   everyMinute(async () => {

@@ -5,7 +5,8 @@ import {
 } from "/common.js";
 import { hutterMove, showMove } from "/next.js";
 import { showHolder, showNewSteps } from "/holder.js";
-import { openLab, withFace } from "/lab.js";
+import { avatar, openLab, withFace } from "/lab.js";
+import { causeFront } from "/front/cause.js";
 import { showRivals } from "/rivals.js";
 import { recommend } from "/hutter/tracks.js";
 
@@ -50,7 +51,7 @@ function drawRecords(site) {
 // Can be copied from the start, so that an open cause does not look closed while site.json loads.
 const card = agentCard($("agent"));
 
-const lab = openLab("hutter", card);
+const lab = openLab("hutter", card, causeFront("hutter", (w) => avatar(w, 24)));
 
 let opened; // seconds, from site.json
 function drawTracks(tasks, task, history, queue) {

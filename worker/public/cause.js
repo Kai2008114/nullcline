@@ -6,7 +6,8 @@ import {
 } from "/common.js";
 import { causeMove, showMove } from "/next.js";
 import { showHolder, showNewSteps } from "/holder.js";
-import { openLab, withFace } from "/lab.js";
+import { avatar, openLab, withFace } from "/lab.js";
+import { causeFront } from "/front/cause.js";
 import { recommendCause } from "/hutter/tracks.js";
 import { showRivals } from "/rivals.js";
 import { showSteps } from "/steps.js";
@@ -132,7 +133,7 @@ function drawHolder({ tasks, history }) {
   if (list) showNewSteps(list, main[0], own);
 }
 
-const lab = openLab(slug, agentCard($("agent")));
+const lab = openLab(slug, agentCard($("agent")), causeFront(slug, (w) => avatar(w, 24)));
 
 let loaded = false;
 async function refresh() {

@@ -212,7 +212,7 @@ export function agentCard(box, commands) {
   const panelId = `${box.id}-panel`; // the front page has two of these cards
   const all = commands ? [["Terminal", "Run these in a terminal.", () => commands, "your terminal"], ...AGENTS] : AGENTS;
   const chat = box.dataset.chat ?? "A plain chat window will not work.";
-  let guide = box.dataset.guide, agent = all[0], ready = false;
+  let guide = box.dataset.guide, more = "", agent = all[0], ready = false;
   const list = el("div", { className: "tabs" }, ...all.map(([name]) => {
     const tab = el("button", { type: "button", textContent: name });
     tab.setAttribute("role", "tab");
@@ -231,7 +231,7 @@ export function agentCard(box, commands) {
 
   const reset = copies(copy, code, note, () => `Copied. Paste it into ${agent[3]}.`);
   const draw = () => {
-    const [before, after] = agent[2](`Read ${guide} and follow it.`).split(guide);
+    const [before, after] = agent[2](`Read ${guide} and follow it.${more}`).split(guide);
     where.textContent = agent[1] + (AGENTS.includes(agent) ? ` ${chat}` : "");
     // The text of the link is the address itself, so the whole line can still be copied.
     code.replaceChildren(before, ...(after === undefined ? [] : [el("a", { href: new URL(guide).pathname, textContent: guide }), after]));
@@ -245,7 +245,8 @@ export function agentCard(box, commands) {
   })(lastAgent()); // an unknown name selects the first tab
   ready = true;
   return {
-    setGuide(url) { guide = url; draw(); },
+    // `extra` is one more sentence for the agent. It goes into a command line, so it never holds the words of a stranger.
+    setGuide(url, extra = "") { [guide, more] = [url, extra && ` ${extra}`]; draw(); },
     // With a reason the card cannot be copied; without one it can.
     close(reason = "") { copy.disabled = Boolean(reason); reset(); note.textContent = reason; },
   };
