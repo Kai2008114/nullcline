@@ -146,6 +146,13 @@ class HutterBase(e2e.DeskHarness):
                 seen = [e["status"] for e in data["entries"] if e["task_id"] == t["task_id"]]
                 self.assertEqual([t[k] for k in keys], [len(seen), len(seen) - seen.count("rejected"), seen.count("verified")], t["task_id"])
 
+    def lab(self):
+        return self.call("GET", "/api/summary")[1]["lab"]
+
+    def saved_totals(self):
+        progress = self.lab()["progress"]
+        return tuple(progress[k + "_saved_total"] for k in ("bytes", "multiplications", "metres"))
+
 
 class HutterDesk(HutterBase, unittest.TestCase):
     def test_a_queue_judging_and_credit(self):
@@ -240,10 +247,8 @@ class HutterDesk(HutterBase, unittest.TestCase):
         self.assertEqual((lab["reported_tokens"], lab["token_reports"], lab["active_contributors"]), (1200000, 1, 3))
         self.assertEqual(lab["progress"], {
             "active_causes": 2, "verified_entries": 3, "verified_sim_cells": 0, "total_sim_cells": 201,
-            "bytes_saved_total": sum(board.values()), "verified_24h": 3, "waiting_queue": 0})
-
-    def lab(self):
-        return self.call("GET", "/api/summary")[1]["lab"]
+            "bytes_saved_total": sum(board.values()), "multiplications_saved_total": 0, "metres_saved_total": 0,
+            "verified_24h": 3, "waiting_queue": 0})
 
     def badge(self, github_id):
         time.sleep(1)  # written after the reply to the judge; reading a missing object can hang wrangler
@@ -1188,6 +1193,7 @@ class SchemeDesk(HutterBase, unittest.TestCase):
         self.assertEqual(after["leaderboard"], [
             {"handle": "alice", "github_id": 1, "saved_multiplications": 1, "saved_additions": 0, "verified_entries": 1, "warmups": 0},
             {"handle": "carol", "github_id": 4, "saved_multiplications": 0, "saved_additions": 2, "verified_entries": 1, "warmups": 0}])
+        self.assertEqual(self.saved_totals(), (0, 8 - 7, 0))  # the front page: start minus best of the task
         # Entries that were not accepted keep their score and hash to themselves.
         entries = {e["entry_id"]: e for e in after["entries"]}
         self.assertEqual(len(entries), 5)
@@ -1627,6 +1633,8 @@ class RoundsDesk(HutterBase, unittest.TestCase):
         self.assertEqual(self.badge(1), "Nullcline: 1 record \u00b7 %d bytes saved" % saved)
         carol = e2e.HANDLES.index("carol") + 1
         self.assertEqual(self.badge(carol), "Nullcline: 1 service plan \u00b7 {:,} metres saved".format(long - near))
+        # The front page: start minus best of the task. Bob's plan was shorter, but it was not accepted.
+        self.assertEqual(self.saved_totals(), (saved, 0, 2000000 - near))
         page = self.page("/u/1")[2]
         for text in ("In total they save %d bytes" % saved, "In total they save {:,} metres".format(2000000 - long), 'href="/entry/%d"' % first):
             self.assertIn(text, page)

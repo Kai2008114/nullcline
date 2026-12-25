@@ -323,6 +323,8 @@ async function deskSubmit(request, env, ctx, session) {
 //   account known only for that is no user. One who did sign in, but left no work and no live session, is missed.
 // - A warm-up counts once per account, however often the account improves its own solution.
 // - Tokens count for accepted entries only: a failed upload is sent again with the same number.
+// - Multiplications and metres are summed apart and never enter the bytes. An accepted entry saved its distance
+//   from the best one before it, so each sum is start minus best over the main tasks, as on the causes' own pages.
 // - Evidence verdicts are left out of the progress, because no machine checks them.
 const LAB_STATS = `
   WITH done AS (SELECT e.github_id, e.judged_at AS at, e.credit_bytes FROM hutter_entries e
@@ -355,6 +357,10 @@ const LAB_STATS = `
     (SELECT COUNT(*) FROM cells WHERE status = 'verified') AS verified_sim_cells,
     (SELECT COUNT(*) FROM cells) AS total_sim_cells,
     COALESCE((SELECT SUM(credit_bytes) FROM done), 0) AS bytes_saved_total,
+    COALESCE((SELECT SUM(r.saved_multiplications) FROM scheme_results r JOIN hutter_entries e ON e.id = r.entry_id
+      WHERE e.status = 'verified'), 0) AS multiplications_saved_total,
+    COALESCE((SELECT SUM(r.saved_metres) FROM rounds_results r JOIN hutter_entries e ON e.id = r.entry_id
+      WHERE e.status = 'verified'), 0) AS metres_saved_total,
     (SELECT COUNT(*) FROM done WHERE at > ?1 - 86400)
       + (SELECT COUNT(*) FROM cells WHERE status = 'verified' AND verified_at > ?1 - 86400) AS verified_24h,
     (SELECT COUNT(*) FROM hutter_entries WHERE status = 'pending')

@@ -133,8 +133,13 @@ dd { margin: 0; }
 .stats dt + dd { font-size: 1.6rem; line-height: 1.25; font-weight: 600; }
 .stats dd.soft { font-size: .95rem; }
 .alert { color: var(--goal); }
-#lab-saved { min-height: 3.2em; } /* two lines, also while loading */
+#lab-saved { min-height: 6.4em; } /* four lines, also while loading */
 .under-stats { display: flex; flex-wrap: wrap; gap: 0 1.5rem; max-width: none; margin: .75rem 0 0; }
+#lab-other { visibility: hidden; } /* until home.js has something to say there */
+@media (min-width: 44.01rem) and (max-width: 57rem) {
+  .under-stats { min-height: 3.2em; } /* one or two rows, depending on the numbers */
+  .totals .stats > div { padding-inline: .75rem; } /* a line of #lab-saved never wraps */
+}
 .counted { margin-top: .25rem; }
 .counted p { max-width: 75ch; margin: .25rem 0 0; }
 .stats + h2 { margin-top: 2rem; }
@@ -611,7 +616,8 @@ pre { overflow-x: auto; margin: 0 0 1rem; padding: 1rem; background: var(--sheet
   .stats > div:nth-child(odd) { border-left: 0; }
   .stats > div:nth-child(n+3) { border-top: 1px solid var(--line); }
   .stats dt + dd { font-size: 1.3rem; }
-  #lab-saved { min-height: 4.8em; }
+  .under-stats { display: grid; grid-template-columns: max-content max-content; gap: 0 1rem; } /* the same rows for every number */
+  #lab-other { grid-column: 1 / -1; }
   .activity ol { display: block; min-height: 13.9rem; }
   .activity ol li { grid-template-columns: auto auto; justify-content: space-between; }
   .activity ol li span { grid-area: 1 / 2; }
@@ -674,5 +680,9 @@ pre { overflow-x: auto; margin: 0 0 1rem; padding: 1rem; background: var(--sheet
 @media (max-width: 27rem) {
   header nav a[href="/fmm"] { display: none; }
   header nav:has([href="/fmm"][aria-current]) a[href="/#causes"] { border-color: var(--strip); font-weight: 600; }
+  .totals .stats > div:nth-child(n+3) { grid-column: 1 / -1; border-left: 0; } /* a line of #lab-saved never wraps */
 }
-@media (max-width: 22rem) { header nav { gap: .6rem; font-size: .95rem; } }
+@media (max-width: 22rem) {
+  header nav { gap: .6rem; font-size: .95rem; }
+  .under-stats { gap: 0 .75rem; font-size: .9rem; }
+}
