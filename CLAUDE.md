@@ -80,6 +80,7 @@ Read `README.md` first for what the API and the scoring do.
 | `tests/test_hutter_verify.mjs` | Cheating and corruption tests for that verifier; decoders are assembled by hand in `tests/wasm_fixture.mjs` |
 | `tests/test_hutter_desk.py` | Upload, judging and credit against a local Worker |
 | `causes/*/rivals.json`, `worker/public/rivals.js`, `cli/standing.py` | Numbers from outside per task (published, measured by the host, or under other rules), each with a source and the day it was looked up. `worker/seed_hutter.mjs` writes them into every cause page, `join.txt` and `worker/public/rivals.json`; the script prints the round report that ends a run, with one line for the next round |
+| `worker/listing.mjs`, `PROBLEM.md`, `submissions/` | For directories of open competitions (format of openchallengelist.com/standard): one track per main task, written from `causes/*/tasks`; `--entries` mirrors verified entries from the public API. Run it after adding a task; a test compares. Warm-ups never go in |
 | `cli/nullcline_worker.py` (292) | Contributor worker: sign-in, lease, run, heartbeat, submit |
 
 ## Commands
