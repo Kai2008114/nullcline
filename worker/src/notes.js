@@ -171,6 +171,10 @@ export const attempts = {
 export const hosts = {
   "84448966": [
     {
+      "slug": "bestknown",
+      "title": "Beat a number in a public record table"
+    },
+    {
       "slug": "climate",
       "title": "Pack a century of US temperatures"
     },

@@ -1,0 +1,9 @@
+{
+  "id": "sorting-17",
+  "problem": "sorting",
+  "params": [17],
+  "goal": "min",
+  "baseline": 71,
+  "source": "https://bertdobbelaere.github.io/sorting_networks.html",
+  "as_of": "2026-12-25"
+}

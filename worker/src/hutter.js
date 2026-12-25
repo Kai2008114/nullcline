@@ -1,6 +1,6 @@
 // Hutter cause and hosted causes: uploads, the judge's queue and the public results.
-// Schemes (schemes.js), spaceships (life.js) and service rounds (rounds.js) use the same uploads,
-// limits and queue, and are scored apart.
+// Schemes (schemes.js), spaceships (life.js), service rounds (rounds.js) and answers to other people's
+// record tables (bestknown.js) use the same uploads, limits and queue, and are scored apart.
 //
 // Workers cannot compile uploaded WebAssembly, so nothing is trusted here until
 // the judge (causes/hutter/judge.mjs) has run the bundle through verify.mjs.
@@ -8,7 +8,8 @@
 import { LOGIN_RE, saveAccount } from "./auth.js";
 import { HttpError, isObject, json, nowSeconds, readJsonBody, sha256Hex } from "./http.js";
 import { placeOf, publishEntryBadges, shareLinks } from "./records.js";
-import { namedReports, publishUsesOf, saveEntryUses } from "./reports.js";
+import { namedReports, publishReportsOf, saveEntryUses } from "./reports.js";
+import { bestknownOf, bestknownSummary, bestknownVerdict, describesBestknown, maxBestknownBytes } from "./bestknown.js";
 import { describesLife, lifeOf, lifeSummary, lifeVerdict, maxLifeBytes } from "./life.js";
 import { describesRounds, maxRoundsBytes, roundsOf, roundsSummary, roundsVerdict } from "./rounds.js";
 import { describesScheme, maxSchemeBytes, schemeOf, schemeSummary, schemeVerdict } from "./schemes.js";
@@ -86,7 +87,8 @@ export const ideaUrl = (env, idea) => (idea ? `${env.GITHUB_WEB_URL}/${env.JUDGE
 // What the entries of a task are. Everything but a bundle is one file with a score of its own.
 const kindOf = (column) => `CASE WHEN EXISTS (SELECT 1 FROM scheme_tasks s WHERE s.task_id = ${column}) THEN 'scheme'
   WHEN EXISTS (SELECT 1 FROM life_tasks l WHERE l.task_id = ${column}) THEN 'life'
-  WHEN EXISTS (SELECT 1 FROM rounds_tasks r WHERE r.task_id = ${column}) THEN 'rounds' ELSE 'bundle' END`;
+  WHEN EXISTS (SELECT 1 FROM rounds_tasks r WHERE r.task_id = ${column}) THEN 'rounds'
+  WHEN EXISTS (SELECT 1 FROM bestknown_tasks k WHERE k.task_id = ${column}) THEN 'bestknown' ELSE 'bundle' END`;
 const SCORED = {
   scheme: { noun: "scheme", maxBytes: maxSchemeBytes, describes: describesScheme, verdict: schemeVerdict, summary: schemeSummary,
     file: (id) => `scheme-${id}.json` },
@@ -94,6 +96,8 @@ const SCORED = {
     file: (id) => `ship-${id}.rle` },
   rounds: { noun: "plan", maxBytes: maxRoundsBytes, describes: describesRounds, verdict: roundsVerdict, summary: roundsSummary,
     file: (id) => `plan-${id}.json` },
+  bestknown: { noun: "answer", maxBytes: maxBestknownBytes, describes: describesBestknown, verdict: bestknownVerdict, summary: bestknownSummary,
+    file: (id) => `answer-${id}.json` },
 };
 
 function count(raw, name) {
@@ -334,7 +338,7 @@ export async function hutterEntry({ url, env, session }) {
        FROM ${WITH_IDEA} WHERE e.id = ?1 AND e.github_id = ?2`,
   ).bind(count(url.searchParams.get("id"), "id"), session.github_id).first();
   if (!row) throw new HttpError(404, "no_entry", "no such entry");
-  return json({ ...row, ...await schemeOf(env, row.entry_id), ...await lifeOf(env, row.entry_id), ...await roundsOf(env, row.entry_id),
+  return json({ ...row, ...await schemeOf(env, row.entry_id), ...await lifeOf(env, row.entry_id), ...await roundsOf(env, row.entry_id), ...await bestknownOf(env, row.entry_id),
     ...(row.status === "verified" && { ...shareLinks(session.github_id), ...await placeOf(env, row.entry_id) }) });
 }
 
@@ -490,7 +494,8 @@ export async function judgeVerdict({ request, env, ctx }) {
   const row = (await env.DB.batch([...updates, ...payDeadEnds(env, id, now)]))[updates.length - 1].results[0]; // one transaction
   if (!row) throw new HttpError(409, "not_next", "this entry is not the next one to judge");
   ctx.waitUntil(publishCauseOf(env, id));
-  if (row.status === "verified") ctx.waitUntil(Promise.all([publishEntryBadges(env, id), publishUsesOf(env, id)]));
+  ctx.waitUntil(publishReportsOf(env, id)); // apart, so that one that fails cannot cut off the other
+  if (row.status === "verified") ctx.waitUntil(publishEntryBadges(env, id));
   else await env.BUNDLES.delete(objectKey(id));
   return json({ entry_id: id, status: row.status, credit_bytes: row.credit_bytes });
 }
@@ -508,19 +513,23 @@ export const queueQueries = (env, slug) => [
 ];
 
 // Accepted warm-ups: the best entry of each account on each task. `only` (SQL on w) picks the rows, and
-// the places are counted before that, among everybody. `score` is what the task counts, in `unit`s.
+// the places are counted before that, among everybody. `score` is what the task counts, in `unit`s, and
+// `ord` puts the best first: it is the score, turned round where a larger one wins.
 // Solutions stay private, but that somebody solved one is public, like the board.
 export const solvedWarmups = (only) => `
   SELECT w.entry_id, w.task_id, a.handle, w.judged_at, w.score, w.unit, w.first, w.holds, w.cause
     FROM (SELECT s.*, ct.cause, s.github_id = FIRST_VALUE(s.github_id) OVER (PARTITION BY s.task_id ORDER BY s.queue_no) AS first,
-                 ROW_NUMBER() OVER (PARTITION BY s.task_id ORDER BY s.score, s.queue_no) = 1 AS holds,
-                 ROW_NUMBER() OVER (PARTITION BY s.task_id, s.github_id ORDER BY s.score, s.queue_no) AS own
+                 ROW_NUMBER() OVER (PARTITION BY s.task_id ORDER BY s.ord, s.queue_no) = 1 AS holds,
+                 ROW_NUMBER() OVER (PARTITION BY s.task_id, s.github_id ORDER BY s.ord, s.queue_no) AS own
             FROM (SELECT e.id AS entry_id, e.task_id, e.github_id, e.judged_at, e.queue_no,
-                         COALESCE(r.rank, l.cells, p.metres, e.total_bytes) AS score,
+                         COALESCE(r.rank, l.cells, p.metres, k.score, e.total_bytes) AS score,
+                         COALESCE(r.rank, l.cells, p.metres, k.sign * k.score, e.total_bytes) AS ord,
                          CASE WHEN r.entry_id IS NOT NULL THEN 'multiplication' WHEN l.entry_id IS NOT NULL THEN 'cell'
-                              WHEN p.entry_id IS NOT NULL THEN 'metre' ELSE 'byte' END AS unit
+                              WHEN p.entry_id IS NOT NULL THEN 'metre'
+                              WHEN k.entry_id IS NOT NULL THEN (SELECT unit FROM bestknown_tasks WHERE task_id = e.task_id) ELSE 'byte' END AS unit
                     FROM hutter_entries e LEFT JOIN scheme_results r ON r.entry_id = e.id
                          LEFT JOIN life_results l ON l.entry_id = e.id LEFT JOIN rounds_results p ON p.entry_id = e.id
+                         LEFT JOIN bestknown_results k ON k.entry_id = e.id
                    WHERE e.status = 'verified' AND ${warmup("e.task_id")}) s
                  LEFT JOIN cause_tasks ct ON ct.task_id = s.task_id) w
          JOIN accounts a ON a.github_id = w.github_id

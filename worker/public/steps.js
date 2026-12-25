@@ -15,6 +15,10 @@ function measure(kind, task, own) {
   }
   if (kind === "life") return { start: task.baseline_cells, of: (h) => h.cells, say: (n) => `${bytes(n)} cells` };
   if (kind === "rounds") return { start: task.baseline_metres, of: (h) => h.metres, say: km };
+  if (kind === "bestknown") { // drawn as steps down, so a score that grows is turned round
+    const sign = task.goal === "max" ? -1 : 1;
+    return { start: sign * task.baseline, of: (h) => sign * h.score, say: (n) => `${bytes(sign * n)} ${task.unit}s` };
+  }
   return { start: task.baseline_bytes, of: (h) => h.total_bytes, say: (n) => `${bytes(n)} bytes` };
 }
 

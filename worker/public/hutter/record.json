@@ -1,0 +1,37 @@
+{
+  "about": "Hutter Prize records for enwik9, by status, each with its source. Checked by hand against the sources below; worker/record.mjs writes /hutter-prize-record from this file when worker/seed_hutter.mjs runs.",
+  "as_of": "2026-12-25",
+  "sources": {
+    "prize": { "name": "Hutter Prize page", "url": "https://www.hutter1.net/prize/index.htm" },
+    "rules": { "name": "Hutter Prize rules", "url": "https://www.hutter1.net/prize/hrules.htm" },
+    "group-1219": { "name": "Hutter Prize group, 19 December 2026", "url": "https://groups.google.com/g/hutter-prize/c/cgyR49zT6sk" },
+    "group-1204": { "name": "Hutter Prize group, 4 December 2026", "url": "https://groups.google.com/g/hutter-prize/c/Du06DFjdock" },
+    "ltcb": { "name": "Large Text Compression Benchmark", "url": "https://mattmahoney.net/dc/text.html" },
+    "epoch": { "name": "Epoch AI, Hutter Prize series", "url": "https://epoch.ai/data/hutter-prize" },
+    "wikipedia": { "name": "Wikipedia, Hutter Prize", "url": "https://en.wikipedia.org/wiki/Hutter_Prize" }
+  },
+  "awarded": [
+    { "date": "2019-07-04", "authors": "Alexander Rhatushnyak", "program": "phda9v1.8", "bytes": 116673681, "award_eur": null, "note": "Baseline before the prize for enwik9", "source": "prize" },
+    { "date": "2021-05-31", "authors": "Artemiy Margaritov", "program": "starlit", "bytes": 115352938, "award_eur": 9000, "source": "prize" },
+    { "date": "2023-07-16", "authors": "Saurabh Kumar", "program": "fast cmix", "bytes": 114156155, "award_eur": 5187, "source": "prize" },
+    { "date": "2024-02-02", "authors": "Kaido Orav", "program": "fx-cmix", "bytes": 112578322, "award_eur": 6911, "source": "prize" },
+    { "date": "2024-09-03", "authors": "Kaido Orav and Byron Knoll", "program": "fx2-cmix", "bytes": 110793128, "award_eur": 7950, "source": "prize" },
+    { "date": "2026-06-26", "authors": "Ibrahim Marcouch and Kaido Orav", "program": "cmix-lex", "bytes": 109671639, "award_eur": 5050, "source": "prize" },
+    { "date": "2026-07-19", "authors": "David Freelan", "program": "cmix-obias", "bytes": 108521870, "award_eur": 5240, "source": "prize" },
+    { "date": "2026-07-24", "authors": "Vladimir Ivanov", "program": "fx2-cmix-T", "bytes": 100424672, "award_eur": 37300, "source": "prize" }
+  ],
+  "tested": [
+    { "date": "2026-09-14", "authors": "James Byrne", "program": "zmix 1.0", "bytes": 99312424, "other_bytes": 99313750, "other_source": "group-1219", "source": "ltcb" },
+    { "date": "2026-10-05", "authors": "Marcus Wölk", "program": "cmix-neif 1.0", "bytes": 95914051, "source": "ltcb" },
+    { "date": "2026-10-23", "authors": "Vladimir Malinovskii", "program": "cmix-neif-beehive", "bytes": 94705591, "source": "ltcb" },
+    { "date": "2026-10-30", "authors": "Marcus Wölk", "program": "cmix-neif 2.0", "bytes": 93388956, "other_bytes": 93388972, "other_source": "group-1219", "source": "ltcb" },
+    { "date": "2026-12-08", "authors": "Riley Leff", "program": "cmix-neif-brainfreeze 1.0", "bytes": 92377889, "source": "ltcb" }
+  ],
+  "tested_source": "group-1219",
+  "pending": [
+    { "date": "2026-12-12", "authors": "Matteo Lombari", "program": "cmix-ma77e f3b", "bytes": 92310902, "source": "ltcb" },
+    { "date": "2026-12-22", "authors": "Will Thompson", "program": "cmix-harbor 1.0", "bytes": 91706706, "source": "ltcb" }
+  ],
+  "prize_page": { "last_award_bytes": 100424672, "next_claim_below": 99420425, "source": "prize" },
+  "nullcline": { "task": "hutter-weights-1", "baseline_bytes": 3231847, "copies": 2 }
+}

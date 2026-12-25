@@ -1,6 +1,13 @@
 {
  "causes": [
   {
+   "slug": "bestknown",
+   "title": "Beat a number in a public record table",
+   "records": [],
+   "dead_ends": [],
+   "tried": []
+  },
+  {
    "slug": "climate",
    "title": "Pack a century of US temperatures",
    "records": [

@@ -20,7 +20,7 @@ const HUTTER = {
   title: "Hutter Prize: repack the weights",
   summary: "Restore 9,530,220 bytes of transformer weights from an entry to the Hutter Prize exactly, from as few bytes as possible. The weights sit in both the compressor and the archive of that entry, so a byte saved here counts twice there. Independent of the Hutter Prize, whose committee alone decides awards.",
 };
-const ORDER = ["hutter", "climate", "dna", "quantize", "fmm", "life", "rounds"];
+const ORDER = ["hutter", "climate", "dna", "quantize", "fmm", "life", "rounds", "bestknown"];
 const PAGE = { hutter: "/hutter" };
 
 const q = (s) => JSON.stringify(String(s));
@@ -80,6 +80,17 @@ function track(slug, cause, t) {
       baseline: t.baseline_metres,
       text: `${t.bases} bases, at most ${t.max_stops} stops a round, every site once. Sites are positions from open data; a plan is not a real schedule.`,
     };
+  if ("problem" in t && "baseline" in t) {
+    const what = { sorting: ["comparators of a sorting network", "comparators"], covering: ["blocks of a covering design", "blocks"], kissing: ["spheres that touch one sphere", "spheres"] }[t.problem];
+    if (!what) throw new Error(`${slug}/${t.id}: no known problem`);
+    return {
+      metric: what[0],
+      unit: what[1],
+      direction: t.goal === "max" ? "maximize" : "minimize",
+      baseline: t.baseline,
+      text: `Parameters ${t.params.join(", ")}. The baseline is the number in the public table at ${t.source} on ${t.as_of}. Checked exactly, in whole numbers.`,
+    };
+  }
   throw new Error(`${slug}/${t.id}: no known score`);
 }
 
@@ -90,10 +101,10 @@ export function problem() {
   out.push("spec: problem.md/v1");
   out.push("# Written by `node worker/listing.mjs` from causes/*/tasks. Edit that script, not this file.");
   out.push("name: Nullcline");
-  out.push(`tagline: ${q("Open problems split into tasks that a program checks exactly: smaller files, fewer multiplications, fewer cells, shorter rounds.")}`);
+  out.push(`tagline: ${q("Open problems split into tasks that a program checks exactly: smaller files, fewer multiplications, fewer cells, shorter rounds, better numbers than the public record tables.")}`);
   out.push("status: active");
   out.push("domain: other");
-  out.push("tags: [compression, matrix-multiplication, game-of-life, routing, quantization, exact-verification]");
+  out.push("tags: [compression, matrix-multiplication, game-of-life, routing, quantization, sorting-networks, covering-designs, kissing-number, exact-verification]");
   out.push("compute: cpu");
   out.push(`compute_details: ${q("Every task is checked on one CPU core within the seconds and memory its track names. How much you spend searching is up to you.")}`);
   out.push("deadline: rolling");
@@ -110,7 +121,7 @@ export function problem() {
       out.push(`    name: ${q(cause.title)}`);
       out.push(`    metric: ${q(k.metric)}`);
       out.push(`    unit: ${k.unit}`);
-      out.push("    direction: minimize");
+      out.push(`    direction: ${k.direction || "minimize"}`);
       out.push(`    baseline: ${k.baseline}`);
       out.push(`    description: ${q(k.text)}`);
     }
@@ -134,9 +145,9 @@ export function problem() {
   out.push("");
   out.push("# The problem");
   out.push("");
-  out.push("Nullcline hosts several open problems. Each is cut into tasks with one number to lower, and each task has a");
+  out.push("Nullcline hosts several open problems. Each is cut into tasks with one number to improve, and each task has a");
   out.push("verifier that anyone can run: the same input always gives the same verdict. An entry counts when the judge's run");
-  out.push("of that verifier accepts it and its number is lower than the best one so far.");
+  out.push("of that verifier accepts it and its number is better than the best one so far.");
   out.push("");
   out.push("The baselines above are the numbers each task was published with. The best accepted entries are on the pages below.");
   out.push("");
@@ -166,7 +177,7 @@ export function problem() {
 }
 
 function submission(slug, e, task) {
-  const value = e.total_bytes ?? e.metres ?? e.cells ?? (task.baseline_additions != null ? e.additions : e.rank);
+  const value = e.total_bytes ?? e.metres ?? e.cells ?? e.score ?? (task.baseline_additions != null ? e.additions : e.rank);
   if (value == null) return null;
   const date = new Date(e.judged_at * 1000).toISOString().slice(0, 10);
   const page = `${SITE}/entry/${e.entry_id}`;

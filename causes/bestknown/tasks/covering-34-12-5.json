@@ -1,0 +1,9 @@
+{
+  "id": "covering-34-12-5",
+  "problem": "covering",
+  "params": [34, 12, 5],
+  "goal": "min",
+  "baseline": 806,
+  "source": "https://www.coveringrepository.com/systems.aspx?li=2",
+  "as_of": "2026-12-25"
+}

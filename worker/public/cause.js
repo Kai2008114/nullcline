@@ -84,6 +84,14 @@ const ROWS = {
       e.status === "verified" ? el("a", { href: `/entry/${e.entry_id}` }, km(e.metres)) : ""],
     gain: (main) => [`${km(main.reduce((n, t) => n + t.baseline_metres - t.best_metres, 0))} km`, "against the starting plans"],
   },
+  bestknown: {
+    task: (t) => [t.id, t.baseline,
+      t.best_entry_id ? el("a", { href: `/entry/${t.best_entry_id}` }, bytes(t.best_score)) : t.best_score, t.pending],
+    board: (r) => [`@${r.handle}`, r.verified_entries + r.warmups, r.saved_score],
+    entry: (e) => [when(e.judged_at), who(e), e.task_id, result(e, "Valid, but no better than the best"),
+      e.status === "verified" ? el("a", { href: `/entry/${e.entry_id}` }, `${bytes(e.score)} ${e.unit}s`) : ""],
+    gain: (main) => [`${bytes(main.filter(improved).length)} of ${bytes(main.length)}`, "past the number in their table"],
+  },
 }[kind];
 
 function drawTotals({ tasks, leaderboard }) {

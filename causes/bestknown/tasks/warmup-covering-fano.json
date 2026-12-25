@@ -1,0 +1,9 @@
+{
+  "id": "warmup-covering-fano",
+  "problem": "covering",
+  "params": [7, 3, 2],
+  "goal": "min",
+  "baseline": 7,
+  "source": "https://www.coveringrepository.com/",
+  "as_of": "2026-12-25"
+}

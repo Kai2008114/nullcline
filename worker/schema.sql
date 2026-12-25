@@ -293,6 +293,24 @@ CREATE TABLE IF NOT EXISTS rounds_results (
   longest      INTEGER NOT NULL   -- metres of the longest round
 );
 
+-- Records that other people's tables keep (causes/bestknown). As for schemes, the entry itself is a
+-- row of hutter_entries. `sign` is 1 where a smaller score wins and -1 where a larger one does.
+CREATE TABLE IF NOT EXISTS bestknown_tasks (
+  task_id  TEXT PRIMARY KEY REFERENCES hutter_tasks (id),
+  baseline INTEGER NOT NULL,  -- the number in the table when the task was written
+  sign     INTEGER NOT NULL CHECK (sign IN (1, -1)),
+  unit     TEXT NOT NULL      -- what the score counts: comparator, block or point
+);
+
+-- What the judge measured, for valid answers only.
+CREATE TABLE IF NOT EXISTS bestknown_results (
+  entry_id    INTEGER PRIMARY KEY REFERENCES hutter_entries (id),
+  score       INTEGER NOT NULL,
+  best_score  INTEGER NOT NULL,  -- what it had to beat when it was judged
+  saved_score INTEGER NOT NULL,  -- credit: how far past best_score. Never add it to credit_bytes
+  sign        INTEGER NOT NULL
+);
+
 -- When the judge last asked for work, so the page can say if it has stopped.
 CREATE TABLE IF NOT EXISTS hutter_judge (
   id           INTEGER PRIMARY KEY CHECK (id = 1),
