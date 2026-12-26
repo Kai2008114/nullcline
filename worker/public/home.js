@@ -43,6 +43,7 @@ function drawStatus() {
 
 // Accepted entries of every cause, newest first, with at most three warm-ups among them.
 const feeds = new Map(); // slug -> rows
+const titleOf = (slug) => document.querySelector(`#causes h2 a[href="/${slug}"]`).textContent;
 const shown = new Set(); // rows already in the list, which do not slide in again
 const ROWS = 6, WARMUPS = 3;
 function feed(slug, { entries, warmups = [] }) { // a copy from before the last deploy may lack them
@@ -52,7 +53,7 @@ function feed(slug, { entries, warmups = [] }) { // a copy from before the last 
     ...warmups.map((w) => ({ ...w, warmup: true, key: `${w.task_id} ${w.handle} ${w.judged_at}`,
       link: slug === "hutter" ? "/hutter#warmups" : `/${slug}#tasks`,
       said: w.first ? "first to solve it" : w.holds ? "best so far" : "solved" })),
-  ]);
+  ].map((e) => ({ ...e, slug })));
 }
 const km = (metres) => `${(metres / 1000).toLocaleString("en-US", { maximumFractionDigits: 1 })} km`;
 function saving(e) {
@@ -74,22 +75,21 @@ function drawActivity(complete) {
     shown.add(e.key);
     return known ? "" : "arrives";
   };
-  $("activity").replaceChildren(...(recent.length ? recent.map((e) => el("li", { className: arrives(e) }, when(e.judged_at),
-    el("a", { href: `/u/@${e.handle}`, textContent: `@${e.handle}` }),
-    el("a", { href: e.link, textContent: e.task_id }), el("span", { textContent: e.said })))
+  // What was gained comes first, then the cause as its card names it.
+  $("activity").replaceChildren(...(recent.length ? recent.map((e) => el("li", { className: arrives(e) },
+    el("a", { className: "gain", href: e.link, textContent: e.said }), el("span", { textContent: `${titleOf(e.slug)}${e.warmup ? ", warm-up" : ""}` }),
+    el("a", { href: `/u/@${e.handle}`, textContent: `@${e.handle}` }), when(e.judged_at)))
     : [el("li", { className: "soft", textContent: feeds.size ? "No entry has been accepted yet." : "Entries could not be loaded. The page tries again every minute." })]));
 }
 
-// Who is checked in, for any cause. While nobody is, the accounts of the latest accepted entries, which are
-// known only once every cause has loaded.
-async function drawNow(loading, complete) {
+// Who is checked in, for any cause. The box is hidden while nobody is.
+async function drawNow(loading) {
   try {
-    const rows = await loading, since = now() - 14 * 86400;
-    if (!rows.length && !complete) return;
-    showNow($("now"), rows, { cause: true, link: "#causes", recent: [...feeds.values()].flat().filter((e) => e.judged_at > since)
-      .sort((a, b) => b.judged_at - a.judged_at).map((e) => ({ ...e, at: e.judged_at })) });
+    const rows = await loading;
+    if (rows.length) showNow($("now"), rows, { cause: true });
+    $("working").hidden = !rows.length;
   } catch {
-    $("now").replaceChildren(el("li", { className: "soft", textContent: "Who is here could not be loaded. The page tries again every minute." }));
+    // The box stays as it was, and the next minute tries again.
   }
 }
 
@@ -218,11 +218,10 @@ everyMinute(async () => {
   // Each part is drawn as it arrives, so that one slow file does not hold up the rest.
   await Promise.all([
     Promise.all([loadHutter(site), loadSummary()]).then(drawStatus),
-    drawNow(here, false),
+    drawNow(here),
     ...[...document.querySelectorAll("[data-to-beat]")].map(loadCause),
   ]);
   drawActivity(true);
-  await drawNow(here, true);
 });
 
 // Task tables on other pages link to /#labels: open the explanation they point at.

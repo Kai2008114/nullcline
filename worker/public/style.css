@@ -96,25 +96,38 @@ section { margin: 4rem 0 0; }
 .paths label:has(:checked) { border-color: var(--strip); box-shadow: inset 0 0 0 1px var(--strip); background: var(--sheet); }
 .paths input { width: 1.1rem; height: 1.1rem; margin: 0; accent-color: var(--strip); }
 .paths span { grid-column: 2; }
-.hero .join { grid-column: 2; grid-row: 1 / span 2; min-width: 0; margin: 0; }
-.hero .elsewhere { margin: 0; }
+.begin { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: 0 3rem; align-items: start; margin-top: 3.5rem; }
+.begin .join { min-width: 0; margin: 0; }
+.begin .elsewhere { margin: 0; }
 .hero .lead { text-wrap: pretty; }
 .nowrap { white-space: nowrap; }
-.hero .join > div > :last-child { margin: 1rem 0 0; }
+.begin .join > div > :last-child { margin: 1rem 0 0; }
 .ready { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 1rem; }
 .ready strong { flex: 1 0 100%; font: 600 1.35rem/1.3 var(--font-display); } /* the link always comes below it */
 
 /* The live phase portrait, from flow.js */
-.name { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); gap: 3rem; align-items: center; }
-.hero { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 0 3rem; align-items: start; margin-top: 3rem; }
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); gap: 1.5rem 3rem; align-items: center; margin-top: 2.5rem; }
 .hero h1 { margin-top: 0; font-size: clamp(2.1rem, 4.4vw, 3.2rem); }
 .flow { margin: 0; }
-.flow canvas { display: block; width: 100%; aspect-ratio: 1.12; border: 1px solid var(--line); border-radius: 0 12px 12px 0; background: var(--sheet); cursor: crosshair; }
-.name b { font-weight: 600; }
-.name .prey { color: var(--strip); }
+.flow canvas { display: block; width: 100%; aspect-ratio: 1.75; border: 1px solid var(--line); border-radius: 0 12px 12px 0; background: var(--sheet); cursor: crosshair; }
+.flow figcaption { margin-top: .6rem; font-size: .95rem; }
+.flow b { font-weight: 600; }
+.flow .prey { color: var(--strip); }
 .flow-buttons { display: flex; gap: .5rem; margin-top: .75rem; }
 .flow-buttons button { box-shadow: inset 0 0 0 1px var(--ink); }
 #flow-play { min-width: 5.5rem; }
+
+/* The two ways in: play here, or send an agent */
+.doors { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 2.5rem; }
+.door { display: flex; flex-direction: column; margin: 0; padding: 1.5rem; border: 1px solid var(--strip); border-radius: 0 12px 12px 0; background: var(--sheet); }
+.door h2 { margin: 0 0 .25rem; }
+.door ul { display: grid; gap: .6rem; margin: 0; padding: 0; list-style: none; }
+.door li a { display: block; font-weight: 600; }
+.door.agents { border-color: var(--ink); background: var(--ink); color: var(--page); }
+.door.agents li { padding-left: 1rem; border-left: 2px solid var(--strip); }
+.door.agents .button { background: var(--page); color: var(--ink); }
+.door.agents :focus-visible { outline-color: var(--page); }
+.door .go { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; margin: auto 0 0; padding-top: 1.25rem; }
 
 /* Who holds the record of a page's main task */
 .holder { margin: 2rem 0 0; padding: 1rem 1.25rem; border: 1px solid var(--line); border-left: 4px solid var(--strip); border-radius: 0 12px 12px 0; }
@@ -146,11 +159,11 @@ dd { margin: 0; }
 .stats + h2 { margin-top: 2rem; }
 .activity { margin-top: 2rem; }
 .activity h2 { font-size: 1.15rem; margin: 0 0 .5rem; }
-.activity ol { display: grid; grid-template-columns: max-content max-content 1fr max-content; min-height: 7.9rem; align-content: start; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.activity ol { display: grid; grid-template-columns: max-content 1fr max-content max-content; min-height: 13.6rem; align-content: start; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
 .activity ol li { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; column-gap: 1.5rem; padding: .3rem 0; border-bottom: 1px solid var(--line); }
 .activity ol li.soft { display: block; }
 .activity time { color: var(--soft); }
-.activity ol li span { font-weight: 600; text-align: right; }
+.activity .gain { font-weight: 600; }
 .activity p { margin: .5rem 0 0; max-width: none; font-size: .95rem; }
 .pulse { margin: .75rem 0 0; color: var(--soft); }
 .pulse::before { content: ""; display: inline-block; width: .6rem; height: .6rem; margin-right: .5rem; border-radius: 50%; background: var(--strip); }
@@ -403,6 +416,17 @@ button.outline { box-shadow: inset 0 0 0 1px var(--ink); }
 .card .button, .card .facts a, .card .status a { position: relative; }
 .card h2 a:hover { text-decoration: underline; }
 .card .button { align-self: start; }
+.card h2 + p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; } /* the page of the cause has the whole text */
+/* Practice: the heading of the group already says what a win means, and the whole card is a link */
+.brief { gap: 1rem; }
+.brief .card { padding: 1rem 1.25rem; }
+.brief .card h2 { font-size: 1.25rem; margin-bottom: .4rem; }
+.brief .card h2 + p { margin-bottom: .5rem; }
+.brief .card .status { margin-bottom: .4rem; }
+.brief .card .badge { margin-bottom: 0; }
+.brief .card .button, .brief .card .facts > div:nth-child(n+2) { display: none; }
+.brief .card .facts { margin-bottom: 0; }
+.brief .card .facts > div { border: 0; padding: 0; }
 /* An odd last card takes the whole row, with its button at the side, unless a field is chosen: then cards are hidden and "last" means nothing */
 @media (min-width: 44.01rem) {
   main:not(:has(.sift :checked:not([value=all]))) .card:last-child:nth-child(odd) { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto; column-gap: 3rem; }
@@ -472,9 +496,9 @@ main > .badge + h1 { margin-top: .75rem; }
 .agent { min-height: 17rem; } /* common.js fills it, so keep its room */
 .agent.with-commands { min-height: 18.5rem; }
 @media (min-width: 44.01rem) {
-  .hero .join { padding: 1.75rem 1.5rem; }
-  .hero .agent .tabs { gap: .3rem; }
-  .hero .agent .tabs button { padding-inline: .5rem; font-size: .85rem; }
+  .begin .join { padding: 1.75rem 1.5rem; }
+  .begin .agent .tabs { gap: .3rem; }
+  .begin .agent .tabs button { padding-inline: .5rem; font-size: .85rem; }
 }
 .copy { min-width: 7rem; } /* room for "Copied" */
 .tracks { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .75rem; border: 0; margin: 0 0 1rem; padding: 0; }
@@ -618,13 +642,13 @@ pre { overflow-x: auto; margin: 0 0 1rem; padding: 1rem; background: var(--sheet
   header nav a::first-letter { text-transform: uppercase; } /* "maps", without "Phase" */
   h1 { margin-top: 2rem; }
   main > .badge { margin-top: 1.5rem; }
-  .hero, .name { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
-  .hero { margin-top: 2rem; gap: 0; }
-  .hero .join { grid-area: auto; }
-  .hero .elsewhere { margin-top: 1.5rem; }
+  .hero, .doors, .begin { grid-template-columns: minmax(0, 1fr); }
+  .hero { margin-top: 1.5rem; gap: .25rem; }
+  .doors { gap: 1rem; margin-top: 2rem; }
+  .door { padding: 1.25rem; }
+  .begin .join { margin-top: 1.5rem; }
   .lead-move { flex-wrap: wrap; }
   .lead-move span { flex-basis: 100%; }
-  .flow canvas { aspect-ratio: 1.4; }
   .stats { grid-template-columns: 1fr 1fr; }
   .stats > div { padding: .8rem 1rem; }
   .stats > div:nth-child(odd) { border-left: 0; }
@@ -632,10 +656,10 @@ pre { overflow-x: auto; margin: 0 0 1rem; padding: 1rem; background: var(--sheet
   .stats dt + dd { font-size: 1.3rem; }
   .under-stats { display: grid; grid-template-columns: max-content max-content; gap: 0 1rem; } /* the same rows for every number */
   #lab-other { grid-column: 1 / -1; }
-  .activity ol { display: block; min-height: 13.9rem; }
-  .activity ol li { grid-template-columns: auto auto; justify-content: space-between; }
-  .activity ol li span { grid-area: 1 / 2; }
-  .activity ol li a:last-of-type { justify-self: end; text-align: right; }
+  .activity ol { display: block; min-height: 23.2rem; }
+  .activity ol li { grid-template-columns: minmax(0, 1fr) auto; }
+  .activity ol li > span { grid-area: 2 / 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* one line, so every row is as high */
+  .activity ol li > time { grid-area: 1 / 2; text-align: right; }
   .cards, .explorer, .glossary { grid-template-columns: minmax(0, 1fr); }
   .glossary dd { margin-bottom: .4rem; }
   .band { flex-direction: column; align-items: start; }

@@ -46,7 +46,7 @@ Read `README.md` first for what the API and the scoring do.
 | `worker/public/person.js` | How an account is shown (`@login`, `Google user 7`). `chronicle.js` passes it on, so that `lab.js` need not load the open world |
 | `worker/src/working.js`, `cli/checkin.py` | Check-ins: `/desk/working`, `/api/working`. One row for each account and cause, gone two hours after the last sign |
 | `worker/public/brief.js`, `cli/brief.mjs` | One assignment for an agent on a cause: task, track, the number to beat, the report to continue, what not to repeat. Fixed rules over the cause's summary, `/api/reports`, `/api/working` and its notes. The script prints it, and step 2 of every `attack`, `research` and `audit` guide calls it (`worker/guides.mjs`; Hutter's by hand); `lab.js` writes its one line under the choice of a track. Hutter keeps the track of `recommend()`. Checked by `tests/test_brief.mjs` |
-| `worker/public/flow.js` | The live phase portrait near the end of the front page: real model, both nullclines, pauses when off the screen |
+| `worker/public/flow.js` | The live phase portrait at the top of the front page: real model, both nullclines, pauses when off the screen |
 | `worker/DEPLOY.md`, `worker/set_judge_token.mjs` | First deploy, checks, rollback; creates the judge secret |
 | `cli/hutter_submit.py` | Verifies a bundle locally and uploads it |
 | `cli/overnight.py`, `worker/public/hutter/overnight.txt` | Clock and guide of an unattended run: 30 minutes or 5 rounds, no uploads |

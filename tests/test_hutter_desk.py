@@ -2002,11 +2002,16 @@ class Site(unittest.TestCase):
         hosted = re.findall(r'data-to-beat="([\w-]+)"', html)
         self.assertGreater(len(hosted), 0)
         self.assertEqual(re.findall(r'data-state="([\w-]+)"', html), hosted)
-        # front/home.js reads the name of a cause from its card, and fills the box of the open ends.
+        # home.js reads the name of a cause from its card.
         cards = html[html.index('id="causes"'):]
         for slug in ["hutter", *hosted]:
             self.assertRegex(cards, r'<h2><a href="/%s">[^<]+</a></h2>' % slug)
-        self.assertIn('<div class="front" id="front">', html)
+        # Both ways in lead somewhere: to pages that need no account, and to the card with the command.
+        self.assertLess(html.index('id="flow"'), html.index('id="play"'))
+        for link in ("/world", "/old-blue", "/life#ship", "#start"):
+            self.assertIn('href="%s"' % link, html[html.index('id="play"'):html.index('id="start"')])
+        with open(os.path.join(public, "life.html"), encoding="utf-8") as f:
+            self.assertIn('id="ship"', f.read())
 
     def test_cause_pages_have_every_element_their_script_fills(self):
         public = os.path.dirname(self.PUBLIC)
