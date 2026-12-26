@@ -212,7 +212,7 @@ export function agentCard(box, commands) {
   const panelId = `${box.id}-panel`; // the front page has two of these cards
   const all = commands ? [["Terminal", "Run these in a terminal.", () => commands, "your terminal"], ...AGENTS] : AGENTS;
   const chat = box.dataset.chat ?? "A plain chat window will not work.";
-  let guide = box.dataset.guide, agent = all[0], ready = false;
+  let guide = box.dataset.guide, more = "", agent = all[0], ready = false;
   const list = el("div", { className: "tabs" }, ...all.map(([name]) => {
     const tab = el("button", { type: "button", textContent: name });
     tab.setAttribute("role", "tab");
@@ -231,21 +231,23 @@ export function agentCard(box, commands) {
 
   const reset = copies(copy, code, note, () => `Copied. Paste it into ${agent[3]}.`);
   const draw = () => {
-    const [before, after] = agent[2](`Read ${guide} and follow it.`).split(guide);
+    const [before, after] = agent[2](`Read ${guide} and follow it.${more}`).split(guide);
     where.textContent = agent[1] + (AGENTS.includes(agent) ? ` ${chat}` : "");
     // The text of the link is the address itself, so the whole line can still be copied.
     code.replaceChildren(before, ...(after === undefined ? [] : [el("a", { href: new URL(guide).pathname, textContent: guide }), after]));
     reset();
   };
   box.replaceChildren(list, panel, note);
-  tabs(list, (name) => {
+  tabs(list, (name, tab) => {
+    list.scrollLeft = tab.offsetLeft - list.offsetLeft - 40; // where the row is wider than the card
     agent = all.find((a) => a[0] === name);
     if (ready) keepAgent(name);
     draw();
   })(lastAgent()); // an unknown name selects the first tab
   ready = true;
   return {
-    setGuide(url) { guide = url; draw(); },
+    // `extra` is one more sentence for the agent. It goes into a command line, so it never holds the words of a stranger.
+    setGuide(url, extra = "") { [guide, more] = [url, extra && ` ${extra}`]; draw(); },
     // With a reason the card cannot be copied; without one it can.
     close(reason = "") { copy.disabled = Boolean(reason); reset(); note.textContent = reason; },
   };
@@ -305,4 +307,22 @@ function askFeedback() {
   });
   document.body.append(feedbackTab);
 }
-if (document.querySelector("footer")) askFeedback();
+// The three newest headlines of Hindcast's news page, which also carries what is new here. Without the feed the footer stays as it is.
+const HC_NEWS = "https://hindcast.taiwancapex.com/news/feed.json";
+export function newsLine(feed, origin = "https://hindcast.taiwancapex.com/news/") {
+  const items = (feed?.items ?? []).filter((item) => item?.title && String(item.url).startsWith(origin)).slice(0, 3);
+  if (!items.length) return null;
+  const line = el("p", { className: "hc-news" }, el("a", { href: origin, textContent: "News" }), ": ");
+  items.forEach((item, i) => line.append(i ? " · " : "", el("a", { href: item.url, textContent: item.title })));
+  return line;
+}
+async function showNews(footer) {
+  try {
+    const line = newsLine(await (await fetch(HC_NEWS, { credentials: "omit" })).json());
+    if (line) (feedbackBox.isConnected ? feedbackBox : footer.lastElementChild).before(line);
+  } catch { /* the footer already links to Hindcast */ }
+}
+if (document.querySelector("footer")) {
+  askFeedback();
+  showNews(document.querySelector("footer"));
+}

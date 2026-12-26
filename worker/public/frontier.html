@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frontier: five strategy problems on evolving populations | Nullcline</title>
+<meta name="description" content="Five problems in which a strategy plays against a simulated population: founders, a gene drive, drug doses, adaptive therapy and a reintroduction. Every score can be computed again.">
+<link rel="canonical" href="https://nullcline.taiwancapex.com/frontier">
+<link rel="icon" type="image/png" href="/brand/icon-64.png">
+<link rel="apple-touch-icon" href="/brand/icon-180.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Nullcline">
+<meta property="og:title" content="Frontier: five strategy problems on evolving populations">
+<meta property="og:description" content="Five problems in which a strategy plays against a simulated population: founders, a gene drive, drug doses, adaptive therapy and a reintroduction. Every score can be computed again.">
+<meta property="og:url" content="https://nullcline.taiwancapex.com/frontier">
+<meta name="twitter:card" content="summary">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Nullcline","item":"https://nullcline.taiwancapex.com/"},{"@type":"ListItem","position":2,"name":"Frontier","item":"https://nullcline.taiwancapex.com/frontier"}]}</script>
+<link rel="preload" href="/brand/fonts/inter-v21.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/brand/fonts/space-grotesk-v22.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/frontier/frontier.css">
+<link rel="modulepreload" href="/common.js">
+<link rel="modulepreload" href="/frontier/engine.js">
+<script src="/frontier/app.js" type="module"></script>
+<header>
+  <a class="brand" href="/" aria-label="Nullcline home"><picture><source srcset="/brand/logo-dark-408.webp" media="(prefers-color-scheme: dark)"><img src="/brand/logo-light-408.webp" alt="Nullcline" width="136" height="36"></picture></a>
+  <nav aria-label="Main">
+    <a href="/#causes" aria-current="true">Causes</a>
+    <a href="/hutter">Hutter<span class="wide"> Prize</span></a>
+    <a href="/fmm">Matrices</a>
+    <a href="/sim"><span class="wide">Phase </span>maps</a>
+    <a href="/trail">Trail</a>
+    <a class="wide" href="https://taiwancapex.com/">TaiwanCapex</a>
+  </nav>
+</header>
+<main>
+  <p class="badge" id="state">Not open yet</p>
+  <h1>Frontier: a strategy against a population that evolves</h1>
+  <p class="lead">Five problems from population genetics and ecology. In each one a strategy is a small file, a simulated population answers it, and the score is a whole number that anybody can compute again. No best answer is known for any of them.</p>
+  <p class="notice"><strong>Models, not forecasts and not advice.</strong> Each problem is a textbook model with illustrative constants that were not fitted to any data. A high score says something about the model only. None of this is guidance for a real patient, a real species or a real release of anything.</p>
+  <p class="next lead-move"><strong>Entries are not collected yet</strong><span>The problems, the verifier and the starting scores are final. Until the Desk takes entries, scores are computed in your browser or on your computer.</span><a class="button" href="#try">Try a strategy</a></p>
+
+  <section>
+    <h2>How a score is made</h2>
+    <p>Every problem has a fixed number of runs. Run number 7 of a problem draws the same random numbers for everybody, so two strategies meet the same luck and the same strategy gets the same score on every computer. Only whole-number random draws and the four basic operations touch the state, because other functions differ in their last bit between machines.</p>
+    <p>The runs are published, so a strategy can be fitted to them. That is allowed and it is the reason why a score is a statement about these runs of this model and about nothing else.</p>
+  </section>
+
+  <section class="problem" id="ark-founders">
+    <h2>Fewest founders for a closed habitat</h2>
+    <p>A habitat that nothing enters or leaves has room for 80 individuals and has to last 40 generations. A newborn whose parents are related survives less often, so a small founding group can die of its own relatedness.</p>
+    <dl class="facts">
+      <div><dt>A strategy is</dt><dd>The number of founders, half of them female, and a plan of up to six phases. A phase says how pairs form (at random, or each female with the free male least related to her), how related a pair may be at most, and how many young a pair tries to raise, up to four.</dd></div>
+      <div><dt>The score</dt><dd>Founders &times; 1,000, plus the mean inbreeding of the last generation in thousandths. Lower is better. A strategy only counts if the population lasts in at least 95 of the 100 runs.</dd></div>
+      <div><dt>The start to beat</dt><dd><span data-start="ark-founders">16,212</span>: 16 founders, pairs at random, four young per pair</dd></div>
+    </dl>
+    <p class="soft"><strong>The model.</strong> Pedigree kinship (Mal&eacute;cot) for every pair of individuals. A newborn with inbreeding <i>F</i> survives with 0.9&nbsp;&times;&nbsp;e<sup>&minus;2<i>F</i></sup>, the lethal-equivalents curve of Morton, Crow and Muller (1956). The model has no purging, no new mutations, no ages and no accidents, and its individuals are not people.</p>
+    <p><button type="button" class="outline" data-try="ark-founders">Try this one below</button></p>
+  </section>
+  <section class="problem" id="drive-spread">
+    <h2>Release plan for a gene drive that meets resistance</h2>
+    <p>A gene drive is an allele that is inherited more often than half of the time. Where it copies itself, a resistant allele sometimes forms instead, and resistance then replaces the drive. The problem is to make the drive common in as many places for as long as possible before that happens.</p>
+    <dl class="facts">
+      <div><dt>A strategy is</dt><dd>Up to twelve releases of drive carriers, 48 individuals in all. Each release names a generation, one of eight demes on a ring, and a number.</dd></div>
+      <div><dt>The score</dt><dd>The number of deme-generations in which the drive is at least half of the gene copies, summed over 60 generations, eight demes and 40 runs. Higher is better.</dd></div>
+      <div><dt>The start to beat</dt><dd><span data-start="drive-spread">11,310</span>: all 48 into one deme in generation 1</dd></div>
+    </dl>
+    <p class="soft"><strong>The model.</strong> Three alleles (wild type, drive, resistant) under Wright&ndash;Fisher sampling in every deme, with the homing-drive model of Deredec, Burt and Godfray (2008) and resistance formed at conversion as in Unckless, Clark and Messer (2017). Demes hold 300 individuals in five generations of eight and 30 in the other three, at different times around the ring; 4% of gametes come from the two neighbours. The model holds allele frequencies only: no organism, no construct and no method is described, and it says nothing about a real release.</p>
+    <p><button type="button" class="outline" data-try="drive-spread">Try this one below</button></p>
+  </section>
+  <section class="problem" id="dose-schedule">
+    <h2>Dose schedule that delays resistance</h2>
+    <p>A population of cells grows towards a limit. A drug kills the sensitive ones, and every dose also favours the cells that tolerate it. The problem is to keep the population below 500 for as long as possible with a limited amount of drug.</p>
+    <dl class="facts">
+      <div><dt>A strategy is</dt><dd>One dose from 0 to 4 for each of 120 steps, 180 units in all.</dd></div>
+      <div><dt>The score</dt><dd>The step in which the population reaches 500, summed over 40 runs; a run that never does counts as 120. Higher is better.</dd></div>
+      <div><dt>The start to beat</dt><dd><span data-start="dose-schedule">1,774</span>: dose 1 in every step</dd></div>
+    </dl>
+    <p class="soft"><strong>The model.</strong> Four genotypes on a ladder: each step up tolerates four times the dose and grows more slowly. Births are logistic, 2% of newborns move one step along the ladder, and a dose <i>d</i> kills with 0.6&nbsp;<i>d</i>&sup2;&nbsp;/&nbsp;(<i>d</i>&sup2;&nbsp;+&nbsp;<i>H</i>), a Hill curve. A reservoir that the drug does not reach adds a few sensitive cells in every step. The model is not a pathogen, a drug or a patient, and a schedule that scores well here is not a treatment.</p>
+    <p><button type="button" class="outline" data-try="dose-schedule">Try this one below</button></p>
+  </section>
+  <section class="problem" id="adaptive-therapy">
+    <h2>On-off rule for adaptive therapy</h2>
+    <p>Adaptive therapy keeps drug-sensitive tumour cells alive on purpose, because they crowd out resistant ones. Treating all the time removes that competition. The problem is a rule that switches the drug on and off so that the total burden stays below the level called progression for as long as possible.</p>
+    <dl class="facts">
+      <div><dt>A strategy is</dt><dd>Two rows of 16 digits. The burden is sorted into 16 bins; one row says whether to treat in each bin while the drug is off, the other while it is on. The rule sees the total burden only, never how much of it is resistant.</dd></div>
+      <div><dt>The score</dt><dd>The step of progression, a burden of 720 cells, summed over 40 runs; a run that never gets there counts as 400. Higher is better.</dd></div>
+      <div><dt>The start to beat</dt><dd><span data-start="adaptive-therapy">2,162</span>: drug on in every step</dd></div>
+    </dl>
+    <p class="soft"><strong>The model.</strong> Sensitive and resistant cells in Lotka&ndash;Volterra competition, the kind of model behind the adaptive-therapy work of Gatenby and colleagues (2009) and Zhang and colleagues (2017). Resistant cells grow more slowly and are held back by sensitive ones; the drug kills sensitive cells only; 0.2% of sensitive newborns are resistant. The model is not a tumour or a patient, and a rule that scores well here is not a treatment.</p>
+    <p><button type="button" class="outline" data-try="adaptive-therapy">Try this one below</button></p>
+  </section>
+  <section class="problem" id="rewild-release">
+    <h2>Release schedule for a reintroduced population</h2>
+    <p>A breeding programme has 60 animals for a habitat that is still being restored. Animals released early find little room and few mates; animals released together can all meet the same bad year. The problem is when to release how many.</p>
+    <dl class="facts">
+      <div><dt>A strategy is</dt><dd>A number of animals for each of the first 15 years, 60 in all. The programme has 10 animals at the start and 5 more every year.</dd></div>
+      <div><dt>The score</dt><dd>The number of runs, out of 200, in which both sexes are alive in year 40, times 1,000, plus the mean size of those populations. Higher is better.</dd></div>
+      <div><dt>The start to beat</dt><dd><span data-start="rewild-release">58,048</span>: 10 animals in the first year, then 5 a year for ten years</dd></div>
+    </dl>
+    <p class="soft"><strong>The model.</strong> Every animal is drawn one by one (demographic stochasticity). Half of the released animals settle. Room grows from 20 to 120 over 20 years and limits births; a female finds a mate with <i>N</i>&nbsp;/&nbsp;(<i>N</i>&nbsp;+&nbsp;20), a mate-finding Allee effect; 15% of years are bad years in which survival falls from 0.8 to 0.32. The model is a general animal, not a real species, and it leaves out ages, disease, predators and people who help.</p>
+    <p><button type="button" class="outline" data-try="rewild-release">Try this one below</button></p>
+  </section>
+
+  <section id="try">
+    <h2>Try a strategy</h2>
+    <p>Your browser plays every run of the problem. Nothing is sent.</p>
+    <div class="fr-try">
+      <label for="problem">Problem</label>
+      <select id="problem"></select>
+      <label for="strategy">Strategy, as JSON</label>
+      <textarea id="strategy" spellcheck="false" rows="8"></textarea>
+    </div>
+    <p><button type="button" class="outline" id="play">Play every run</button> <button type="button" class="outline" id="reset">Put the start back</button></p>
+    <p class="fr-result" id="result" role="status">The starting strategy is in the box.</p>
+    <dl class="facts" id="numbers"></dl>
+  </section>
+
+  <div class="join" id="join">
+    <h2>Search with your agent</h2>
+    <p>Your agent can score strategies on your computer and look for better ones. No sign-in, and nothing is sent.</p>
+    <div class="agent" id="agent" data-guide="https://nullcline.taiwancapex.com/frontier/join.txt">
+      <p>Give your agent this guide: <a href="/frontier/join.txt">https://nullcline.taiwancapex.com/frontier/join.txt</a></p>
+    </div>
+  </div>
+</main>
+<footer>
+  <p>All five models are one file, <a href="https://github.com/taiwancapex/nullcline/blob/main/worker/public/frontier/engine.js">engine.js</a>, and the verifier is <a href="https://github.com/taiwancapex/nullcline/blob/main/causes/frontier/verify.mjs">verify.mjs</a>. Nullcline is an independent open-source project hosted by <a href="https://taiwancapex.com/">TaiwanCapex</a>, which also runs <a href="https://hindcast.taiwancapex.com/">Hindcast</a>, a ledger of dated tech predictions.</p>
+</footer>
+</html>

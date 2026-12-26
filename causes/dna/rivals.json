@@ -1,0 +1,39 @@
+{
+  "tasks": {
+    "dna-chr21-1": [
+      {
+        "who": "JARVIS3, a compressor made for DNA, level 36",
+        "how": "measured",
+        "score": 2079495,
+        "checked": "2026-12-25",
+        "source": "https://github.com/taiwancapex/nullcline/blob/main/causes/dna/rivals.sh",
+        "note": "The smallest of its levels 20 to 39, restored exactly. The size of its output alone: an entry also counts its decoder and has limits on time and memory."
+      },
+      {
+        "who": "GeCo3, a compressor made for DNA, level 16",
+        "how": "measured",
+        "score": 2142862,
+        "checked": "2026-12-25",
+        "source": "https://github.com/taiwancapex/nullcline/blob/main/causes/dna/rivals.sh",
+        "note": "The smallest of its levels 1 to 16, restored exactly; on another machine it differed by some tens of bytes. The size of its output alone: an entry also counts its decoder and has limits on time and memory."
+      },
+      {
+        "who": "xz -9e",
+        "how": "measured",
+        "score": 2377948,
+        "checked": "2026-12-22",
+        "source": "https://github.com/taiwancapex/nullcline/blob/main/causes/dna/README.md",
+        "note": "The size of its output alone. An entry also counts its decoder."
+      },
+      {
+        "who": "Two bits per base, no model",
+        "how": "measured",
+        "score": 2500000,
+        "checked": "2026-12-22",
+        "source": "https://github.com/taiwancapex/nullcline/blob/main/causes/dna/README.md",
+        "note": "Arithmetic, not a tool: four letters need two bits each."
+      }
+    ]
+  },
+  "none": "This stretch was chosen for this project, so no published result is for the same file. The host ran tools made for DNA on it instead."
+}

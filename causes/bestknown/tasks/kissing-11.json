@@ -1,0 +1,9 @@
+{
+  "id": "kissing-11",
+  "problem": "kissing",
+  "params": [11],
+  "goal": "max",
+  "baseline": 604,
+  "source": "https://cohn.mit.edu/kissing-numbers/",
+  "as_of": "2026-12-25"
+}

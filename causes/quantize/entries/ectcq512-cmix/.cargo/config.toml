@@ -1,0 +1,6 @@
+[target.wasm32-unknown-unknown]
+rustflags = [
+  "-C", "target-feature=+bulk-memory,+nontrapping-fptoint,+sign-ext",
+  "-C", "link-arg=--initial-memory=16777216",
+  "-C", "link-arg=--max-memory=33554432",
+]

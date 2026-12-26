@@ -10,6 +10,7 @@ import { speed } from "../public/life/engine.js";
 import { ROUNDS_MIN_GAIN } from "./rounds.js";
 import notes, { attempts, hosts } from "./notes.js";
 import { reportWithLinks, reportsBy, reportsUsedBy } from "./reports.js";
+import { NOTE, inWords } from "../public/rate.js";
 
 const SITE = "https://nullcline.taiwancapex.com";
 const LIVE = "https://nullcline-live.taiwancapex.com";
@@ -28,22 +29,23 @@ const day = (seconds) => new Date(seconds * 1000).toISOString().slice(0, 10);
 const escape = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 // ---------------------------------------------------------------------------
-// Badge. Compression work, matrix schemes, spaceships, service rounds and simulation runs are different things, so
+// Badge. Compression work, matrix schemes, spaceships, service rounds, answers past a record table and simulation runs are different things, so
 // they are never added up: a badge shows records if there are any, else ideas, else schemes, else
-// spaceships, else rounds, else runs, else warm-ups.
+// spaceships, else rounds, else answers past a table, else runs, else warm-ups.
 
 // What schemes saved: multiplications if there are any, and additions otherwise.
 function savedText({ saved_multiplications: m, saved_additions: a }) {
   return m ? `${plural(m, "multiplication")} saved` : a ? `${plural(a, "addition")} saved` : "";
 }
 
-function badgeText({ records, ideas, paid_dead_ends: deadEnds, credit_bytes, schemes, ships, saved_cells, plans, saved_metres, runs, warmups, ...saved }) {
+function badgeText({ records, ideas, paid_dead_ends: deadEnds, credit_bytes, schemes, ships, saved_cells, plans, saved_metres, answers, runs, warmups, ...saved }) {
   if (records) return `${plural(records, "record")} · ${plural(credit_bytes, "byte")} saved`;
   if (ideas) return `${plural(ideas, "idea")} used · ${plural(credit_bytes, "byte")} saved`;
   if (deadEnds) return `${plural(deadEnds, "dead end")} ruled out · ${plural(credit_bytes, "byte")} of credit`;
   if (schemes) return [plural(schemes, "matrix scheme"), savedText(saved)].filter(Boolean).join(" · ");
   if (ships) return `${plural(ships, "spaceship")} · ${plural(saved_cells, "cell")} saved`;
   if (plans) return `${plural(plans, "service plan")} · ${plural(saved_metres, "metre")} saved`;
+  if (answers) return `${plural(answers, "answer")} past a published table`;
   if (runs) return plural(runs, "verified run");
   if (warmups) return `${plural(warmups, "warm-up")} solved`;
   return null;
@@ -75,19 +77,22 @@ async function achievements(env, githubIds) {
             COALESCE(h.saved_additions, 0) AS saved_additions,
             COALESCE(h.ships, 0) AS ships, COALESCE(h.saved_cells, 0) AS saved_cells,
             COALESCE(h.plans, 0) AS plans, COALESCE(h.saved_metres, 0) AS saved_metres,
+            COALESCE(h.answers, 0) AS answers,
             COALESCE(h.warmups, 0) AS warmups, COALESCE(l.verified_compute_tasks, 0) AS runs,
             COALESCE(l.verified_evidence_tasks, 0) AS reviews
        FROM accounts a LEFT JOIN leaderboard l ON l.github_id = a.github_id
             LEFT JOIN (SELECT e.github_id, SUM(e.task_id NOT LIKE 'warmup-%' AND r.entry_id IS NULL AND s.entry_id IS NULL
-                                AND p.entry_id IS NULL) AS records,
+                                AND p.entry_id IS NULL AND q.entry_id IS NULL) AS records,
                               SUM(e.task_id NOT LIKE 'warmup-%' AND r.entry_id IS NOT NULL) AS schemes,
                               SUM(r.saved_multiplications) AS saved_multiplications, SUM(r.saved_additions) AS saved_additions,
                               SUM(e.task_id NOT LIKE 'warmup-%' AND s.entry_id IS NOT NULL) AS ships, SUM(s.saved_cells) AS saved_cells,
                               SUM(e.task_id NOT LIKE 'warmup-%' AND p.entry_id IS NOT NULL) AS plans, SUM(p.saved_metres) AS saved_metres,
+                              SUM(e.task_id NOT LIKE 'warmup-%' AND q.entry_id IS NOT NULL) AS answers,
                               SUM(e.credit_bytes) AS saved_bytes, SUM(e.credit_bytes - ${SHARE} - ${DEAD}) AS credit_bytes,
                               COUNT(DISTINCT CASE WHEN e.task_id LIKE 'warmup-%' THEN e.task_id END) AS warmups
                          FROM ${WITH_IDEA} LEFT JOIN scheme_results r ON r.entry_id = e.id
                               LEFT JOIN life_results s ON s.entry_id = e.id LEFT JOIN rounds_results p ON p.entry_id = e.id
+                              LEFT JOIN bestknown_results q ON q.entry_id = e.id
                         WHERE +e.status = 'verified' AND e.github_id IN (SELECT value FROM json_each(?1)) -- + keeps the github_id index
                         GROUP BY e.github_id) h ON h.github_id = a.github_id
             LEFT JOIN (SELECT u.github_id, COUNT(DISTINCT u.idea) AS ideas, SUM(${SHARE}) AS credit_bytes
@@ -170,7 +175,9 @@ const COPY = `for (const pre of document.querySelectorAll("pre[data-copy]")) {
       setTimeout(() => { button.textContent = pre.dataset.copy; }, 2000);
     } catch { getSelection().selectAllChildren(pre); }
   };
-  pre.before(button);
+  const row = pre.previousElementSibling;
+  if (row?.className === "share") row.append(button);
+  else pre.before(button);
 }`;
 let copyHash;
 
@@ -205,7 +212,7 @@ ${picture ? `<meta property="og:image:width" content="${CARD.width}">
     <a href="/hutter">Hutter<span class="wide"> Prize</span></a>
     <a href="/fmm">Matrices</a>
     <a href="/sim"><span class="wide">Phase </span>maps</a>
-    <a href="/climate">Climate</a>
+    <a href="/trail">Trail</a>
     <a class="wide" href="https://taiwancapex.com/">TaiwanCapex</a>
   </nav>
 </header>
@@ -223,7 +230,7 @@ ${body}
     headers: {
       "content-type": "text/html; charset=utf-8",
       "cache-control": status === 200 ? "public, max-age=60" : "no-store",
-      "content-security-policy": `default-src 'none'; script-src 'sha256-${copyHash}' https://static.cloudflareinsights.com/beacon.min.js/; style-src 'self'; font-src 'self'; img-src 'self'; connect-src https://cloudflareinsights.com/cdn-cgi/rum; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+      "content-security-policy": `default-src 'none'; script-src 'sha256-${copyHash}' https://static.cloudflareinsights.com/beacon.min.js/; style-src 'self'; font-src 'self'; img-src 'self'; connect-src ${SITE}/cdn-cgi/rum https://cloudflareinsights.com/cdn-cgi/rum; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
       "x-content-type-options": "nosniff",
       ...(!index && { "x-robots-tag": "noindex" }),
       "referrer-policy": "strict-origin-when-cross-origin",
@@ -306,13 +313,15 @@ export async function profilePage({ url, env }) {
   const accepted = (columns, only) => env.DB.prepare(
     `SELECT e.id, e.task_id, e.judged_at, ${columns} FROM hutter_entries e LEFT JOIN scheme_results r ON r.entry_id = e.id
             LEFT JOIN life_results s ON s.entry_id = e.id LEFT JOIN rounds_results p ON p.entry_id = e.id
+            LEFT JOIN bestknown_results q ON q.entry_id = e.id
       WHERE e.github_id = ?1 AND e.status = 'verified' AND e.task_id NOT LIKE 'warmup-%' AND ${only}
       ORDER BY e.id DESC LIMIT 100`).bind(account.github_id);
-  const [{ results: entries }, { results: schemes }, { results: ships }, { results: plans }, { results: solved }, { results: open }, { results: guests }] = await env.DB.batch([
-    accepted("e.total_bytes, e.credit_bytes", "r.entry_id IS NULL AND s.entry_id IS NULL AND p.entry_id IS NULL"),
+  const [{ results: entries }, { results: schemes }, { results: ships }, { results: plans }, { results: answers }, { results: solved }, { results: open }, { results: guests }] = await env.DB.batch([
+    accepted("e.total_bytes, e.credit_bytes", "r.entry_id IS NULL AND s.entry_id IS NULL AND p.entry_id IS NULL AND q.entry_id IS NULL"),
     accepted("r.rank, r.additions, r.saved_multiplications, r.saved_additions", "r.entry_id IS NOT NULL"),
     accepted("s.cells, s.saved_cells", "s.entry_id IS NOT NULL"),
     accepted("p.metres, p.saved_metres", "p.entry_id IS NOT NULL"),
+    accepted("q.score, q.best_score, (SELECT unit FROM bestknown_tasks WHERE task_id = e.task_id) AS unit", "q.entry_id IS NOT NULL"),
     env.DB.prepare(solvedWarmups("w.github_id = ?1")).bind(account.github_id),
     // Runs that nobody has confirmed yet. Only how many: a result could be copied.
     env.DB.prepare(
@@ -403,6 +412,18 @@ ${plans.map((e) => `      <tr><td><a href="/entry/${e.id}">Entry ${e.id}</a></td
       </tbody>
     </table></div>
 ${account.plans > plans.length ? `    <p class="soft">The latest ${plans.length} of ${bytes(account.plans)}.</p>\n` : ""}  </section>`);
+  }
+  if (account.answers) {
+    parts.push(`  <section>
+    <h2>Answers past a published table</h2>
+    <p>Each one was better than the number in a table that other people keep, on the day its task names, and better than every answer on Nullcline before it. Whether the table has taken it up is for its keeper to say.</p>
+    <div class="scroll"><table class="entries">
+      <thead><tr><th>Entry</th><th>Task</th><th>Checked</th><th class="num">Before</th><th class="num">Score</th></tr></thead>
+      <tbody>
+${answers.map((e) => `      <tr><td><a href="/entry/${e.id}">Entry ${e.id}</a></td><td>${escape(e.task_id)}</td><td>${day(e.judged_at)}</td><td class="num">${bytes(e.best_score)}</td><td class="num">${plural(e.score, e.unit)}</td></tr>`).join("\n")}
+      </tbody>
+    </table></div>
+${account.answers > answers.length ? `    <p class="soft">The latest ${answers.length} of ${bytes(account.answers)}.</p>\n` : ""}  </section>`);
   }
   if (account.runs || account.reviews) {
     parts.push(`  <section>
@@ -499,7 +520,7 @@ export async function reportPage({ url, env }) {
   return page(r.title, `Report on ${r.task_id} by ${person(r)}: ${r.stopped}. Nobody has checked it.`, `/report/${r.id}`,
     `  <p class="kind">Report ${r.id} \u00b7 ${escape(r.stopped)}</p>
   <h1>${escape(r.title)}</h1>
-  <p class="lead">${by(r)} tried this on <a href="/${escape(r.cause)}">${escape(r.task_id)}</a>.</p>
+  <p class="lead">${by(r)} ${r.track === "audit" ? "checked something" : "tried this"} on <a href="/${escape(r.cause)}">${escape(r.task_id)}</a>.</p>
   <p class="soft">These are the words of that account. Nobody has checked them, and a report earns no credit.</p>
   <section>
     <h2>Left open</h2>
@@ -508,6 +529,7 @@ export async function reportPage({ url, env }) {
   <section>
     <h2>What was done</h2>
 ${table([
+    r.track && row("Track", escape(r.track)),
     row("Approach", escape(r.approach)),
     row("Tested on", escape(r.setup)),
     row("Result", escape(r.result)),
@@ -521,6 +543,8 @@ ${table([
   <section>
     <h2>Built on this</h2>
 ${uses.length ? list(uses) : `    <p>Nothing yet. An entry names this report with <code>--builds-on ${r.id}</code>, and a report with <code>"builds_on": [${r.id}]</code>.</p>`}
+    <p>Entries by others that name this report: ${inWords(r.downstream)}</p>
+    <p class="soft">Warm-ups are left out. ${NOTE}</p>
   </section>`, { index: false });
 }
 
@@ -565,6 +589,9 @@ function gain(e) {
   if (e.kind === "rounds") {
     return { name: "Service rounds", step: [e.best_metres, e.metres, "metre"], what: `${plural(e.saved_metres, "metre")} shorter` };
   }
+  if (e.kind === "bestknown") {
+    return { name: "Answer past a published table", step: [e.best_score, e.score, e.unit], what: `${plural(e.saved_score, e.unit)} ${e.sign > 0 ? "fewer" : "more"}` };
+  }
   const saved = e.credit_bytes / e.copies;
   return { name: "Algorithmic improvement", step: [e.total_bytes + saved, e.total_bytes, "byte"], what: `${plural(saved, "byte")} smaller` };
 }
@@ -587,10 +614,11 @@ async function acceptedEntry(env, id) {
             LEFT JOIN accounts pa ON pa.github_id = p.github_id
       WHERE e.id = ?1 AND e.status = 'verified' AND NOT ${warmup("e.task_id")}`).bind(id).first();
   if (!e) return null;
-  const [schemes, ships, plans] = await env.DB.batch(["scheme_results", "life_results", "rounds_results"].map((table) => (
-    env.DB.prepare(`SELECT * FROM ${table} WHERE entry_id = ?1`).bind(id))));
-  const [scheme, ship, plan] = [schemes.results[0], ships.results[0], plans.results[0]];
-  const all = { ...e, ...scheme, ...ship, ...plan, kind: scheme ? "scheme" : ship ? "life" : plan ? "rounds" : "bundle" };
+  const [schemes, ships, plans, answers] = await env.DB.batch([...["scheme_results", "life_results", "rounds_results"].map((table) => (
+    env.DB.prepare(`SELECT * FROM ${table} WHERE entry_id = ?1`).bind(id))),
+  env.DB.prepare("SELECT r.*, t.unit FROM bestknown_results r JOIN bestknown_tasks t ON t.task_id = ?2 WHERE r.entry_id = ?1").bind(id, e.task_id)]);
+  const [scheme, ship, plan, answer] = [schemes.results[0], ships.results[0], plans.results[0], answers.results[0]];
+  const all = { ...e, ...scheme, ...ship, ...plan, ...answer, kind: scheme ? "scheme" : ship ? "life" : plan ? "rounds" : answer ? "bestknown" : "bundle" };
   return { ...all, ...gain(all) };
 }
 
@@ -616,12 +644,16 @@ async function target(env, e) {
     const { metres } = await env.DB.prepare("SELECT metres FROM rounds_results WHERE entry_id = ?1").bind(e.best_id).first();
     return `at most ${plural(metres - ROUNDS_MIN_GAIN, "metre")}`;
   }
+  if (e.kind === "bestknown") {
+    const { score } = await env.DB.prepare("SELECT score FROM bestknown_results WHERE entry_id = ?1").bind(e.best_id).first();
+    return e.sign > 0 ? `at most ${plural(score - 1, e.unit)}` : `at least ${plural(score + 1, e.unit)}`;
+  }
   const { total_bytes: total } = await env.DB.prepare("SELECT total_bytes FROM hutter_entries WHERE id = ?1").bind(e.best_id).first();
   return `at most ${plural(total - MIN_GAIN, "byte")}`;
 }
 
 // A warm-up in one line. Its place is among the accounts here, so it is never called a record.
-const better = { byte: "smallest", metre: "shortest" };
+const better = { byte: "smallest", metre: "shortest", point: "most" };
 const placeText = ({ first, holds, unit }) => {
   const best = `${better[unit] ?? "fewest"} so far`;
   if (first) return holds ? `First to solve it, ${best}` : "First to solve it";
@@ -685,6 +717,7 @@ async function share(env, e) {
     <pre class="wrap" data-copy="Copy the text and link"><code>${escape(text)} ${link}</code></pre>
 ${badge ? `    <p>The badge of ${escape(person(e))} for a GitHub README. It follows new results by itself.</p>
     <p>${badgeSvg(badge)}</p>
+    <p class="soft">Account total across verified records, not this entry alone. The front page adds up all accounts, so its total can differ.</p>
     <pre data-copy="Copy the badge"><code>${shareLinks(e.github_id).badge_markdown}</code></pre>
 ` : ""}  </section>`;
 }
@@ -704,7 +737,7 @@ export async function entryPage({ url, env }) {
       foot: `${e.task_id} \u00b7 checked ${day(e.judged_at)}`,
     }), { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400", "x-content-type-options": "nosniff" } });
   }
-  const parts = { scheme: schemeParts, life: lifeParts, rounds: roundsParts, bundle: bundleParts }[e.kind](env, e);
+  const parts = { scheme: schemeParts, life: lifeParts, rounds: roundsParts, bestknown: bestknownParts, bundle: bundleParts }[e.kind](env, e);
   const reports = await reportsUsedBy(env, e.id);
   const [before, after, unit] = e.step;
   const start = e.kind === "bundle" && before < e.baseline_bytes ? [["Start of the task", e.baseline_bytes]] : [];
@@ -813,6 +846,25 @@ function roundsParts(env, e) {
     file: "Plan",
     check: `curl -o plan.json ${download(e)}
 node causes/rounds/verify.mjs --task causes/rounds/tasks/${escape(e.task_id)}.json --plan plan.json`,
+  };
+}
+
+// The table's number is a fact about one day. The page never says that the table has changed, or that this is a world record.
+function bestknownParts(env, e) {
+  const task = JSON.parse(e.task_json);
+  const table = `<a href="${escape(task.source)}" rel="nofollow noopener">${escape(new URL(task.source).hostname)}</a>`;
+  return {
+    about: "Answer past a published table",
+    lead: `took the task ${escape(e.task_id)} from ${bytes(e.best_score)} to ${plural(e.score, e.unit)}. The table at ${table} listed ${bytes(task.baseline)} on ${escape(task.as_of)}. Nullcline checked the answer exactly; sending it to the keeper of the table is up to its author.`,
+    rows: [
+      row("Score", `${plural(e.score, e.unit)}; ${e.sign > 0 ? "fewer" : "more"} is better`),
+      row("In the table", `${bytes(task.baseline)} on ${escape(task.as_of)}, ${table}`),
+      row("Credit", `${plural(e.saved_score, e.unit)} past the best before it`),
+    ],
+    best: `Best on Nullcline so far, <a href="/bestknown">see the tasks</a>`,
+    file: "Answer",
+    check: `curl -o answer.json ${download(e)}
+node causes/bestknown/verify.mjs --task causes/bestknown/tasks/${escape(e.task_id)}.json --answer answer.json`,
   };
 }
 

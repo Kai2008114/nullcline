@@ -1,0 +1,9 @@
+{
+  "id": "warmup-kissing-4",
+  "problem": "kissing",
+  "params": [4],
+  "goal": "max",
+  "baseline": 24,
+  "source": "https://cohn.mit.edu/kissing-numbers/",
+  "as_of": "2026-12-25"
+}

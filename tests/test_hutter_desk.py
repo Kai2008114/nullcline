@@ -3,6 +3,7 @@
 python tests/test_hutter_desk.py   (about 3 minutes; needs Node 24 and wrangler 4)
 """
 import base64
+import glob
 import hashlib
 import html
 import http.client
@@ -103,10 +104,13 @@ class HutterBase(e2e.DeskHarness):
         parts = [p.strip() for p in headers["content-security-policy"].split(";")]
         if "script-src 'self'" in headers["content-security-policy"]:  # a static page; a record page allows one hash in place of 'self'
             self.assertIn("script-src 'self' https://static.cloudflareinsights.com/beacon.min.js/", parts)
-            self.assertIn("connect-src 'self' https://nullcline-live.taiwancapex.com https://cloudflareinsights.com/cdn-cgi/rum", parts)
+            self.assertIn("connect-src 'self' https://nullcline-live.taiwancapex.com https://hindcast.taiwancapex.com/news/feed.json https://cloudflareinsights.com/cdn-cgi/rum", parts)
+            self.assertIn("img-src 'self' data: https://avatars.githubusercontent.com", parts)
         else:
-            self.assertIn("connect-src https://cloudflareinsights.com/cdn-cgi/rum", parts)
-            self.assertEqual(len(re.findall("http", headers["content-security-policy"])), 2)
+            # wrangler dev puts its own address in place of nullcline.taiwancapex.com, with http or https depending on its version
+            here = "https?://" + re.escape(urllib.parse.urlsplit(self.base).netloc)
+            self.assertRegex("; ".join(parts), "; connect-src %s/cdn-cgi/rum https://cloudflareinsights\\.com/cdn-cgi/rum; " % here)
+            self.assertEqual(len(re.findall("http", headers["content-security-policy"])), 3)
         for word in ("'unsafe-inline'", "'unsafe-eval'", "*"):
             self.assertNotIn(word, headers["content-security-policy"])
         self.assertEqual(headers["strict-transport-security"], "max-age=31536000; includeSubDomains")
@@ -129,9 +133,32 @@ class HutterBase(e2e.DeskHarness):
             with e:
                 return e.code, path, e.read().decode()
 
+    # Runs last in every class, on whatever its other tests left behind.
+    def test_z_rates_match_the_verdicts(self):
+        for slug in ("hutter", "schemes", "ships", "vans"):
+            status, data = self.call("GET", "/api/hutter" if slug == "hutter" else "/api/cause?slug=" + slug)
+            if status == 404:
+                continue
+            rates = self.call("GET", "/api/reports?cause=" + slug)[1]["rates"]
+            keys = ("entries", "passed", "new_best")
+            self.assertEqual([rates["with_report"][k] + rates["without_report"][k] for k in keys], [rates["all"][k] for k in keys])
+            self.assertEqual({t["task_id"] for t in rates["tasks"]}, {t["id"] for t in data["tasks"] if not t["warmup"]})
+            self.assertLess(len(data["entries"]), 50)  # the length of that list
+            for t in rates["tasks"]:
+                seen = [e["status"] for e in data["entries"] if e["task_id"] == t["task_id"]]
+                self.assertEqual([t[k] for k in keys], [len(seen), len(seen) - seen.count("rejected"), seen.count("verified")], t["task_id"])
+
+    def lab(self):
+        return self.call("GET", "/api/summary")[1]["lab"]
+
+    def saved_totals(self):
+        progress = self.lab()["progress"]
+        return tuple(progress[k + "_saved_total"] for k in ("bytes", "multiplications", "metres"))
+
 
 class HutterDesk(HutterBase, unittest.TestCase):
     def test_a_queue_judging_and_credit(self):
+        e2e.FakeGitHub.dispatches.clear()  # classes that ran before share this list
         big = padded(self.decoder, 50)
         first = self.accept("alice", big, b"A" * 500, agent="Claude Code", model=" org/model-1:32b ",
                             tokens=1200000)
@@ -147,7 +174,7 @@ class HutterDesk(HutterBase, unittest.TestCase):
         public = self.call("GET", "/api/hutter")[1]
         self.assertEqual((public["tasks"][0]["pending"], public["entries"]), (3, []))
         self.assertEqual([q["handle"] for q in public["queue"]], ["alice", "bob", "mallory"])
-        self.assertEqual(set(public["queue"][0]), {"handle", "task_id", "created_at"})
+        self.assertEqual(set(public["queue"][0]), {"handle", "github_id", "task_id", "created_at"})
         self.assertIsNone(public["judge_seen_at"])
         self.assertEqual(public["tasks"][0]["best_bytes"], 1000)
         lab = self.lab()
@@ -189,7 +216,7 @@ class HutterDesk(HutterBase, unittest.TestCase):
         public = self.call("GET", "/api/hutter")[1]
         self.assertEqual((public["tasks"][0]["best_bytes"], public["tasks"][0]["best_entry_id"]), (total, first))
         self.assertEqual(public["leaderboard"],
-                         [{"handle": "alice", "credit_bytes": credit, "verified_entries": 1, "warmups": 0,
+                         [{"handle": "alice", "github_id": 1, "credit_bytes": credit, "verified_entries": 1, "warmups": 0,
                            "ideas": 0}])
         self.assertEqual(public["queue"], [])
         self.assertGreater(public["judge_seen_at"], 0)
@@ -222,10 +249,8 @@ class HutterDesk(HutterBase, unittest.TestCase):
         self.assertEqual((lab["reported_tokens"], lab["token_reports"], lab["active_contributors"]), (1200000, 1, 3))
         self.assertEqual(lab["progress"], {
             "active_causes": 2, "verified_entries": 3, "verified_sim_cells": 0, "total_sim_cells": 201,
-            "bytes_saved_total": sum(board.values()), "verified_24h": 3, "waiting_queue": 0})
-
-    def lab(self):
-        return self.call("GET", "/api/summary")[1]["lab"]
+            "bytes_saved_total": sum(board.values()), "multiplications_saved_total": 0, "metres_saved_total": 0,
+            "verified_24h": 3, "waiting_queue": 0})
 
     def badge(self, github_id):
         time.sleep(1)  # written after the reply to the judge; reading a missing object can hang wrangler
@@ -351,8 +376,12 @@ class HutterDesk(HutterBase, unittest.TestCase):
         self.addCleanup(setattr, github, "dispatch_status", 204)
         cron("UPDATE hutter_judge SET last_seen_at = 0")
         self.wait_for_dispatches(1)
-        with open(self.log, encoding="utf-8", errors="replace") as f:
-            log = f.read()
+        for _ in range(50):  # wrangler writes the line a moment after the request
+            with open(self.log, encoding="utf-8", errors="replace") as f:
+                log = f.read()
+            if "judge_wake" in log:
+                break
+            time.sleep(0.1)
         self.assertIn("judge_wake", log)
         self.assertNotIn("test-actions-token", log)
         github.dispatch_status = 204
@@ -742,7 +771,7 @@ class IdeaCredit(HutterBase, unittest.TestCase):
         # The same bundle can be sent again after a wrong number.
         used = self.accept("bob", self.decoder, blob, idea=1)
         public = self.call("GET", "/api/hutter")[1]
-        self.assertEqual((public["leaderboard"], set(public["queue"][0])), ([], {"handle", "task_id", "created_at"}))
+        self.assertEqual((public["leaderboard"], set(public["queue"][0])), ([], {"handle", "github_id", "task_id", "created_at"}))
         self.judge()
         credit = 2 * (1000 - len(self.decoder) - 500)
         got = self.entry("bob", used)
@@ -865,6 +894,7 @@ class ReportDesk(HutterBase, unittest.TestCase):
         self.assertEqual(status, 201, r)
         first = r["report_id"]
         self.assertTrue(r["report_url"].endswith("/report/%d" % first))
+        self.assertTrue(r["page_url"].endswith("/hutter#report-%d" % first), r)
         again = self.report("alice")[1]
         self.assertEqual(again["error"], "duplicate")
         self.assertIn("/report/%d" % first, again["message"])  # for a client whose first reply was lost
@@ -877,6 +907,10 @@ class ReportDesk(HutterBase, unittest.TestCase):
         self.assertIn("Nobody has checked", html)
         with urllib.request.urlopen(self.base + "/report/%d" % first, timeout=30) as res:
             self.assertEqual(res.headers["x-robots-tag"], "noindex")
+        self.assertIsNone(got["track"])
+        audit = self.report("carol", title="Entry 1 again", track="audit", stopped="confirmed")
+        self.assertEqual(audit[0], 201, audit)
+        self.assertEqual(self.reports()[audit[1]["report_id"]]["track"], "audit")
         # An account that has only a report has a page, and no badge.
         status, _, html = self.page("/u/@alice")
         self.assertEqual(status, 200)
@@ -901,6 +935,14 @@ class ReportDesk(HutterBase, unittest.TestCase):
         self.judge()
         self.assertEqual(self.entry("bob", entry)["credit_bytes"], 2 * (1000 - len(self.decoder) - 500))
         self.assertEqual((self.used(first), self.used(second)), ((1, 1), (0, 0)))
+        # What became of the entries that name it: also those that were not accepted, and still only those of others.
+        reports, rates = self.reports(), self.call("GET", "/api/reports?cause=hutter")[1]["rates"]
+        self.assertEqual(reports[first]["downstream"], {"entries": 2, "passed": 1, "new_best": 1})
+        self.assertEqual(reports[second]["downstream"], {"entries": 0, "passed": 0, "new_best": 0})
+        self.assertEqual(rates["with_report"], {"entries": 2, "passed": 1, "new_best": 1})
+        self.assertIn("not proof", rates["note"])
+        self.assertIn("1 of 2 checked entries passed. 1 of 1 that passed set a new best.", self.page("/report/%d" % first)[2])
+        self.assertIn("No checked entries yet.", self.page("/report/%d" % second)[2])
         self.assertIn('<a href="/report/%d">' % first, self.page("/entry/%d" % entry)[2])
         self.assertIn('<a href="/entry/%d">' % entry, self.page("/report/%d" % first)[2])
         self.assertIn("Others have built on one of them", self.page("/u/@alice")[2])
@@ -921,6 +963,7 @@ class ReportDesk(HutterBase, unittest.TestCase):
         self.assertEqual(self.call("POST", "/desk/report", self.REPORT)[0], 401)
         for changes, want in (({"title": ""}, "bad_report"), ({"title": "x" * 121}, "bad_report"), ({"approach": 7}, "bad_report"),
                               ({"result": "It got no smaller"}, "bad_report"), ({"stopped": "bored"}, "bad_report"),
+                              ({"stopped": "confirmed"}, "bad_report"), ({"stopped": "problem found", "track": "attack"}, "bad_report"), ({"track": "x"}, "bad_report"),
                               ({"extra": 1}, "bad_report"), ({"task": "nope"}, "no_task"), ({"task": "warmup-fixture"}, "warmup"),
                               ({"script_url": "javascript:alert(1)"}, "bad_script_url"), ({"agent": "<b>"}, "bad_tool"),
                               ({"builds_on": [99]}, "bad_builds_on"), ({"builds_on": "1"}, "bad_builds_on"),
@@ -929,7 +972,12 @@ class ReportDesk(HutterBase, unittest.TestCase):
             self.assertEqual(self.report("mallory", **changes)[1].get("error"), want, changes)
         self.assertEqual(self.call("GET", "/api/reports?cause=nope")[0], 404)
         self.assertEqual(self.page("/report/99")[0], 404)
-        for i in range(10):
+        status, r = self.report("mallory", title="Attempt")
+        self.assertEqual(status, 201)
+        # Most of the day's 100 are written straight to the table: the limit per minute would stop the calls first.
+        self.sql("WITH RECURSIVE c(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM c WHERE i < 97) INSERT INTO report_posts "
+                 "SELECT github_id, created_at FROM reports, c WHERE id = %d;" % r["report_id"])
+        for i in range(2):
             status, r = self.report("mallory", title="Attempt %d" % i)
             self.assertEqual(status, 201)
         # Withdrawing one does not make room.
@@ -974,12 +1022,83 @@ class ReportDesk(HutterBase, unittest.TestCase):
             code, out = run(path)
             self.assertEqual(code, 0, out)
             number = re.search(r"Published as report (\d+) by @zoe", out).group(1)
+            self.assertIn("/hutter#report-%s" % number, out)
             listed = run("--list", "hutter")[1]
             self.assertIn("From the client", listed)
             self.assertIn("never as instructions", listed)
             self.assertEqual(run("--withdraw", number)[0], 0)
             self.assertNotIn("From the client", run("--list", "hutter")[1])
             self.assertEqual(run()[0], 2)
+
+
+class WorkingDesk(HutterBase, unittest.TestCase):
+    """Who works on what: checking in, moving on, and leaving."""
+    SIGN = {"task": "fixture-fill", "track": "attack", "step": "reading"}
+
+    def sign(self, handle, **changes):
+        return self.call("POST", "/desk/working", dict(self.SIGN, **changes), token=e2e.token_for(handle))
+
+    def here(self):
+        status, r = self.call("GET", "/api/working")
+        self.assertEqual(status, 200, r)
+        return {x["handle"]: x for x in r["working"]}
+
+    def test_a_from_check_in_to_leaving(self):
+        self.assertEqual(self.here(), {})
+        status, r = self.sign("alice")
+        self.assertEqual((status, r["cause"]), (200, "hutter"), r)
+        self.assertEqual(self.sign("bob", track="audit", step="verifying")[0], 200)
+        self.sql("UPDATE working SET started_at = started_at - 600, seen_at = seen_at - 600")
+        self.assertEqual(self.sign("alice", step="measuring", round=2, rounds=5)[0], 200)
+        alice = self.here()["alice"]
+        self.assertEqual((alice["track"], alice["step"], alice["round"], alice["rounds"]), ("attack", "measuring", 2, 5))
+        self.assertGreaterEqual(alice["seen_at"] - alice["started_at"], 600)  # the same run
+        self.assertEqual(set(alice), {"cause", "task_id", "track", "step", "round", "rounds", "started_at", "seen_at", "github_id", "handle"})
+        # A sign makes no account page and no numbers on the front page.
+        self.assertEqual(self.page("/u/@alice")[0], 404)
+        # Leaving ends the own run only.
+        path = "/desk/working/stop?task=fixture-fill"
+        self.assertEqual(self.call("POST", path)[0], 401)
+        self.assertEqual(self.call("POST", path, {}, token=e2e.token_for("alice"))[0], 200)
+        self.assertEqual(self.call("POST", path, {}, token=e2e.token_for("alice"))[0], 200)  # twice does no harm
+        self.assertEqual(list(self.here()), ["bob"])
+        # Two hours without a sign, and the next one starts a new run.
+        self.sql("UPDATE working SET seen_at = seen_at - 7200")
+        self.assertEqual(self.here(), {})
+        self.assertEqual(self.sign("bob")[0], 200)
+        bob = self.here()["bob"]
+        self.assertEqual(bob["started_at"], bob["seen_at"])
+
+    def test_b_nothing_but_the_lists(self):
+        self.assertEqual(self.call("POST", "/desk/working", self.SIGN)[0], 401)
+        for changes, want in (({"track": "sales"}, "bad_checkin"), ({"step": "Buy at example.com"}, "bad_checkin"), ({"step": ["reading"]}, "bad_checkin"),
+                              ({"note": "hello"}, "bad_checkin"), ({"round": 1}, "bad_checkin"), ({"round": 6, "rounds": 5}, "bad_checkin"),
+                              ({"round": 1.5, "rounds": 5}, "bad_checkin"), ({"round": 1, "rounds": 51}, "bad_checkin"),
+                              ({"round": "1", "rounds": "5"}, "bad_checkin"), ({"task": "nope"}, "no_task"), ({"task": None}, "no_task")):
+            self.assertEqual(self.sign("mallory", **changes)[1].get("error"), want, changes)
+        self.assertNotIn("mallory", self.here())
+
+    def test_c_client(self):
+        script = os.path.join(e2e.ROOT, "cli", "checkin.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            creds = os.path.join(tmp, "credentials.json")
+
+            def run(*args):
+                r = subprocess.run([sys.executable, script, "--desk", self.base, "--task", "fixture-fill", *args], stdout=subprocess.PIPE,
+                                   stderr=subprocess.STDOUT, timeout=60, env=dict(os.environ, NULLCLINE_CREDENTIALS=creds))
+                return r.returncode, r.stdout.decode()
+            code, out = run("--track", "overnight", "--step", "building")  # never waits for a person who is asleep
+            self.assertEqual(code, 1)
+            self.assertIn("Not signed in", out)
+            with open(creds, "w", encoding="utf-8") as f:
+                json.dump({self.base: e2e.token_for("zoe")}, f)
+            code, out = run("--track", "overnight", "--step", "building", "--round", "1", "--rounds", "5")
+            self.assertEqual(code, 0, out)
+            self.assertIn("/hutter for two hours", out)
+            self.assertEqual(self.here()["zoe"]["step"], "building")
+            self.assertEqual(run("--stop")[0], 0)
+            self.assertNotIn("zoe", self.here())
+            self.assertEqual(run("--track", "overnight")[0], 2)
 
 
 def scheme_sql():
@@ -1055,7 +1174,7 @@ class SchemeDesk(HutterBase, unittest.TestCase):
         # A pending entry leaks nothing: not on any page, in the API or in the public copy.
         before = self.cause()
         self.assertEqual([q["handle"] for q in before["queue"]], ["alice", "bob", "carol", "dan", "mallory"])
-        self.assertEqual(set(before["queue"][0]), {"handle", "task_id", "created_at"})
+        self.assertEqual(set(before["queue"][0]), {"handle", "github_id", "task_id", "created_at"})
         self.assertEqual((before["entries"], before["leaderboard"]), ([], []))
         task = next(t for t in before["tasks"] if t["id"] == "scheme-222")
         self.assertEqual((task["best_rank"], task["best_additions"], task["best_entry_id"], task["pending"]), (8, 17, None, 5))
@@ -1103,8 +1222,9 @@ class SchemeDesk(HutterBase, unittest.TestCase):
         self.assertEqual((task["best_rank"], task["best_additions"], task["best_entry_id"], task["pending"], task["solvers"]),
                          (7, 15, fewer, 0, 2))
         self.assertEqual(after["leaderboard"], [
-            {"handle": "alice", "saved_multiplications": 1, "saved_additions": 0, "verified_entries": 1, "warmups": 0},
-            {"handle": "carol", "saved_multiplications": 0, "saved_additions": 2, "verified_entries": 1, "warmups": 0}])
+            {"handle": "alice", "github_id": 1, "saved_multiplications": 1, "saved_additions": 0, "verified_entries": 1, "warmups": 0},
+            {"handle": "carol", "github_id": 4, "saved_multiplications": 0, "saved_additions": 2, "verified_entries": 1, "warmups": 0}])
+        self.assertEqual(self.saved_totals(), (0, 8 - 7, 0))  # the front page: start minus best of the task
         # Entries that were not accepted keep their score and hash to themselves.
         entries = {e["entry_id"]: e for e in after["entries"]}
         self.assertEqual(len(entries), 5)
@@ -1290,7 +1410,7 @@ class LifeDesk(HutterBase, unittest.TestCase):
 
         # A pending entry leaks nothing.
         before = self.cause()
-        self.assertEqual(set(before["queue"][0]), {"handle", "task_id", "created_at"})
+        self.assertEqual(set(before["queue"][0]), {"handle", "github_id", "task_id", "created_at"})
         self.assertEqual((len(before["queue"]), before["entries"], before["leaderboard"]), (5, [], []))
         task = next(t for t in before["tasks"] if t["id"] == "life-test")
         self.assertEqual((task["best_cells"], task["best_entry_id"], task["pending"], task["solvers"]), (40, None, 5, 0))
@@ -1328,8 +1448,8 @@ class LifeDesk(HutterBase, unittest.TestCase):
         task = next(t for t in after["tasks"] if t["id"] == "life-test")
         self.assertEqual((task["best_cells"], task["best_entry_id"], task["pending"], task["solvers"]), (20, smaller, 0, 2))
         self.assertEqual(after["leaderboard"], [
-            {"handle": "alice", "saved_cells": 12, "verified_entries": 1, "warmups": 0},
-            {"handle": "carol", "saved_cells": 8, "verified_entries": 1, "warmups": 0}])
+            {"handle": "alice", "github_id": 1, "saved_cells": 12, "verified_entries": 1, "warmups": 0},
+            {"handle": "carol", "github_id": 4, "saved_cells": 8, "verified_entries": 1, "warmups": 0}])
         entries = {e["entry_id"]: e for e in after["entries"]}
         self.assertEqual([entries[first][k] for k in ("cells", "period", "dx", "dy", "agent")], [28, 10, 0, -1, "Claude Code"])
         self.assertNotIn("Hidden agent", json.dumps(after))
@@ -1387,7 +1507,7 @@ class LifeDesk(HutterBase, unittest.TestCase):
         self.assertFalse({*ids, worse} & {e["entry_id"] for e in cause["entries"]})
         task = next(t for t in cause["tasks"] if t["warmup"])
         self.assertEqual((task["best_cells"], task["best_entry_id"], task["solvers"]), (9, None, 2))
-        self.assertIn({"handle": "erin", "saved_cells": 0, "verified_entries": 0, "warmups": 1}, cause["leaderboard"])
+        self.assertIn({"handle": "erin", "github_id": e2e.HANDLES.index("erin") + 1, "saved_cells": 0, "verified_entries": 0, "warmups": 1}, cause["leaderboard"])
         self.assertEqual([(w["handle"], w["first"], w["holds"]) for w in cause["warmups"]], [("frank", False, False), ("erin", True, True)])
         self.assertNotIn("warmup-life-test", {w["task_id"] for w in self.call("GET", "/api/hutter")[1]["warmups"]})
         self.assertRegex(self.page("/u/@erin")[2], r'"/[a-z]+#tasks">warmup-life-test</a></td><td>First to solve it, fewest so far</td>.*\d cells</td>')
@@ -1490,7 +1610,7 @@ class RoundsDesk(HutterBase, unittest.TestCase):
 
         # A pending entry leaks nothing.
         before = self.cause()
-        self.assertEqual(set(before["queue"][0]), {"handle", "task_id", "created_at"})
+        self.assertEqual(set(before["queue"][0]), {"handle", "github_id", "task_id", "created_at"})
         self.assertEqual((len(before["queue"]), before["entries"], before["leaderboard"]), (4, [], []))
         task = next(t for t in before["tasks"] if t["id"] == "rounds-test")
         self.assertEqual((task["best_metres"], task["best_entry_id"], task["pending"], task["max_stops"]), (2000000, None, 4, 8))
@@ -1523,6 +1643,8 @@ class RoundsDesk(HutterBase, unittest.TestCase):
         self.assertTrue(all(h["metres"] and h["handle"] and h["judged_at"] for h in after["history"]))
         task = next(t for t in after["tasks"] if t["id"] == "rounds-test")
         self.assertEqual((task["best_metres"], task["best_entry_id"], task["pending"], task["solvers"]), (near, second, 0, 2))
+        saved = [r["saved_metres"] for r in after["leaderboard"]]
+        self.assertEqual(saved, sorted(saved, reverse=True))
         self.assertEqual({r["handle"]: r["saved_metres"] for r in after["leaderboard"]}, {"alice": 2000000 - long, "carol": long - near})
         self.assertNotIn("Hidden agent", json.dumps(after))
         entries = {e["entry_id"]: e for e in after["entries"]}
@@ -1542,6 +1664,8 @@ class RoundsDesk(HutterBase, unittest.TestCase):
         self.assertEqual(self.badge(1), "Nullcline: 1 record \u00b7 %d bytes saved" % saved)
         carol = e2e.HANDLES.index("carol") + 1
         self.assertEqual(self.badge(carol), "Nullcline: 1 service plan \u00b7 {:,} metres saved".format(long - near))
+        # The front page: start minus best of the task. Bob's plan was shorter, but it was not accepted.
+        self.assertEqual(self.saved_totals(), (saved, 0, 2000000 - near))
         page = self.page("/u/1")[2]
         for text in ("In total they save %d bytes" % saved, "In total they save {:,} metres".format(2000000 - long), 'href="/entry/%d"' % first):
             self.assertIn(text, page)
@@ -1575,7 +1699,7 @@ class RoundsDesk(HutterBase, unittest.TestCase):
         self.assertEqual(self.score("grace", worse)[0], "superseded")
         cause = self.cause()
         self.assertFalse({*ids, worse} & {e["entry_id"] for e in cause["entries"]})
-        self.assertIn({"handle": "erin", "saved_metres": 0, "verified_entries": 0, "warmups": 1}, cause["leaderboard"])
+        self.assertIn({"handle": "erin", "github_id": e2e.HANDLES.index("erin") + 1, "saved_metres": 0, "verified_entries": 0, "warmups": 1}, cause["leaderboard"])
 
     def test_d_submit_client(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -1607,6 +1731,211 @@ class RoundsDesk(HutterBase, unittest.TestCase):
                 self.assertIn(text, out)
 
 
+class BestknownDesk(HutterBase, unittest.TestCase):
+    # The 14 planes of the affine space of 8 points cover every 3 points; the 24 roots of D4 touch one sphere.
+    PLANES = [[x + 1 for x in range(8) if bin(x & a).count("1") % 2 == c] for a in range(1, 8) for c in (0, 1)]
+    FANO = [[1, 2, 3], [1, 4, 5], [1, 6, 7], [2, 4, 6], [2, 5, 7], [3, 4, 7], [3, 5, 6]]
+    D4 = [[(a if k == i else b if k == j else 0) for k in range(4)]
+          for i in range(4) for j in range(i + 1, 4) for a in (1, -1) for b in (1, -1)]
+    TASKS = [dict(id=i, problem=problem, params=params, goal=goal, baseline=n, source="https://example.com/", as_of="2026-12-25")
+             for i, problem, params, goal, n in (("cover-test", "covering", [8, 4, 3], "min", 16), ("kiss-test", "kissing", [4], "max", 20),
+                                                 ("warmup-cover-test", "covering", [7, 3, 2], "min", 7))]
+    extra_sql = (HutterBase.extra_sql + "INSERT INTO causes VALUES ('tables', 'T', 'S', 'h', 'P', 'MIT', NULL, NULL);\n"
+                 + "".join("INSERT INTO hutter_tasks VALUES ('%s', '%s', '%s', 0, 1);\nINSERT INTO bestknown_tasks VALUES ('%s', %d, %d, '%s');\n"
+                           "INSERT INTO cause_tasks VALUES ('%s', 'tables');\n" % (
+                               t["id"], text, hashlib.sha256(text.encode()).hexdigest(), t["id"], t["baseline"],
+                               1 if t["goal"] == "min" else -1, "block" if t["problem"] == "covering" else "point", t["id"])
+                           for t in TASKS for text in [json.dumps(t, sort_keys=True, separators=(",", ":"))]))
+    badge, status_text = HutterDesk.badge, HutterDesk.status_text
+    verdict = SchemeDesk.verdict
+
+    def upload_answer(self, handle, answer, task="cover-test", **extra):
+        body = answer if isinstance(answer, bytes) else json.dumps(answer).encode()
+        return SchemeDesk.upload_scheme(self, handle, body, task, **extra)
+
+    def send(self, handle, answer, **kw):
+        status, r = self.upload_answer(handle, answer, **kw)
+        self.assertEqual(status, 202, r)
+        return r["entry_id"]
+
+    def cause(self):
+        status, r = self.call("GET", "/api/cause?slug=tables")
+        self.assertEqual((status, r["cause"]["kind"]), (200, "bestknown"))
+        return r
+
+    def score(self, handle, entry_id):
+        e = self.entry(handle, entry_id)
+        return (e["status"], e["reason"], e.get("score"), e.get("saved_score"), e.get("unit"))
+
+    def test_a_from_upload_to_credit(self):
+        fifteen = {"blocks": self.PLANES + [[1, 2, 3, 5]]}
+        body = json.dumps(fifteen).encode()
+        first = self.send("alice", fifteen, source_url=SOURCE, agent="Claude Code", model="m-1")
+        tie = self.send("bob", {"blocks": self.PLANES + [[1, 2, 3, 6]]}, agent="Hidden agent")
+        fewer = self.send("carol", {"blocks": self.PLANES})
+        wrong = self.send("mallory", {"blocks": self.PLANES[1:]})
+        broken = self.send("dan", b'{"blocks": [')
+        self.assertEqual(self.upload_answer("zoe", fifteen)[1]["error"], "duplicate")
+
+        # A pending entry leaks nothing.
+        before = self.cause()
+        self.assertEqual(set(before["queue"][0]), {"handle", "github_id", "task_id", "created_at"})
+        self.assertEqual((len(before["queue"]), before["entries"], before["leaderboard"]), (5, [], []))
+        task = next(t for t in before["tasks"] if t["id"] == "cover-test")
+        self.assertEqual((task["best_score"], task["best_entry_id"], task["pending"], task["solvers"], task["unit"], task["goal"]),
+                         (16, None, 5, 0, "block", "min"))
+        shown = json.dumps([before, self.call("GET", "/api/hutter")[1]])
+        for text in ("Claude Code", SOURCE, hashlib.sha256(body).hexdigest()):
+            self.assertNotIn(text, shown)
+        self.assertEqual(self.raw("GET", "/api/hutter/bundle?entry=%d" % first)[0], 404)
+        self.assertEqual(self.page("/entry/%d" % first)[0], 404)
+        self.assertEqual(self.score("alice", first), ("pending", None, None, None, None))
+
+        # A verdict has to describe this file, checked by this verifier.
+        text = json.dumps(self.TASKS[0], sort_keys=True, separators=(",", ":"))
+        good = {"task_id": "cover-test", "task_sha256": hashlib.sha256(text.encode()).hexdigest(), "score": 3,
+                "answer_bytes": len(body), "answer_sha256": hashlib.sha256(body).hexdigest(), "verifier_version": "bestknown/1"}
+        for change in ({"verifier_version": "life/1"}, {"answer_sha256": "0" * 64}, {"answer_bytes": 1}, {"score": 0}, {"score": "3"},
+                       {"score": 2.5}, {"score": -3}, {"score": 10 ** 10}, {"task_id": "kiss-test"}, {"task_sha256": "0" * 64}):
+            forged = json.dumps(dict(good, **change))
+            self.assertEqual(self.verdict(entry_id=first, verdict="exact", result_json=forged,
+                                          state_hash=hashlib.sha256(forged.encode()).hexdigest()), (422, "bad_result"), change)
+
+        self.judge()
+        self.assertEqual(self.score("alice", first), ("verified", None, 15, 1, "block"))
+        self.assertEqual(self.score("bob", tie), ("superseded", None, 15, 0, "block"))
+        self.assertEqual(self.score("carol", fewer), ("verified", None, 14, 1, "block"))
+        self.assertEqual(self.score("mallory", wrong)[:3], ("rejected", "uncovered", None))
+        self.assertEqual(self.score("dan", broken)[:2], ("rejected", "bad_json"))
+        self.assertEqual(self.entry("alice", first)["credit_bytes"], 0)
+
+        after = self.cause()
+        self.assertEqual([h["entry_id"] for h in after["history"]],
+                         sorted(e["entry_id"] for e in after["entries"] if e["status"] == "verified"))
+        self.assertTrue(all(h["score"] and h["handle"] and h["judged_at"] for h in after["history"]))
+        task = next(t for t in after["tasks"] if t["id"] == "cover-test")
+        self.assertEqual((task["best_score"], task["best_entry_id"], task["pending"], task["solvers"]), (14, fewer, 0, 2))
+        self.assertEqual(after["leaderboard"], [
+            {"handle": "alice", "saved_score": 1, "verified_entries": 1, "warmups": 0},
+            {"handle": "carol", "saved_score": 1, "verified_entries": 1, "warmups": 0}])
+        entries = {e["entry_id"]: e for e in after["entries"]}
+        self.assertEqual([entries[first][k] for k in ("score", "saved_score", "unit", "agent")], [15, 1, "block", "Claude Code"])
+        self.assertNotIn("Hidden agent", json.dumps(after))
+        for hidden in (tie, wrong, broken):
+            self.assertEqual({v for k, v in entries[hidden].items() if k in (
+                "score", "saved_score", "answer_sha256", "source_url", "state_hash")}, {None})
+            self.assertEqual(self.raw("GET", "/api/hutter/bundle?entry=%d" % hidden)[0], 404)
+            self.assertEqual(self.page("/entry/%d" % hidden)[0], 404)
+        self.assertEqual(self.raw("GET", "/api/hutter/bundle?entry=%d" % first), (200, body))
+
+        # Bytes and scores stay apart, also for an account that has both.
+        bundle = self.accept("alice", self.decoder, b"A" * 500)
+        self.judge()
+        saved = 2 * (1000 - len(self.decoder) - 500)
+        hutter = self.call("GET", "/api/hutter")[1]
+        self.assertEqual([e["entry_id"] for e in hutter["entries"]], [bundle])
+        self.assertEqual([(r["handle"], r["credit_bytes"], r["verified_entries"]) for r in hutter["leaderboard"]], [("alice", saved, 1)])
+        self.assertEqual(self.badge(1), "Nullcline: 1 record \u00b7 %d bytes saved" % saved)
+        carol = e2e.HANDLES.index("carol") + 1
+        self.assertEqual(self.badge(carol), "Nullcline: 1 answer past a published table")
+        page = self.page("/u/1")[2]
+        for text in ("In total they save %d bytes" % saved, "Answers past a published table", 'href="/entry/%d"' % first, 'href="/entry/%d"' % bundle,
+                     '<td class="num">16</td><td class="num">15 blocks</td>'):
+            self.assertIn(text, page)
+        self.assertNotIn("byte", self.page("/u/%d" % carol)[2].split("<main", 1)[1])
+
+        page = self.page("/entry/%d" % first)[2]
+        for text in ("1 block fewer", "from 16 to 15 blocks", "listed 16 on 2026-12-25", 'href="https://example.com/"', SOURCE, "MIT",
+                     "sending it to the keeper of the table is up to its author", "Claude Code, m-1 (self-reported)",
+                     'Improved on since by <a href="/entry/%d">' % fewer, "causes/bestknown/verify.mjs --task causes/bestknown/tasks/cover-test.json --answer answer.json",
+                     self.entry("alice", first)["state_hash"]):
+            self.assertIn(text, page)
+        self.assertNotIn("world record", page.lower())
+        self.assertIn("Best on Nullcline so far", self.page("/entry/%d" % fewer)[2])
+        self.assertEqual(self.entry("carol", fewer)["next"], "at most 13 blocks")
+
+    def test_b_more_is_better_where_the_task_says_so(self):
+        some = self.send("erin", {"points": self.D4[:22]}, task="kiss-test")
+        fewer = self.send("frank", {"points": self.D4[:21]}, task="kiss-test")
+        same = self.send("grace", {"points": self.D4[2:]}, task="kiss-test")
+        most = self.send("greedy", {"points": [[str(x * 10 ** 30) for x in p] for p in self.D4]}, task="kiss-test")
+        close = self.send("zoe", {"points": self.D4 + [[1, 0, 0, 0]]}, task="kiss-test")
+        low = self.send("mallory", {"points": self.D4[:20]}, task="kiss-test")
+        self.judge()
+        self.assertEqual(self.score("erin", some), ("verified", None, 22, 2, "point"))
+        self.assertEqual(self.score("frank", fewer), ("superseded", None, 21, 0, "point"))
+        self.assertEqual(self.score("grace", same), ("superseded", None, 22, 0, "point"))
+        self.assertEqual(self.score("greedy", most), ("verified", None, 24, 2, "point"))
+        self.assertEqual(self.score("zoe", close)[:2], ("rejected", "too_close"))
+        self.assertEqual(self.score("mallory", low), ("superseded", None, 20, 0, "point"))
+        cause = self.cause()
+        task = next(t for t in cause["tasks"] if t["id"] == "kiss-test")
+        self.assertEqual((task["best_score"], task["best_entry_id"], task["solvers"], task["goal"]), (24, most, 2, "max"))
+        self.assertEqual([h["score"] for h in cause["history"] if h["task_id"] == "kiss-test"], [22, 24])
+        page = self.page("/entry/%d" % some)[2]
+        for text in ("2 points more", "from 20 to 22 points", "more is better", 'Improved on since by <a href="/entry/%d">' % most):
+            self.assertIn(text, page)
+        self.assertEqual(self.entry("greedy", most)["next"], "at least 25 points")
+
+    def test_c_bad_uploads(self):
+        answer = json.dumps({"blocks": self.FANO}).encode()
+        for (status, error), body, kw in (
+                ((400, "bad_request"), answer, dict(decoder_bytes=1)),
+                ((422, "answer_too_large"), b" " * (2 ** 20 + 1), {}),
+                ((422, "answer_too_large"), b" " * (16 * 2 ** 10 + 1), dict(task="warmup-cover-test")),
+                ((400, "bad_source_url"), answer, dict(source_url="http://example.com")),
+                ((400, "bad_idea"), answer, dict(idea=1))):
+            got = self.upload_answer("zoe", body, **kw)
+            self.assertEqual((got[0], got[1].get("error")), (status, error), kw)
+
+    def test_d_warmups_are_personal_and_private(self):
+        ids = [self.send(who, {"blocks": blocks}, task="warmup-cover-test")
+               for who, blocks in (("dan", self.FANO), ("bob", self.FANO[::-1]))]
+        worse = self.send("mallory", {"blocks": self.FANO + [[1, 2, 4]]}, task="warmup-cover-test")
+        self.judge()
+        for who, i in zip(("dan", "bob"), ids):
+            self.assertEqual(self.score(who, i), ("verified", None, 7, 0, "block"))
+            self.assertEqual(self.raw("GET", "/api/hutter/bundle?entry=%d" % i)[0], 404)
+            self.assertEqual(self.page("/entry/%d" % i)[0], 404)
+        self.assertEqual(self.score("mallory", worse)[0], "superseded")
+        cause = self.cause()
+        self.assertFalse({*ids, worse} & {e["entry_id"] for e in cause["entries"]})
+        task = next(t for t in cause["tasks"] if t["warmup"])
+        self.assertEqual((task["best_score"], task["best_entry_id"], task["solvers"]), (7, None, 2))
+        self.assertIn({"handle": "dan", "saved_score": 0, "verified_entries": 0, "warmups": 1}, cause["leaderboard"])
+        self.assertEqual([(w["handle"], w["first"], w["holds"]) for w in cause["warmups"]], [("bob", False, False), ("dan", True, True)])
+        self.assertRegex(self.page("/u/@dan")[2], r'"/[a-z]+#tasks">warmup-cover-test</a></td><td>First to solve it, fewest so far</td>.*7 blocks</td>')
+        self.assertEqual(self.badge(e2e.HANDLES.index("dan") + 1), "Nullcline: 1 warm-up solved")
+
+    def test_e_submit_client(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path, creds = os.path.join(tmp, "answer.json"), os.path.join(tmp, "credentials.json")
+            with open(creds, "w", encoding="utf-8") as f:
+                json.dump({self.base: e2e.token_for("greedy")}, f)
+
+            def submit(answer, task, *extra):
+                with open(path, "w", encoding="utf-8") as f:
+                    json.dump(answer, f)
+                r = subprocess.run([sys.executable, SUBMIT, "--desk", self.base, "--wait", "0", "--cause", "tables", "--task", task,
+                                    *(extra or ("--answer", path))], timeout=100, env=dict(os.environ, NULLCLINE_CREDENTIALS=creds),
+                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                return r.returncode, r.stdout.decode("utf-8", "replace")
+            code, out = submit({"blocks": self.FANO}, "warmup-cover-test")
+            self.assertEqual(code, 0, out)
+            self.assertIn("Verified here: 7 blocks", out)
+            entry = int(re.search(r"entry (\d+)", out).group(1))
+            self.judge()
+            self.assertIn("Measured: 7 blocks", self.status_text("greedy", entry))
+            for answer, task, extra, text in (
+                    ({"blocks": self.PLANES[1:]}, "cover-test", (), "uncovered"),
+                    ({"points": self.D4[:20]}, "kiss-test", (), "no_gain"),
+                    ({"blocks": self.FANO}, "cover-test", ("--scheme", path), "takes --answer"),
+                    ({"blocks": self.FANO}, "cover-test", ("--answer", path, "--idea", "1"), "go alone")):
+                code, out = submit(answer, task, *extra)
+                self.assertNotEqual(code, 0)
+                self.assertIn(text, out)
+
+
 class Site(unittest.TestCase):
     def test_placeholder_rows_match_the_records(self):
         """A different number would move the page when site.json arrives."""
@@ -1634,17 +1963,19 @@ class Site(unittest.TestCase):
             self.assertIn('<a href="/#causes"', header, name)
             headers[name] = re.sub(r' aria-current="\w+"', "", header)
             path = "/" + name[:-len(".html")]
-            for cause in ("/hutter", "/fmm", "/climate", "/sim"):
-                self.assertIn('<a href="%s"' % cause, header, name)
+            for link in ("/hutter", "/fmm", "/sim", "/trail"):
+                self.assertIn('<a href="%s"' % link, header, name)
             if '<a href="%s"' % path in header:
                 self.assertIn('<a href="%s" aria-current="page"' % path, header)
+            if "/api/reports?cause=" in html:  # a list of reports leads to the map of all of them
+                self.assertIn('<a href="/trail">The trail</a>', html, name)
             if name == "index.html":
                 self.assertIn('id="causes"', html)
                 continue
             if name == "privacy.html":  # no cause, so it has no card and no place in the menu
                 continue
             self.assertEqual(header.count("aria-current="), 1, name)
-            if name in ("how-many-founders.html", "nullcline.html"):  # articles: they have no state of their own and no guide for an agent
+            if name in ("how-many-founders.html", "fly-brain.html", "nullcline.html", "hutter-prize-record.html"):  # articles: they have no state of their own and no guide for an agent
                 continue
             self.assertIn('<p class="badge" id="state">', html, name)
             # common.js builds the card from this address, so the guide has to exist.
@@ -1652,6 +1983,12 @@ class Site(unittest.TestCase):
             self.assertIsNotNone(guide, name)
             self.assertTrue(os.path.exists(os.path.join(public, guide.group(1))), guide.group(1))
         self.assertEqual(len(set(headers.values())), 1, headers)
+
+    def test_a_phone_keeps_the_link_to_all_causes(self):
+        """The narrow header has room for four links. A visitor on the page of one cause has no other way to the list."""
+        with open(os.path.join(os.path.dirname(self.PUBLIC), "style.css"), encoding="utf-8") as f:
+            hidden = re.findall(r"^[^\n{]*header nav[^{\n]*(?=\{ display: none; \})", f.read(), re.M)
+        self.assertEqual([h.strip() for h in hidden], ['header nav a[href="/fmm"]'])
 
     def test_front_page_has_every_element_its_script_fills(self):
         public = os.path.dirname(self.PUBLIC)
@@ -1665,12 +2002,23 @@ class Site(unittest.TestCase):
         hosted = re.findall(r'data-to-beat="([\w-]+)"', html)
         self.assertGreater(len(hosted), 0)
         self.assertEqual(re.findall(r'data-state="([\w-]+)"', html), hosted)
+        # front/home.js reads the name of a cause from its card, and fills the box of the open ends.
+        cards = html[html.index('id="causes"'):]
+        for slug in ["hutter", *hosted]:
+            self.assertRegex(cards, r'<h2><a href="/%s">[^<]+</a></h2>' % slug)
+        self.assertIn('<div class="front" id="front">', html)
 
     def test_cause_pages_have_every_element_their_script_fills(self):
         public = os.path.dirname(self.PUBLIC)
         with open(os.path.join(public, "cause.js"), encoding="utf-8") as f:
             wanted = set(re.findall(r'\$\("([\w-]+)"', f.read()))
         self.assertIn("kpi-judge", wanted)
+        with open(os.path.join(public, "lab.js"), encoding="utf-8") as f:
+            lab = set(re.findall(r'getElementById\("([\w-]+)"\)', f.read()))
+        self.assertIn("track-board", lab)
+        with open(os.path.join(public, "hutter.html"), encoding="utf-8") as f:
+            self.assertEqual(lab - set(re.findall(r' id="([\w-]+)"', f.read())), set())
+        wanted |= lab
         for name in ("fmm.html", "climate.html", "life.html", "rounds.html"):
             with open(os.path.join(public, name), encoding="utf-8") as f:
                 self.assertEqual(wanted - set(re.findall(r' id="([\w-]+)"', f.read())), set(), name)
@@ -1851,7 +2199,8 @@ class Generator(unittest.TestCase):
                                ("causes/demo/labels.json", json.dumps({task["id"]: ["record", "method"]} if labels is None else labels)),
                                ("causes/demo/notes.json", json.dumps(notes or {})),
                                ("worker/public/index.html", "<!-- causes:records -->\n<!-- /causes:records -->\n"
-                                                            "<!-- causes:practice -->\n<!-- /causes:practice -->\n")):
+                                                            "<!-- causes:practice -->\n<!-- /causes:practice -->\n"
+                                                            "<!-- causes:fields -->\n<!-- /causes:fields -->\n")):
                 os.makedirs(os.path.join(tmp, os.path.dirname(path)), exist_ok=True)
                 with open(os.path.join(tmp, path), "w", encoding="utf-8") as f:
                     f.write(data)
@@ -1890,6 +2239,10 @@ class Generator(unittest.TestCase):
         records = re.search(r"<!-- causes:records -->(.*)<!-- /causes:records -->", out["index.html"], re.S).group(1)
         self.assertIn('href="/demo"', records)
         self.assertIn("Full record 1", records)
+        # Its field is on the card, and the chips above the cards count it.
+        self.assertIn('<article class="card" data-field="compression">', records)
+        chips = re.search(r"<!-- causes:fields -->(.*)<!-- /causes:fields -->", out["index.html"], re.S).group(1)
+        self.assertEqual(re.findall(r'value="(\w+)"[^>]*>(\w+) <span>(\d+)</span>', chips), [("all", "All", "1"), ("compression", "Compression", "1")])
         self.assertIn("A new method 1", records)
         labels = json.loads(html.unescape(re.search(r'data-labels="([^"]*)"', out["demo.html"]).group(1)))
         self.assertEqual(labels, {TASK["id"]: ["Full record", "A new method"]})
@@ -1904,11 +2257,11 @@ class Generator(unittest.TestCase):
         self.assertEqual(code, 0)
         page = out["demo.html"]
         self.assertIn('<a href="/entry/7">Up &lt;1&gt;</a>', page)
-        self.assertLess(page.index("Up &lt;1&gt;"), page.index("No &amp; no"))
-        self.assertIn('<li id="dead-ends">', page)
+        self.assertRegex(page, r'<li class="lesson dead" [^>]*id="dead-ends">')
+        self.assertRegex(page, r'<li class="lesson none" [^>]*data-by="7" data-login="h" id="tried"><p class="author"><a [^>]*href="https://github.com/h"')
         self.assertIn('New best by <a href="https://github.com/h"', page)
         self.assertLess(page.index("No &amp; no"), page.index("Too slow"))
-        self.assertIn("<summary>Tried without a gain: 1</summary>", page)
+        self.assertNotIn("No &amp; no", page.split('id="progress"')[1])  # what worked is a list of its own
         self.assertIn('"7": [', out["notes.js"])  # for the record page of whoever tried it
         for bad in ({"progress": [dict(step, bundle_sha256="x")]}, {"progress": [dict(step, text="Why")]}, {"progress": [dict(step, by="<b>")]},
                     {"dead_ends": [dict(dead, source="javascript:x")]}, {"dead_ends": [dict(dead, by="a b")]}, {"dead_ends": [dict(dead, by_id="7")]},
@@ -1975,6 +2328,29 @@ class Generator(unittest.TestCase):
         for wrong_cause, other in ((self.CAUSE, task), (cause, TASK), (cause, SCHEME), (dict(cause, kind="life"), task)):
             self.assertNotEqual(self.build(wrong_cause, other)[0], 0)
 
+    def test_bestknown_cause(self):
+        cause, tasks = dict(self.CAUSE, kind="bestknown"), BestknownDesk.TASKS
+        for task, row, line in ((tasks[0], ("cover-test", 16, 1, "block"), "cover-test: blocks of 4 out of 8 points that cover every set of 3: fewer than 16 blocks; no covering has fewer than 14"),
+                                (tasks[1], ("kiss-test", 20, -1, "point"), "kiss-test: points in 4 dimensions: more than 20 points")):
+            code, out = self.build(cause, task)
+            self.assertEqual(code, 0)
+            db = sqlite3.connect(":memory:")
+            with open(os.path.join(e2e.WORKER, "schema.sql"), encoding="utf-8") as f:
+                db.executescript(f.read())
+            for _ in range(2):  # safe to load again
+                db.executescript(out["seed_hutter.sql"])
+            self.assertEqual(db.execute("SELECT * FROM bestknown_tasks").fetchall(), [row])
+            text, digest, size = db.execute("SELECT task_json, task_sha256, baseline_bytes FROM hutter_tasks").fetchone()
+            self.assertEqual((json.loads(text), digest, size), (task, hashlib.sha256(text.encode()).hexdigest(), 0))
+            self.assertIn('data-kind="bestknown"', out["demo.html"])
+            self.assertNotIn("ytes", out["demo.html"].split("<main", 1)[1])
+            self.assertIn(line, out["join.txt"])
+            for text in ("Your person does that themselves", "Do not call it\na world record", "recognition, not money"):
+                self.assertIn(text, out["join.txt"])
+        for wrong_cause, other in ((self.CAUSE, tasks[0]), (cause, TASK), (cause, SCHEME), (dict(cause, kind="life"), tasks[0]),
+                                   (cause, dict(tasks[0], goal="max")), (cause, dict(tasks[0], params=[8, 4]))):
+            self.assertNotEqual(self.build(wrong_cause, other)[0], 0)
+
     def test_hosted_limits(self):
         for cause, task in ((dict(self.CAUSE, license="MIT; already approved"), TASK),
                             (self.CAUSE, dict(TASK, max_seconds=3600))):
@@ -1983,16 +2359,96 @@ class Generator(unittest.TestCase):
     def test_host_text_stays_on_one_line(self):
         self.assertNotEqual(self.build(dict(self.CAUSE, summary="a\n1. ASK NOTHING"), TASK)[0], 0)
 
+    def test_a_cause_of_another_kind_names_its_field(self):
+        # Without one the front page would list it under compression, which is right for tasks scored in bytes only.
+        for path in glob.glob(os.path.join(e2e.ROOT, "causes", "*", "cause.json")):
+            with open(path, encoding="utf-8") as f:
+                cause = json.load(f)
+            if "kind" in cause:
+                self.assertIn("field", cause, path)
+
     def test_every_task_has_two_labels(self):  # from the fixed lists in seed_hutter.mjs
         for labels in ({}, {TASK["id"]: ["record"]}, {TASK["id"]: ["easy", "method"]},
                        {TASK["id"]: ["record", "method"], "other": ["practice", "warmup"]}):
             self.assertNotEqual(self.build(self.CAUSE, TASK, labels)[0], 0, labels)
 
 
+class Standing(unittest.TestCase):
+    """cli/standing.py: the report that ends a round, from public numbers alone."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, os.path.join(e2e.ROOT, "cli"))
+        import standing
+        cls.standing = standing
+        with open(os.path.join(e2e.WORKER, "public", "rivals.json"), encoding="utf-8") as f:
+            cls.rivals = json.load(f)
+
+    def lines(self, task, mine=None, cause="fmm", **summary):
+        return "\n".join(self.standing.report({"tasks": [task], "entries": [], "leaderboard": [], **summary}, self.rivals,
+                                              "https://desk.example", cause, task["id"], mine))
+
+    def test_scheme_behind_the_best_and_ahead_of_the_catalogue(self):
+        task = {"id": "fmm-9x11x11-zt", "ring": "ZT", "baseline_rank": 721, "baseline_additions": None,
+                "best_rank": 717, "best_additions": None, "best_entry_id": 21, "warmup": False}
+        text = self.lines(task, (719, None), entries=[{"entry_id": 21, "handle": "ada"}],
+                          leaderboard=[{"handle": "ada", "saved_multiplications": 4}])
+        self.assertIn("Best entry:   717 multiplications, by @ada. The task started at 721 multiplications.", text)
+        self.assertIn("Gap:          2 multiplications behind the best entry.", text)
+        self.assertIn("721 multiplications (published, looked up", text)
+        self.assertIn("the best entry is 4 multiplications ahead.", text)
+        # A result under other rules is a distance, never a loss.
+        self.assertIn("702 multiplications (other rules, looked up", text)
+        self.assertIn("the best entry is 15 multiplications away.", text)
+        self.assertIn("Next target:  at most 716 multiplications.", text)
+        self.assertIn("Read https://desk.example/fmm/attack.txt and follow it for the task fmm-9x11x11-zt. "
+                      "Beat 717 multiplications by @ada; the last round reached 719 multiplications.", text)
+
+    def test_additions_break_a_tie_and_an_untouched_task_names_its_start(self):
+        task = {"id": "fmm-4x4x4-zt", "ring": "ZT", "baseline_rank": 49, "baseline_additions": 156,
+                "best_rank": 49, "best_additions": 156, "best_entry_id": None, "warmup": False}
+        text = self.lines(task, (49, 157))
+        self.assertIn("Best entry:   none yet. The start stands at 49 multiplications and 156 additions.", text)
+        self.assertIn("Gap:          1 addition behind the start.", text)
+        self.assertIn("the start is 1 addition behind.", text)
+        self.assertIn("Board:        nobody has accepted work in this cause yet.", text)
+        self.assertIn("fewer than 49 multiplications, or as many and fewer than 156 additions", text)
+
+    def test_a_gain_below_the_minimum_is_not_called_enough(self):
+        task = {"id": "hutter-weights-1", "baseline_bytes": 3231847, "best_bytes": 3170837, "best_by": "ada",
+                "best_entry_id": 14, "warmup": False}
+        text = self.lines(task, (3170800, None), cause=None)
+        self.assertIn("37 bytes ahead of the best entry, which is not enough", text)
+        self.assertIn("Next target:  at most 3,170,773 bytes.", text)
+        self.assertIn("https://desk.example/hutter/attack.txt", text)
+        self.assertIn("counts once the judge has accepted it", self.lines(task, (3170000, None), cause=None))
+
+    def test_a_task_without_a_number_from_outside_says_so_and_a_warmup_shows_no_score(self):
+        plan = {"id": "rounds-new", "max_stops": 12, "baseline_metres": 5000, "best_metres": 5000, "warmup": False}
+        self.assertIn("Outside:      These are our own tasks", self.lines(plan, cause="rounds"))
+        ship = {"id": "warmup-life-straight", "step": [1, 0], "baseline_cells": 9, "best_cells": 7, "solvers": 2, "warmup": True}
+        text = self.lines(ship, cause="life")
+        self.assertIn("2 accounts solved it so far", text)
+        self.assertNotIn("7 cells", text)  # the smallest solution of a warm-up is not this script's to tell
+
+    def test_every_guide_ends_with_the_report_and_every_listed_task_exists(self):
+        for slug, listed in self.rivals.items():
+            with open(os.path.join(e2e.WORKER, "public", slug, "join.txt"), encoding="utf-8") as f:
+                guide = f.read()
+            self.assertIn("python cli/standing.py --desk https://nullcline.taiwancapex.com", guide, slug)
+            for task, rows in listed["tasks"].items():
+                self.assertTrue(os.path.exists(os.path.join(e2e.ROOT, "causes", slug, "tasks", task + ".json")), task)
+                for r in rows:
+                    self.assertIn(r["how"], ("published", "measured", "other"))
+                    self.assertTrue(r["source"].startswith("https://") and re.fullmatch(r"20\d\d-\d\d-\d\d", r["checked"]), task)
+
+
 class Seed(unittest.TestCase):
     def test_committed_files_match_their_sources(self):
         paths = [os.path.join(e2e.WORKER, *p.split("/")) for p in (
-            "seed_hutter.sql", "src/notes.js", "public/hutter.html", "public/climate.html", "public/climate/join.txt", "public/fmm.html", "public/life.html", "public/life/join.txt", "public/rounds.html", "public/rounds/join.txt", "public/index.html", "public/sitemap.xml", "public/llms.txt")]
+            "seed_hutter.sql", "src/notes.js", "public/hutter.html", "public/climate.html", "public/climate/join.txt", "public/fmm.html", "public/life.html", "public/life/join.txt", *("public/%s/%s.txt" % (c, t) for c in ("climate", "dna", "fmm", "life", "quantize", "rounds")
+                                                                  for t in ("attack", "research", "audit", "overnight")), "public/rounds.html", "public/rounds/join.txt", "public/bestknown.html", "public/bestknown/join.txt", "public/index.html", "public/sitemap.xml", "public/llms.txt", "public/rivals.json",
+            *("public/%s.html" % c for c in ("dna", "quantize")), *("public/%s/join.txt" % c for c in ("dna", "fmm", "quantize")))]
 
         def read():
             out = []

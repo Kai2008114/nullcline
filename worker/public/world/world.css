@@ -3,6 +3,9 @@
 @media (prefers-color-scheme: dark) {
   :root { --g0: #00a888; --g1: #e76624; --g2: #338ced; --sea: #143359; --land: #3f3d33; --ice: #6f86a5; --band: rgb(255 255 255 / .12); }
 }
+/* The longest name of an event fits on one line, on the line of the other numbers */
+.stats #event { font-size: 1.125rem; }
+@media (min-width: 62rem) { .stats #event { font-size: 1.125rem; line-height: 2rem; letter-spacing: -.01em; white-space: nowrap; } }
 canvas { display: block; width: 100%; touch-action: pan-y; }
 button.outline { box-shadow: inset 0 0 0 1px var(--ink); }
 .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .25rem 1rem; margin: 2.5rem 0 0; }
@@ -46,6 +49,18 @@ button.outline { box-shadow: inset 0 0 0 1px var(--ink); }
 .book .no b { font-weight: 400; }
 .book span { font-size: .9rem; color: var(--soft); }
 #designs td:is(:first-child, :nth-child(2), :nth-child(4)) { white-space: nowrap; }
+@media (max-width: 44rem) {
+  /* The traits go below their species: in a column of their own they made each row as high as the screen */
+  #designs, #designs tbody { display: block; }
+  #designs thead { display: none; }
+  #designs tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 1rem; padding: .6rem 0; border-bottom: 1px solid var(--line); }
+  #designs td { border: 0; padding: 0; }
+  #designs td:nth-child(3) { grid-area: 1 / 2; }
+  #designs td:nth-child(3)::after { content: " epochs"; }
+  #designs td:nth-child(4) { text-align: right; }
+  #designs td:nth-child(4)::before { content: "epoch "; }
+  #designs td:nth-child(5) { grid-column: 1 / -1; }
+}
 .tip { position: fixed; z-index: 9; max-width: 18rem; padding: .6rem .8rem; pointer-events: none; background: var(--page); border: 1px solid var(--line); border-radius: 6px; box-shadow: var(--lift); font-size: .95rem; line-height: 1.4; }
 .tip b { display: block; }
 /* Design a species. The block is dark in the light theme and light in the dark one. */

@@ -32,7 +32,9 @@ export function causeMove(tasks) {
     if (main[0].best_bytes) return `${by}The next one needs at most ${bytes(main[0].best_bytes - MIN_GAIN)} bytes.${first}`;
     if (main[0].best_cells) return `${by}The next one needs at most ${bytes(main[0].best_cells - 1)} cells.${first}`;
   }
-  return "";
+  const single = main.filter((t) => t.solvers === 1).length;
+  if (!main.length) return "";
+  return `Every main task has an accepted entry${single ? `, ${single === main.length ? "each" : `${bytes(single)} of ${bytes(main.length)}`} from one account only` : ""}. The next one has to beat the best score in the table.${first}`;
 }
 
 // An empty text hides the line. Its element names the place to start in data-link, and can name

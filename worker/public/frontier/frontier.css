@@ -1,0 +1,14 @@
+/* Frontier. Loaded after style.css, whose colours it uses. */
+button.outline { box-shadow: inset 0 0 0 1px var(--ink); }
+.problem { border-top: 1px solid var(--line); padding-top: .5rem; }
+.problem .facts > div { display: grid; grid-template-columns: 9rem 1fr; gap: 0 1.5rem; }
+.problem .facts dd { margin: 0; font-weight: 400; }
+.problem .facts dd span { font-weight: 600; }
+@media (max-width: 40rem) { .problem .facts > div { grid-template-columns: 1fr; } }
+.fr-try { display: grid; gap: .4rem; max-width: 46rem; margin: 1rem 0; }
+.fr-try label { font-weight: 600; }
+.fr-try select, .fr-try textarea { width: 100%; padding: .6rem .75rem; border: 1px solid var(--soft); border-radius: 6px; background: var(--page); color: var(--ink); font: 1rem/1.5 ui-monospace, Consolas, monospace; }
+.fr-try select { min-height: 2.75rem; font-family: inherit; }
+.fr-try textarea { min-height: 11rem; resize: vertical; overflow-wrap: anywhere; }
+.fr-result { min-height: 3.2em; font-weight: 600; }
+#numbers { max-width: 30rem; min-height: 7.5rem; }

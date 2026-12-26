@@ -1,6 +1,7 @@
 // Turns a running world into numbers for the page and entries for the chronicle. It reads the world and
 // never changes it. Every sentence is a fixed template filled with results: contributors write no text.
 import { DISASTERS, GUILD, HAB, INNOVATIONS, REGIONS } from "./engine.js";
+import { person } from "../person.js";
 
 export const describe = (t) => {
   const parts = t.f.map((i) => INNOVATIONS[i].name);
@@ -95,8 +96,4 @@ export class Recorder {
 // What stays on record of a species: its traits at birth.
 export const card = (s) => ({ id: s.id, name: s.name, parent: s.parent, by: s.by, born: s.born, died: s.died, t: { ...s.t, f: [...s.t.f] } });
 
-// How an account is shown. ':' cannot occur in a GitHub login: src/google.js and saveAccount in src/auth.js use it.
-export function person(handle) {
-  const [kind, id] = handle.split(":");
-  return id === undefined ? `@${handle}` : `${kind === "google" ? "Google" : "GitHub"} user ${id}`;
-}
+export { person };

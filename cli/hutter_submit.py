@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""Verify a Hutter bundle, a matrix scheme, a spaceship or a plan of rounds on this computer, then upload it to the Desk.
+"""Verify a Hutter bundle, a matrix scheme, a spaceship, a plan of rounds or an answer to a record table on this
+computer, then upload it to the Desk.
 
     python cli/hutter_submit.py --desk URL --task hutter-weights-1 \\
         --decoder d.wasm --blob b.bin --source-url https://github.com/you/your-decoder
     python cli/hutter_submit.py --desk URL --cause fmm --task fmm-4x4x4-zt --scheme s.json
     python cli/hutter_submit.py --desk URL --cause life --task life-slope-3 --pattern ship.rle
     python cli/hutter_submit.py --desk URL --cause rounds --task rounds-taiwan --plan plan.json
+    python cli/hutter_submit.py --desk URL --cause bestknown --task sorting-17 --answer answer.json
     python cli/hutter_submit.py --desk URL --status 12
 
 Needs Node 22.13 or later. Verified bundles and the source link become public, except
-for warm-up tasks. Warm-ups, schemes, spaceships and plans need no source link.
+for warm-up tasks. Warm-ups, schemes, spaceships, plans and answers need no source link.
 """
 import argparse
 import hashlib
@@ -22,12 +24,14 @@ import tempfile
 import time
 
 import nullcline_worker as nc
+import standing
 
 CAUSES = os.path.join(nc.HERE, "..", "causes")
 SCHEME_TASK = ("id", "n", "ring", "baseline_rank", "baseline_additions", "source")  # the fields of its file
 LIFE_TASK = ("id", "step", "baseline_cells", "source")
 ROUNDS_TASK = ("id", "sites", "sites_sha256", "bases", "max_stops", "baseline_metres")
 ROUNDS_MIN_GAIN = 100  # metres, as in worker/src/rounds.js
+BESTKNOWN_TASK = ("id", "problem", "params", "goal", "baseline", "source", "as_of")
 BOUNDED_TASK = ("id", "rows", "cols", "target_bytes", "reference_sha256", "moments_sha256", "max_error",
                 "baseline_bytes", "copies", "max_memory_mib", "max_seconds")  # a bundle within an error bound
 NEAR_TASK = ("id", "target_bytes", "reference_sha256", "max_difference",
@@ -60,6 +64,9 @@ def show(e):
     if e.get("cells") is not None:
         print("Measured: %d cells, moves (%d, %d) in %d generations" % (e["cells"], e["dx"], e["dy"], e["period"]))
         print("Credit: %d cells saved" % e["saved_cells"] if e["status"] == "verified" else "No credit")
+    if e.get("score") is not None:
+        print("Measured: %d %ss" % (e["score"], e["unit"]))
+        print("Credit: %d past the best before it" % e["saved_score"] if e["status"] == "verified" else "No credit")
     if e.get("metres") is not None:
         print("Measured: %d metres in %d rounds" % (e["metres"], e["rounds"]))
         print("Credit: %d metres saved" % e["saved_metres"] if e["status"] == "verified" else "No credit")
@@ -93,6 +100,7 @@ def main(argv=None):
     ap.add_argument("--scheme", help="file of a matrix scheme, instead of --decoder and --blob")
     ap.add_argument("--pattern", help="RLE file of a spaceship, instead of --decoder and --blob")
     ap.add_argument("--plan", help="JSON file of service rounds, instead of --decoder and --blob")
+    ap.add_argument("--answer", help="JSON file of an answer to a record table, instead of --decoder and --blob")
     ap.add_argument("--idea", type=int, metavar="ISSUE",
                     help="number of the idea you built on; its author gets 25%% of the credit")
     ap.add_argument("--builds-on", metavar="REPORTS", help="numbers of the reports you built on, such as 12,15; "
@@ -116,14 +124,15 @@ def main(argv=None):
             print("Desk error: %s" % err, file=sys.stderr)
             return 1
         show(e)
+        standing.show(desk, a.cause, e["task_id"])
         return 0
-    single = a.scheme or a.pattern or a.plan  # one file with a score of its own, not a decoder and its data
-    if single and (a.decoder or a.blob or a.idea or [a.scheme, a.pattern, a.plan].count(None) < 2):
-        ap.error("--scheme, --pattern and --plan go alone, without --decoder, --blob and --idea")
+    single = a.scheme or a.pattern or a.plan or a.answer  # one file with a score of its own, not a decoder and its data
+    if single and (a.decoder or a.blob or a.idea or [a.scheme, a.pattern, a.plan, a.answer].count(None) < 3):
+        ap.error("--scheme, --pattern, --plan and --answer go alone, without --decoder, --blob and --idea")
     if not (a.task and (single or (a.decoder and a.blob))):
-        ap.error("--task is required, with --decoder and --blob, or with --scheme, --pattern or --plan")
+        ap.error("--task is required, with --decoder and --blob, or with --scheme, --pattern, --plan or --answer")
     if not a.source_url and not single and not a.task.startswith("warmup-"):
-        ap.error("--source-url is required, except for warm-ups, schemes, spaceships and plans")
+        ap.error("--source-url is required, except for warm-ups, schemes, spaceships, plans and answers")
     for name in ("agent", "model"):
         if getattr(a, name) and not TOOL.fullmatch(getattr(a, name)):
             ap.error("--%s takes up to 40 letters, digits, spaces and . _ : + / ( ) -" % name)
@@ -143,14 +152,15 @@ def main(argv=None):
         ap.error("the desk has no task %r; it has: %s" % (a.task, ", ".join(sorted(tasks))))
     task = tasks[a.task]
     takes = "--scheme" if "ring" in task else "--pattern" if "step" in task else (
-        "--plan" if "max_stops" in task else "--decoder and --blob")
-    if takes != ("--scheme" if a.scheme else "--pattern" if a.pattern else "--plan" if a.plan else "--decoder and --blob"):
+        "--plan" if "max_stops" in task else "--answer" if "problem" in task else "--decoder and --blob")
+    if takes != ("--scheme" if a.scheme else "--pattern" if a.pattern else "--plan" if a.plan else (
+            "--answer" if a.answer else "--decoder and --blob")):
         ap.error("the task %s takes %s" % (a.task, takes))
     bounded, near = "max_error" in task, "max_difference" in task
     folder = "fmm" if a.scheme else "life" if a.pattern else "rounds" if a.plan else (
-        "quantize" if bounded else "probe" if near else "hutter")
+        "bestknown" if a.answer else "quantize" if bounded else "probe" if near else "hutter")
     fields = SCHEME_TASK if a.scheme else LIFE_TASK if a.pattern else ROUNDS_TASK if a.plan else (
-        BOUNDED_TASK if bounded else NEAR_TASK if near else None)
+        BESTKNOWN_TASK if a.answer else BOUNDED_TASK if bounded else NEAR_TASK if near else None)
     with tempfile.TemporaryDirectory() as tmp:
         task_file = os.path.join(tmp, "task.json")
         with open(task_file, "w", encoding="utf-8") as f:
@@ -166,6 +176,7 @@ def main(argv=None):
         print("Not submitted: %s %s" % (local["verdict"], local.get("reason", "")), file=sys.stderr)
         if local["verdict"] == "no_gain" and not a.task.startswith("warmup-"):
             print(PASS_ON, file=sys.stderr)
+            standing.show(desk, a.cause, a.task)
         return 1
     result = local["result"]
     if a.scheme:
@@ -176,6 +187,7 @@ def main(argv=None):
             print("Not submitted: %s does not beat the best entry, %s" % (
                 score(rank, result["additions"]), score(best, task["best_additions"])), file=sys.stderr)
             print(PASS_ON, file=sys.stderr)
+            standing.show(desk, a.cause, a.task, (rank, result["additions"] if task["best_additions"] is not None else None))
             return 1
         print("Verified here: " + score(rank, result["additions"]), flush=True)
     elif a.pattern:
@@ -183,6 +195,7 @@ def main(argv=None):
             print("Not submitted: %d cells do not beat the best ship, %d" % (
                 result["cells"], task["best_cells"]), file=sys.stderr)
             print(PASS_ON, file=sys.stderr)
+            standing.show(desk, a.cause, a.task, (result["cells"], None))
             return 1
         print("Verified here: %d cells, moves (%d, %d) in %d generations" % (
             result["cells"], result["dx"], result["dy"], result["period"]), flush=True)
@@ -191,8 +204,17 @@ def main(argv=None):
             print("Not submitted: %d metres are not at least %d shorter than the best plan, %d" % (
                 result["metres"], ROUNDS_MIN_GAIN, task["best_metres"]), file=sys.stderr)
             print(PASS_ON, file=sys.stderr)
+            standing.show(desk, a.cause, a.task, (result["metres"], None))
             return 1
         print("Verified here: %d metres in %d rounds" % (result["metres"], result["rounds"]), flush=True)
+    elif a.answer:
+        fewer = task["goal"] == "min"
+        if not task["warmup"] and (result["score"] >= task["best_score"] if fewer else result["score"] <= task["best_score"]):
+            print("Not submitted: %d %ss do not beat the best answer, %d" % (
+                result["score"], task["unit"], task["best_score"]), file=sys.stderr)
+            print(PASS_ON, file=sys.stderr)
+            return 1
+        print("Verified here: %d %ss" % (result["score"], task["unit"]), flush=True)
     else:
         print("Verified here: %d bytes in total" % result["total_bytes"], flush=True)
 
@@ -224,6 +246,7 @@ def main(argv=None):
             return 0
         if e:
             show(e)
+            standing.show(desk, a.cause, a.task)
         else:
             print("Not judged yet. Use the command above later.")
     return 0

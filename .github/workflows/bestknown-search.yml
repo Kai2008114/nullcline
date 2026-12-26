@@ -1,0 +1,79 @@
+# A search for a covering design with fewer blocks than a task of causes/bestknown asks for.
+# By hand only: no schedule, no secrets, nothing is sent to the Desk or to anybody's table.
+# What a run finds is kept as a file of the run for 30 days. A person then decides what to do with it.
+name: bestknown-search
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: Task of causes/bestknown/tasks, without .json
+        type: choice
+        options: [covering-34-12-5, covering-28-13-6, covering-35-10-5, warmup-covering-fano]
+        default: covering-34-12-5
+      blocks:
+        description: Number of blocks; empty means one fewer than the table
+        required: false
+      minutes:
+        description: Minutes for each seed, at most 300
+        default: "30"
+      seeds:
+        description: How many seeds run side by side, at most 8
+        default: "4"
+permissions:
+  contents: read
+jobs:
+  seeds:
+    runs-on: ubuntu-24.04
+    outputs:
+      list: ${{ steps.list.outputs.list }}
+    steps:
+      - id: list
+        env:
+          SEEDS: ${{ inputs.seeds }}
+        run: |
+          case "$SEEDS" in [1-8]) ;; *) echo "seeds must be 1 to 8"; exit 1 ;; esac
+          echo "list=[$(seq -s, 1 "$SEEDS")]" >> "$GITHUB_OUTPUT"
+  search:
+    needs: seeds
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: ${{ fromJSON(needs.seeds.outputs.list) }}
+    env:
+      TASK: causes/bestknown/tasks/${{ inputs.task }}.json
+      BLOCKS: ${{ inputs.blocks }}
+      MINUTES: ${{ inputs.minutes }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.13.0
+      - name: Search
+        run: |
+          case "$MINUTES" in ''|*[!0-9]*) echo "minutes must be a number"; exit 1 ;; esac
+          [ "$MINUTES" -ge 1 ] && [ "$MINUTES" -le 300 ] || { echo "minutes must be 1 to 300"; exit 1; }
+          case "$BLOCKS" in *[!0-9]*) echo "blocks must be a number"; exit 1 ;; esac
+          # The steps are more than the time allows, so the clock ends the run.
+          node cli/bestknown_cover.mjs --task "$TASK" ${BLOCKS:+--blocks "$BLOCKS"} --steps 1000000000000 \
+            --seconds "$((MINUTES * 60))" --seed "${{ matrix.seed }}" --out answer.json | tee report.json || true
+      - name: Verify what was found
+        run: |
+          if [ -f answer.json ]; then
+            node causes/bestknown/verify.mjs --task "$TASK" --answer answer.json | tee verdict.json || true
+          else
+            echo "No covering was found."
+          fi
+          { echo '```json'; cat report.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ inputs.task }}-seed-${{ matrix.seed }}
+          path: |
+            report.json
+            answer.json
+            verdict.json
+          retention-days: 30
+          if-no-files-found: warn

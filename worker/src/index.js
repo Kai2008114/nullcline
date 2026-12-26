@@ -13,6 +13,7 @@ import {
 import { postFeedback } from "./feedback.js";
 import { entryPage, profilePage, publishTaskBadges, refreshRecentBadges, reportPage } from "./records.js";
 import { apiReports, postReport, refreshReports, withdrawReport } from "./reports.js";
+import { apiWorking, postWorking, refreshWorking, stopWorking } from "./working.js";
 import { advanceWorld, publishWorld, worldDesign, worldDesigns, worldLog, worldState, worldSummary } from "./world.js";
 
 const LEASE_SECONDS = 20 * 60;
@@ -322,6 +323,8 @@ async function deskSubmit(request, env, ctx, session) {
 //   account known only for that is no user. One who did sign in, but left no work and no live session, is missed.
 // - A warm-up counts once per account, however often the account improves its own solution.
 // - Tokens count for accepted entries only: a failed upload is sent again with the same number.
+// - Multiplications and metres are summed apart and never enter the bytes. An accepted entry saved its distance
+//   from the best one before it, so each sum is start minus best over the main tasks, as on the causes' own pages.
 // - Evidence verdicts are left out of the progress, because no machine checks them.
 const LAB_STATS = `
   WITH done AS (SELECT e.github_id, e.judged_at AS at, e.credit_bytes FROM hutter_entries e
@@ -354,6 +357,10 @@ const LAB_STATS = `
     (SELECT COUNT(*) FROM cells WHERE status = 'verified') AS verified_sim_cells,
     (SELECT COUNT(*) FROM cells) AS total_sim_cells,
     COALESCE((SELECT SUM(credit_bytes) FROM done), 0) AS bytes_saved_total,
+    COALESCE((SELECT SUM(r.saved_multiplications) FROM scheme_results r JOIN hutter_entries e ON e.id = r.entry_id
+      WHERE e.status = 'verified'), 0) AS multiplications_saved_total,
+    COALESCE((SELECT SUM(r.saved_metres) FROM rounds_results r JOIN hutter_entries e ON e.id = r.entry_id
+      WHERE e.status = 'verified'), 0) AS metres_saved_total,
     (SELECT COUNT(*) FROM done WHERE at > ?1 - 86400)
       + (SELECT COUNT(*) FROM cells WHERE status = 'verified' AND verified_at > ?1 - 86400) AS verified_24h,
     (SELECT COUNT(*) FROM hutter_entries WHERE status = 'pending')
@@ -488,6 +495,8 @@ const ROUTES = {
   "/desk/hutter/entry": ["GET", "member", hutterEntry],
   "/desk/report": ["POST", "member", postReport],
   "/desk/report/withdraw": ["POST", "member", withdrawReport],
+  "/desk/working": ["POST", "member", postWorking],
+  "/desk/working/stop": ["POST", "member", stopWorking],
   "/desk/world/design": ["POST", "player", worldDesign],
   "/desk/world/designs": ["GET", "player", worldDesigns],
   "/judge/hutter/next": ["GET", "judge", judgeNext],
@@ -497,6 +506,7 @@ const ROUTES = {
   "/api/hutter/bundle": ["GET", "public", hutterBundle],
   "/api/cause": ["GET", "public", (c) => cached(c, causeSummary, "slug")],
   "/api/reports": ["GET", "public", (c) => cached(c, apiReports, "cause")],
+  "/api/working": ["GET", "public", (c) => cached(c, apiWorking)],
   "/api/summary": ["GET", "public", (c) => cached(c, apiSummary)],
   "/api/world": ["GET", "public", (c) => cached(c, worldSummary)],
   "/api/world/state": ["GET", "public", (c) => cached(c, worldState)],
@@ -553,6 +563,7 @@ export default {
     await wakeJudge(env);
     await publishSnapshot(env); // the page calls a copy older than 25 minutes late
     await refreshReports(env);
+    await refreshWorking(env);
     await advanceWorld(env); // after the rest, so that trouble in the world cannot stop the judge
     await publishWorld(env);
   },

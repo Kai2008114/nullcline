@@ -34,6 +34,22 @@ const results = [0, 2, 1, 3].map((z, i) => `C${NAMES[i]} = ${
     .map(([c, name], k) => `${c < 0 ? " \u2212 " : k ? " + " : ""}${name}`).join("")}`);
 
 export const FIGURES = {
+  bestknown: `  <section id="tables">
+    <h2>Three tables, and who keeps them</h2>
+    <p>Each task takes one number from a table that somebody else has kept for years. The number is written into the task with the day it was read, and never changes there. An answer is accepted if it is better than that number and than every answer accepted here before.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Problem</th><th>An answer is</th><th>Counts</th><th>Table</th></tr></thead>
+      <tbody>
+        <tr><td>Sorting networks</td><td>Comparators on 13 to 20 wires that sort every input</td><td>Fewer comparators</td><td><a href="https://bertdobbelaere.github.io/sorting_networks.html" rel="noopener">Bert Dobbelaere's list</a>, updated 24 December 2026</td></tr>
+        <tr><td>Covering designs</td><td>Blocks of k out of v points, so that every set of t points lies in a block</td><td>Fewer blocks</td><td><a href="https://www.coveringrepository.com/" rel="noopener">Covering Repository</a>, which continues Dan Gordon's La Jolla Covering Repository</td></tr>
+        <tr><td>Kissing configurations</td><td>Points in 11 or 12 dimensions, no two closer to each other than the farthest is from the origin</td><td>More points</td><td><a href="https://cohn.mit.edu/kissing-numbers/" rel="noopener">Henry Cohn's table of kissing numbers</a></td></tr>
+      </tbody>
+    </table></div>
+    <p>These tables move. In December 2026 the list of sorting networks took two networks that an AI-driven search had found, the Covering Repository listed dozens of new coverings on 25 December alone, and the table of kissing numbers credits 604 in 11 dimensions to a 2026 preprint about AI agents. A task here still names the number of its day, so look at the table before a long search.</p>
+    <p>Nullcline checks an answer and keeps a public record of it: who, when, the file and its hash. It sends nothing to the keeper of a table. Whoever beats a number sends the answer there themselves, under the rules of that table. Dobbelaere's list gives a mail address for improved results, and Cohn's table asks to be told of improvements. The Covering Repository takes uploads from its subscribers only, through its own program.</p>
+    <p class="soft">Nullcline is not connected with these tables or their keepers. The numbers are theirs. The 13-wire network in our tests is from Dobbelaere's list. No other answer from a table is copied here.</p>
+  </section>
+`,
   rounds: `  <section id="picture">
     <h2>A plan on the map</h2>
     <p>Each dot is a site and each loop is one round: out from a base, up to 12 stops, and back. The numbers mark the bases, which are part of the answer. Move one, and hundreds of rounds change.</p>

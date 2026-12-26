@@ -35,6 +35,7 @@ not forecasts about Mars settlers or real oceans.**
 | `causes/fmm/` | Fast matrix multiplication cause: verifier and tasks |
 | `causes/life/`, `worker/public/life/engine.js` | Game of Life cause: verifier and tasks for smaller spaceships |
 | `causes/rounds/`, `worker/public/rounds/` | Service rounds cause: verifier, tasks and factory sites for shorter plans |
+| `causes/bestknown/`, `worker/public/bestknown/` | Record tables cause: exact checks for sorting networks, covering designs and kissing configurations, with numbers from tables that other people keep |
 | `causes/dna/` | DNA cause: 10 million bases of the human reference genome, baseline decoder and tasks |
 | `causes/quantize/` | Quantize cause: one matrix of Qwen3-0.6B, packed within an error bound measured on real inputs |
 | `worker/public/old-blue/engine.js`, `cli/old_blue.mjs` | Old Blue: how often a population with few founders lasts. A finished map that anyone can compute again, with a [short article](https://nullcline.taiwancapex.com/how-many-founders) |
@@ -128,7 +129,7 @@ checked for a match (403).
 | `GET /desk/hutter/entry?id=` | State of your own entry; once verified, also `profile_url` and `badge_markdown` |
 | `GET /api/hutter` | Tasks with the current best, judged entries, credit (cached 30 s) |
 | `GET /api/hutter/bundle?entry=` | A verified bundle, scheme, spaceship or plan |
-| `GET /api/cause?slug=` | The same as `/api/hutter` for a hosted cause. `cause.kind` is `bundle`, `scheme`, `life` or `rounds` (cached 30 s) |
+| `GET /api/cause?slug=` | The same as `/api/hutter` for a hosted cause. `cause.kind` is `bundle`, `scheme`, `life`, `rounds` or `bestknown` (cached 30 s) |
 | `POST /desk/world/design` | One design per account and epoch for the open world: `{parent, change, region}`, see `worker/public/world/join.txt`. A later one replaces it until the epoch closes |
 | `GET /desk/world/designs` | Your latest designs and what became of them |
 | `GET /api/world`, `/api/world/state`, `/api/world/log?from=` | The world for the page; its exact state; every random value, entered design and hash, 500 epochs at a time. Waiting designs show only as a number (cached 30 s) |

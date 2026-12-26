@@ -32,12 +32,13 @@ one judge serves every cause.
 `"kind": "scheme"` is for tasks that take matrix multiplication schemes; their files have the
 format described in [fmm/README.md](fmm/README.md). `"kind": "life"` is for tasks that take spaceships
 in the Game of Life, see [life/README.md](life/README.md). `"kind": "rounds"` is for tasks that take plans of
-service rounds, see [rounds/README.md](rounds/README.md); their site files are in `worker/public/rounds/`. Without it entries are decoder bundles. A
+service rounds, see [rounds/README.md](rounds/README.md); their site files are in `worker/public/rounds/`. `"kind": "bestknown"` is for tasks that take an answer
+to a number in somebody else's record table, see [bestknown/README.md](bestknown/README.md). Without it entries are decoder bundles. A
 bundle task with a `max_error` does not restore its file exactly; [quantize/README.md](quantize/README.md)
 says how its error is measured, and for now only that cause has such tasks. A bundle task with a
 `max_difference` restores 16-bit numbers, each within that distance of a reference; [probe/README.md](probe/README.md)
 has the rule, and for now only that cause has such tasks. All
-tasks of a cause are of one kind. `starts_at` and `ends_at` are optional and apply to the time of upload. The folder name is
+tasks of a cause are of one kind. `"field"` is optional and says which chip of the front page shows the cause: `compression` (the default), `mathematics`, `planning` or `simulation`. `starts_at` and `ends_at` are optional and apply to the time of upload. The folder name is
 the slug. A task file has the format described in [hutter/README.md](hutter/README.md),
 and its id must be new across all causes. Publish the target file, or a script that
 rebuilds it, in your folder.
@@ -81,9 +82,10 @@ Then run `node worker/seed_hutter.mjs`, which writes the database rows, `/<slug>
 
 ## What a cause can do, and cannot yet
 
-- There are six checks: exact reproduction of a file by a smaller decoder and blob, the same within
+- There are seven checks: exact reproduction of a file by a smaller decoder and blob, the same within
   an error bound (only for causes/quantize), the same with every number close to a reference (only for
-  causes/probe), exact matrix multiplication schemes, spaceships, and plans of service rounds.
+  causes/probe), exact matrix multiplication schemes, spaceships, plans
+  of service rounds, and answers to a number in somebody else's record table.
 - Credit is what an entry saves against the best one so far (bytes, or multiplications and
   additions), so an entry built on a published one earns only its own gain. Accepted work is
   published at once.

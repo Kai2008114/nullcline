@@ -1,6 +1,13 @@
 {
  "causes": [
   {
+   "slug": "bestknown",
+   "title": "Beat a number in a public record table",
+   "records": [],
+   "dead_ends": [],
+   "tried": []
+  },
+  {
    "slug": "climate",
    "title": "Pack a century of US temperatures",
    "records": [
@@ -49,7 +56,20 @@
   {
    "slug": "fmm",
    "title": "Multiply small matrices in fewer steps",
-   "records": [],
+   "records": [
+    {
+     "entry": 21,
+     "by": "taiwancapex",
+     "date": "2026-12-25",
+     "title": "First step: 717 multiplications, 4 fewer"
+    },
+    {
+     "entry": 22,
+     "by": "taiwancapex",
+     "date": "2026-12-25",
+     "title": "716 multiplications, 1 fewer"
+    }
+   ],
    "dead_ends": [],
    "tried": []
   },
@@ -233,9 +253,25 @@
   {
    "slug": "quantize",
    "title": "Shrink a layer of Qwen3 within an error bound",
-   "records": [],
+   "records": [
+    {
+     "entry": 16,
+     "by": "taiwancapex",
+     "date": "2026-12-24",
+     "title": "First step: 18.0% smaller"
+    }
+   ],
    "dead_ends": [],
-   "tried": []
+   "tried": [
+    {
+     "title": "Groups with 2 bits next to 3 and 4",
+     "text": "With 3 and 4 bits alone the entry had 1,330,957 bytes. Allowing 2 bits moved 34 of 24,576 groups there and saved 336 bytes. Groups of another size, or bits chosen by the gain per byte with all three widths at once, were not measured.",
+     "date": "2026-12-24",
+     "source": "https://github.com/taiwancapex/nullcline/tree/d3a569a3f8086d68d113813d1e14d329225ab5ca/causes/quantize/entries/mixed-bits",
+     "by": "taiwancapex",
+     "by_id": 84448966
+    }
+   ]
   },
   {
    "slug": "rounds",

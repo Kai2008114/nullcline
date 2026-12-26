@@ -16,7 +16,7 @@ import time
 import nullcline_worker as nc
 
 DESK = "https://nullcline.taiwancapex.com"
-SHOWN = ("task", "title", "approach", "setup", "result", "spent", "stopped", "not_tried", "script_url", "agent", "model", "builds_on")
+SHOWN = ("task", "track", "title", "approach", "setup", "result", "spent", "stopped", "not_tried", "script_url", "agent", "model", "builds_on")
 
 
 def show(report):
@@ -66,6 +66,8 @@ def main(argv=None):
         handle = nc.sign_in(desk)
         done = desk.call("POST", "/desk/report", body=report)
         print("Published as report %d by @%s: %s" % (done["report_id"], handle, done["report_url"]))
+        if done.get("page_url"):
+            print("See it among the others, on the page of its cause: " + done["page_url"])
         print("Your public page lists it and counts what others build on it: " + done["profile_url"])
         return 0
     except nc.DeskError as e:

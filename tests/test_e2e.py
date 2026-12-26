@@ -452,7 +452,7 @@ class Test3Desk(DeskHarness, unittest.TestCase):
             "active_sessions": len(HANDLES), "reported_tokens": None, "token_reports": 0,
             "tokens_source": "self-reported", "progress": {
                 "active_causes": 1, "verified_entries": 0, "verified_sim_cells": 0, "total_sim_cells": 201,
-                "bytes_saved_total": 0, "verified_24h": 0, "waiting_queue": 1}})
+                "bytes_saved_total": 0, "multiplications_saved_total": 0, "metres_saved_total": 0, "verified_24h": 0, "waiting_queue": 1}})
         phase_map = self.call("GET", "/api/phase-map?scenario=" + engine.MARS)[1]
         self.assertEqual(phase_map["points"], [])
         self.assertEqual(phase_map["waiting"], [{"task_id": self.TASK, "results": 2}])
