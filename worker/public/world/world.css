@@ -8,13 +8,18 @@
 @media (min-width: 62rem) { .stats #event { font-size: 1.125rem; line-height: 2rem; letter-spacing: -.01em; white-space: nowrap; } }
 canvas { display: block; width: 100%; touch-action: pan-y; }
 button.outline { box-shadow: inset 0 0 0 1px var(--ink); }
-.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .25rem 1rem; margin: 2.5rem 0 0; }
-.top p { margin: 0; }
-.top .badge { margin-right: auto; }
-.top .link { text-decoration: underline; }
-.top + h1 { margin-top: .75rem; }
-.world-top { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 2rem; margin-top: 2rem; }
-.planet, .chronicle { margin: 0; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .25rem 1rem; margin: 2.5rem 0 0; }
+.bar p { margin: 0; }
+.bar .badge { margin-right: auto; }
+.bar .link { text-decoration: underline; }
+/* The planet beside the title. On a phone it comes right after it */
+.opening { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); grid-template-rows: auto 1fr; column-gap: 3rem; align-items: start; margin-top: .75rem; }
+.opening h1 { margin: 0 0 1rem; font-size: clamp(2.1rem, 4.2vw, 3rem); }
+.opening .planet { grid-column: 2; grid-row: 1 / span 2; }
+.opening-text { grid-column: 1; }
+.opening .notice { margin-bottom: 0; }
+.opening + .pulse { margin-top: 1.5rem; }
+.planet { margin: 0; }
 .planet figcaption { font: 600 1.6rem/1.2 var(--font-display); margin-bottom: .75rem; }
 .planet figcaption span { font: 400 1rem var(--font-body); color: var(--soft); }
 .planet .soft { margin: .5rem 0 0; }
@@ -31,7 +36,7 @@ button.outline { box-shadow: inset 0 0 0 1px var(--ink); }
 .legend i.ground { width: 1.1rem; height: .9rem; border: 1px solid var(--line); }
 .g0 { background: var(--g0); } .g1 { background: var(--g1); } .g2 { background: var(--g2); }
 .sea { background: var(--sea); } .land { background: var(--land); } .ice { background: var(--ice); }
-#log { height: 27rem; margin: 0; padding: 0; overflow: auto; list-style: none; border-top: 1px solid var(--line); }
+#log { height: 20rem; margin: 0; padding: 0; overflow: auto; list-style: none; border-top: 1px solid var(--line); }
 #log li { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr); gap: .5rem; padding: .4rem 0; border-bottom: 1px solid var(--line); }
 #log time { color: var(--soft); }
 #log :is(.first, .mass, .world) { font-weight: 600; }
@@ -65,6 +70,11 @@ button.outline { box-shadow: inset 0 0 0 1px var(--ink); }
 .tip b { display: block; }
 /* Design a species. The block is dark in the light theme and light in the dark one. */
 .join h3 { margin: 1.75rem 0 .35rem; font-size: 1.15rem; }
+.starters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin: .75rem 0 0; padding: 0; list-style: none; }
+.starters li { display: flex; flex-direction: column; align-items: start; padding: 1rem 1.25rem 1.25rem; border: 1px solid color-mix(in srgb, var(--page) 35%, transparent); border-radius: 6px; }
+.starters h3 { margin: 0 0 .35rem; }
+.starters .idea { min-height: 4.8em; margin: 0 0 1rem; } /* three lines, also while loading */
+.starters button { margin-top: auto; }
 /* The three steps side by side. The result of a trial comes after step 2, and needs the whole width. */
 @media (min-width: 56rem) {
   .way-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 2.5rem; }
@@ -88,8 +98,10 @@ button.outline { box-shadow: inset 0 0 0 1px var(--ink); }
 #google:disabled { opacity: .55; }
 #mine ul { margin: 0; padding-left: 1.25rem; }
 @media (max-width: 44rem) {
-  .world-top { grid-template-columns: minmax(0, 1fr); }
-  #log { height: 20rem; }
+  .opening { grid-template-columns: minmax(0, 1fr); }
+  .opening .planet, .opening-text { grid-area: auto; }
+  .opening .planet { margin: 1rem 0 1.25rem; }
+  .starters { grid-template-columns: minmax(0, 1fr); }
   #tree { height: 22rem; }
   #parts { height: 28rem; }
 }

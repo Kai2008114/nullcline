@@ -86,7 +86,7 @@ export function start(state, { parent, change, region = null }) {
   const parentLabel = label(p), [born] = w.accept([{ by: 0, parent, change, region }]);
   if (born.error) return born;
   const child = w.species[born.species], [r] = places(child), now = pressures(w, child, r);
-  return { lost: made.lost, lines: [
+  return { lost: made.lost, growth: now.growth, lines: [
     `child of ${parentLabel}: ${describe(made.t)}`,
     `budget ${cost(made.t).toFixed(2)} of ${BUDGET}${made.lost.length ? `; it loses ${made.lost.join(", ")}` : ""}`,
     `starts in ${ground(w, r)}: growth ${signed(now.growth)} (below 0 it shrinks), climate fit ${now.fit.toFixed(2)}`,
@@ -119,6 +119,34 @@ export function futures(state, { parent, change, region = null }, { runs = 40, e
     ...marks.map((m, i) => `  after ${String(m).padStart(3)} epochs: alive in ${seen[i].length}${seen[i].length ? `; median biomass ${middle(seen[i].map((e) => e[0])).toFixed(2)}, ${middle(seen[i].map((e) => e[1]))} regions, number ${middle(seen[i].map((e) => e[2]))} by biomass` : ""}`),
     ...(kept && without.length ? [`its parent ${label(p)} has ${p.total.toFixed(2)} now; after ${epochs} epochs ${middle(seen.at(-1).map((e) => e[3])).toFixed(2)} with this child, ${middle(without).toFixed(2)} without it`] : []),
     `Between two designs, a difference under ${Math.ceil(2 * Math.sqrt(n / 2))} of ${n} futures can be chance.`] };
+}
+
+// ---------------------------------------------------------------------------
+// Three designs to start from, for somebody without an idea or an AI. Each follows one idea, and the rules accept all of them.
+// The same world gives everybody the same three. They are starting points, chosen by their growth on the first day, not predictions.
+
+const step = (from, to, most) => Number(Math.max(-most, Math.min(most, to - from)).toFixed(1));
+const changes = (list) => Object.fromEntries(Object.entries(list).filter(([, v]) => v));
+
+export function starters(state) {
+  const w = World.restore(state), big = largest(w.alive), taken = new Set(), chosen = [];
+  const best = (kind, list) => {
+    const [first] = list.filter(({ design: d }) => !taken.has(d.parent) && Object.keys(d.change).length)
+      .map((x) => ({ ...x, kind, at: start(state, x.design) })).filter((x) => !x.at.error).sort((a, b) => b.at.growth - a.at.growth);
+    if (!first) return;
+    taken.add(first.design.parent);
+    chosen.push({ kind: first.kind, design: first.design, parent: w.species[first.design.parent].name, about: first.about });
+  };
+  // Something that hardly anybody eats, and the nearest relative that could learn to
+  best("eat", openings(w).flatMap((food) => big.filter((s) => s.t.guild === food.t.guild + 1).slice(0, 8).map((s) => ({ about: food.name, design: { parent: s.id, change: changes({
+    size: step(s.t.size, food.t.size + (s.t.guild === 1 ? 0.8 : 1.2), LIMITS.size), temperature: step(s.t.topt, food.t.topt, LIMITS.temperature),
+    ...(food.t.hab !== s.t.hab && { habitat: HAB[s.t.hab + Math.sign(food.t.hab - s.t.hab)] }) }) } }))));
+  // A region next door where the parent does not live
+  best("move", big.slice(0, 12).flatMap((s) => [...new Set(places(s).flatMap((r) => w.near[r]))].filter((r) => !s.n[r] && Math.abs(w.temp[r] - s.t.topt) > 2)
+    .map((r) => ({ about: r, design: { parent: s.id, change: changes({ temperature: step(s.t.topt, w.temp[r], LIMITS.temperature) }), region: r } }))));
+  // A part that the parent does not have
+  best("part", big.slice(0, 12).flatMap((s) => canAdd(w, s).map((x) => ({ about: x.name, design: { parent: s.id, change: { add: x.id } } }))));
+  return chosen;
 }
 
 // ---------------------------------------------------------------------------

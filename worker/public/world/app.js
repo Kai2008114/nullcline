@@ -269,7 +269,7 @@ async function refresh() {
   if (replaying) return;
   try {
     data = await load();
-    $("world").hidden = $("now").hidden = !data.world;
+    $("world").hidden = $("now").hidden = $("planet").hidden = !data.world;
     $("replay").disabled = !data.world?.epoch;
     badge($("state"), !data.world ? "Not started" : data.world.status === "ended" ? "Ended" : now() < data.world.started_at ? "Starts soon" : "Live");
     if (!data.world) return status("No world is running yet.", "loading");

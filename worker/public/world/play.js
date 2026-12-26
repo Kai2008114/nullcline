@@ -53,11 +53,14 @@ async function loadWorld() {
   const reply = await desk("/api/world/state");
   if (reply.state.version !== VERSION) throw new Error("the rules have changed; reload this page");
   if (reply.epoch !== world?.epoch || reply.world !== world?.world) $("prompt").value = prompt(reply.state);
+  const moved = reply.epoch !== world?.epoch || reply.world !== world?.world;
   world = reply;
+  if (moved) showStarters();
 }
 const fresh = () => world && now() < world.next_at + 60;
 // Loaded before the click, because some browsers allow copying only right after one.
 new IntersectionObserver((seen) => { if (seen.some((x) => x.isIntersecting) && !fresh()) loadWorld().catch(() => {}); }, { rootMargin: "50px" }).observe($("prompt-copy"));
+new IntersectionObserver((seen) => { if (seen.some((x) => x.isIntersecting) && !fresh()) loadWorld().catch(() => world || noStarters()); }, { rootMargin: "400px" }).observe($("starters"));
 
 $("prompt-copy").addEventListener("click", async () => {
   if (!fresh()) {
@@ -70,6 +73,7 @@ $("prompt-copy").addEventListener("click", async () => {
 // ---------------------------------------------------------------------------
 // 2. The trial
 
+const choose = tabs($("ways"), (way) => { for (const w of ["chat", "agent"]) $(`way-${w}`).hidden = w !== way; });
 let design = null, worker = null; // the design that was tried and can be sent
 function clear() {
   worker?.terminate();
@@ -82,6 +86,36 @@ function clear() {
 }
 $("answer").addEventListener("input", () => { draft.set($("answer").value.slice(0, 50_000)); clear(); });
 $("answer").value = draft.get() ?? "";
+
+// Three designs that anybody can try at once. They are found in a worker, because that takes a phone about a second.
+const IDEAS = {
+  eat: (x) => `Hardly anyone eats ${x.about}. This child of ${x.parent} is made to.`,
+  move: (x) => `${x.parent} does not live in region ${x.about}. This child is made for its climate, ${Math.abs(x.design.change.temperature)}°C ${x.design.change.temperature > 0 ? "warmer" : "cooler"}.`,
+  part: (x) => `A child of ${x.parent} with something its parent lacks: ${x.about}.`,
+};
+const noStarters = () => { for (const card of $("starters").children) { card.querySelector(".idea").textContent = "This one could not be made. Reload the page to try again."; card.querySelector("button").disabled = true; } };
+function showStarters() {
+  const finder = new Worker("/world/trial.js", { type: "module" }), { epoch } = world;
+  finder.onerror = () => { finder.terminate(); noStarters(); };
+  finder.onmessage = ({ data: m }) => {
+    finder.terminate();
+    if (world.epoch !== epoch) return;
+    if (!m.starters) return noStarters();
+    [...$("starters").children].forEach((card, i) => {
+      const x = m.starters.find((s) => s.kind === Object.keys(IDEAS)[i]), button = card.querySelector("button");
+      card.querySelector(".idea").textContent = x ? IDEAS[x.kind](x) : "The world has no room for this one now.";
+      button.disabled = !x;
+      button.onclick = () => {
+        choose("chat");
+        $("answer").value = JSON.stringify(x.design);
+        draft.set($("answer").value);
+        $("answer").scrollIntoView({ block: "center" });
+        $("try").click();
+      };
+    });
+  };
+  finder.postMessage({ state: world.state });
+}
 
 $("try").addEventListener("click", async () => {
   clear();
@@ -317,7 +351,7 @@ async function showMine() {
 
 // ---------------------------------------------------------------------------
 
-tabs($("ways"), (way) => { for (const w of ["chat", "agent"]) $(`way-${w}`).hidden = w !== way; })("chat");
+choose("chat");
 if (tried.get()?.at > now() - 3600) { // the trial from before the way to GitHub
   design = tried.get().design;
   $("verdict").textContent = tried.get().verdict;

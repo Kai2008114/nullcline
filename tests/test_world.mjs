@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { INNOVATIONS, REGIONS, World, cost, design, openTo, sha256, BUDGET } from "../worker/public/world/engine.js";
 import { Recorder, card, person } from "../worker/public/world/chronicle.js";
-import { findDesign, futures, look, options, prompt, start } from "../worker/public/world/scout.js";
+import { findDesign, futures, look, options, prompt, start, starters } from "../worker/public/world/scout.js";
 import { beacon, play } from "./world_players.mjs";
 
 const path = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url));
@@ -154,4 +154,27 @@ test("the page has every element its scripts fill", () => {
     const code = readFileSync(path(`worker/public/world/${file}`), "utf8");
     for (const [, id] of code.matchAll(/(?:\$|note|copy)\((?:[^"()]*, )?"([\w-]+)"/g)) assert.ok(ids.includes(id), `${file}: ${id}`);
   }
+});
+
+test("three designs to start from follow the rules, whatever the world looks like", () => {
+  const w = new World("starters");
+  for (let i = 0; i < 160; i++) {
+    if (i % 40 === 0) {
+      const state = w.save(), found = starters(state);
+      assert.deepEqual(found, starters(state));
+      assert.equal(new Set(found.map((x) => x.design.parent)).size, found.length);
+      for (const x of found) {
+        assert.equal(start(state, x.design).error, undefined);
+        assert.deepEqual(findDesign(JSON.stringify(x.design)).design, { region: null, ...x.design });
+      }
+      // Now and then everything is eaten by somebody. Then the first is missing, and its card says so.
+      if (i) assert.deepEqual(found.map((x) => x.kind).filter((kind) => kind !== "eat"), ["move", "part"]);
+    }
+    w.step(i.toString(16).padStart(64, "0"));
+  }
+});
+
+test("the page shows the planet before the form, and the three designs before the tabs", () => {
+  const html = readFileSync(path("worker/public/world.html"), "utf8"), at = ["<h1>", 'id="map"', 'id="replay"', 'id="join"', 'id="starters"', 'id="ways"'].map((x) => html.indexOf(x));
+  assert.ok(at.every((x, i) => x > (at[i - 1] ?? 0)), at.join(" "));
 });

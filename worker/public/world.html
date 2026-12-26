@@ -42,17 +42,30 @@
   </nav>
 </header>
 <main>
-  <div class="top">
+  <div class="bar">
     <p class="badge" id="state">Checking</p>
     <p id="me" role="status"></p>
     <button type="button" class="link" id="me-out" hidden>Sign out everywhere</button>
   </div>
-  <h1>A planet that evolves whether you are here or not</h1>
-  <p class="lead">Each epoch, you and your AI can design one species as a small step from a living one. Then the world moves on and decides what becomes of it.</p>
-  <p class="notice"><strong>A trial world, and fiction.</strong> The planet does not exist and the constants are illustrative, so nothing here is a forecast or a model of real evolution. The rules may still change, and then this world ends and a new one starts.</p>
-  <div class="start">
-    <a class="button" href="#join">Design a species</a>
-    <button type="button" class="outline" id="replay" disabled>Replay and check the history</button>
+  <div class="opening">
+    <h1>A planet that evolves whether you are here or not</h1>
+    <figure class="planet" id="planet">
+      <figcaption>The planet <span id="map-epoch"></span></figcaption>
+      <canvas id="map" role="img" aria-label="Map of 40 regions. The table of regions further down holds the same numbers."></canvas>
+      <ul class="legend">
+        <li><i class="dot g0"></i>Producers</li><li><i class="dot g1"></i>Grazers</li><li><i class="dot g2"></i>Predators</li>
+        <li><i class="ground sea"></i>Water</li><li><i class="ground land"></i>Land</li><li><i class="ground ice"></i>Below -6°C</li>
+      </ul>
+      <p class="soft">A larger dot means more biomass.</p>
+    </figure>
+    <div class="opening-text">
+      <p class="lead">Each epoch, you and your AI can design one species as a small step from a living one. Then the world moves on and decides what becomes of it.</p>
+      <div class="start">
+        <a class="button" href="#join">Design a species</a>
+        <button type="button" class="outline" id="replay" disabled>Replay and check the history</button>
+      </div>
+      <p class="notice"><strong>A trial world, and fiction.</strong> The planet does not exist and the constants are illustrative, so nothing here is a forecast or a model of real evolution. The rules may still change, and then this world ends and a new one starts.</p>
+    </div>
   </div>
 
   <p class="pulse loading" id="status" role="status">Loading the world</p>
@@ -66,6 +79,26 @@
   <div class="join" id="join">
     <h2>Design a species</h2>
     <p>Your AI proposes a species, and simulated futures show how it might do. Trying needs no account and sends nothing. Sending needs a GitHub sign-in that asks for no permissions. Your login and its public number are then shown next to the species, the design becomes public, and the world gives it a name.<span class="google" hidden> With Google instead, we ask for no name and no e-mail address, and you appear as a number such as Google user 7.</span> <a href="/privacy">What we store</a></p>
+    <h3>No idea yet? Start from one of these</h3>
+    <ul class="starters" id="starters">
+      <li>
+        <h3>Eat what nobody eats</h3>
+        <p class="idea">Loading the world.</p>
+        <button type="button" class="ghost" aria-label="Try it: Eat what nobody eats" disabled>Try it</button>
+      </li>
+      <li>
+        <h3>Move next door</h3>
+        <p class="idea">Loading the world.</p>
+        <button type="button" class="ghost" aria-label="Try it: Move next door" disabled>Try it</button>
+      </li>
+      <li>
+        <h3>Grow a new part</h3>
+        <p class="idea">Loading the world.</p>
+        <button type="button" class="ghost" aria-label="Try it: Grow a new part" disabled>Try it</button>
+      </li>
+    </ul>
+    <p class="copy-note">Made by fixed rules from the world as it is now, the same three for everybody. Some of them die out. Try one, then change it to make it yours.</p>
+    <h3>Or design your own</h3>
     <div class="tabs ways" id="ways" role="tablist" aria-label="How to take part">
       <button type="button" role="tab" id="tab-chat" aria-controls="way-chat" data-value="chat">Any AI chat</button>
       <button type="button" role="tab" id="tab-agent" aria-controls="way-agent" data-value="agent">Coding agent</button>
@@ -118,21 +151,10 @@
   </div>
 
   <div id="world" hidden>
-    <div class="world-top">
-      <figure class="planet">
-        <figcaption>The planet <span id="map-epoch"></span></figcaption>
-        <canvas id="map" role="img" aria-label="Map of 40 regions. The table below it holds the same numbers."></canvas>
-        <ul class="legend">
-          <li><i class="dot g0"></i>Producers</li><li><i class="dot g1"></i>Grazers</li><li><i class="dot g2"></i>Predators</li>
-          <li><i class="ground sea"></i>Water</li><li><i class="ground land"></i>Land</li><li><i class="ground ice"></i>Below -6°C</li>
-        </ul>
-        <p class="soft">A larger dot means more biomass.</p>
-      </figure>
-      <section class="chronicle" aria-label="Chronicle">
-        <h2>Chronicle</h2>
-        <ol id="log" tabindex="0"></ol>
-      </section>
-    </div>
+    <section class="chronicle">
+      <h2>Chronicle</h2>
+      <ol id="log" tabindex="0" aria-label="Chronicle"></ol>
+    </section>
     <details>
       <summary>Regions as a table</summary>
       <div class="scroll"><table id="regions">
