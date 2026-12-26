@@ -1139,7 +1139,7 @@ ${guides.map((p) => [`- [${p.title}](${SITE}/${p.path}/join.txt)`, ...Object.key
 // records if a win at any task means more than practice, otherwise practice.
 const index = join(publicDir, "index.html");
 const card = (c, pairs = Object.values(c.labels)) => `
-      <article class="card" data-field="${c.field}">
+      <article class="card" data-field="${c.field}">${picture(c.slug)}
         <div class="status">
           <p class="badge" data-state="${c.slug}">Checking</p>
           <p class="soft">${AREAS[c.field]} · Hosted by <a href="https://github.com/${escape(c.host)}" rel="nofollow noopener">@${escape(c.host)}</a></p>
@@ -1153,6 +1153,11 @@ const card = (c, pairs = Object.values(c.labels)) => `
         </dl>
         <a class="button quiet" href="/${c.slug}#join" aria-label="Join cause: ${escape(c.title)}">Join cause</a>
       </article>`;
+// The picture on a card, drawn from real data by card_pictures.mjs. A new cause has none until that script knows it.
+const pictures = JSON.parse(readFileSync(new URL("./card-pictures.json", import.meta.url), "utf8"));
+const picture = (slug) => (!pictures[slug] ? "" : `
+        <svg class="shot" viewBox="0 0 480 96" role="img" aria-label="${escape(pictures[slug].label)}">${
+  pictures[slug].paths.map(([kind, d, id]) => `<path class="${kind}"${id ? ` id="${id}"` : ""} d="${d}"/>`).join("")}</svg>`);
 const isRecord = (c) => Object.values(c.labels).some(([means]) => means !== MEANS.practice);
 const html = readFileSync(index, "utf8");
 let marked = html;
@@ -1161,6 +1166,7 @@ for (const [group, keep] of [["records", isRecord], ["practice", (c) => !isRecor
   if (!marker.test(html)) throw new Error(`index.html has lost its causes:${group} markers`);
   marked = marked.replace(marker, (_, a, b) => a + causes.filter(keep).map((c) => card(c)).join("") + b);
 }
+marked = marked.replace(/(<!-- picture:([\w-]+) -->)[\s\S]*?(\r?\n\s*<!-- \/picture -->)/g, (_, a, slug, b) => a + picture(slug) + b); // cards written by hand
 // The chips above the cards count every card of a field, also the ones written by hand.
 {
   const marker = /(<!-- causes:fields -->)[\s\S]*?(\r?\n\s*<!-- \/causes:fields -->)/;

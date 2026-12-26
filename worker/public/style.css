@@ -416,7 +416,27 @@ button.outline { box-shadow: inset 0 0 0 1px var(--ink); }
 .card .button, .card .facts a, .card .status a { position: relative; }
 .card h2 a:hover { text-decoration: underline; }
 .card .button { align-self: start; }
-.card h2 + p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; } /* the page of the cause has the whole text */
+/* The page of a hosted cause has the whole text. Cards written by hand are never cut: their last words say "not a forecast" */
+.card:has([data-to-beat]) h2 + p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+/* The picture on top of a card, from card_pictures.mjs. It fills the card from edge to edge. */
+.shot { display: block; flex: none; width: calc(100% + 3rem); margin: -1.5rem -1.5rem 1rem; aspect-ratio: 5; border-bottom: 1px solid var(--line); border-radius: 0 11px 0 0; background: var(--sheet); }
+.shot path { fill: none; stroke: var(--strip); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.shot .ink { stroke: var(--ink); }
+.shot .soft { stroke: var(--soft); stroke-width: 1; opacity: .55; }
+.shot .faint { stroke: var(--line); }
+.shot .thin { stroke-width: 1; }
+.shot .goal { stroke: var(--goal); stroke-dasharray: 5 6; }
+.shot .goal.solid { stroke-dasharray: none; }
+.shot .dots, .shot .ink:not(.thin, .bars) { stroke-width: 7; }
+.shot .dots.small { stroke-width: 4; }
+.shot .cell.cell { stroke-width: 6; }
+.shot .big.big { stroke-width: 11; }
+.shot .bars.bars { stroke-width: 3; stroke-linecap: butt; }
+.shot .ink.ring.ring { stroke-width: 4; }
+.card .gap { min-height: 3.2em; } /* two lines, also while loading */
+.brief .card .gap { min-height: 1.6em; margin-bottom: .5rem; }
+.brief .card:has([data-to-beat]) h2 + p { -webkit-line-clamp: 2; }
+.brief .shot { width: calc(100% + 2.5rem); margin: -1rem -1.25rem .75rem; }
 /* Practice: the heading of the group already says what a win means, and the whole card is a link */
 .brief { gap: 1rem; }
 .brief .card { padding: 1rem 1.25rem; }
@@ -424,7 +444,7 @@ button.outline { box-shadow: inset 0 0 0 1px var(--ink); }
 .brief .card h2 + p { margin-bottom: .5rem; }
 .brief .card .status { margin-bottom: .4rem; }
 .brief .card .badge { margin-bottom: 0; }
-.brief .card .button, .brief .card .facts > div:nth-child(n+2) { display: none; }
+.brief .card .button, .brief .card .facts > div:not(:has([data-to-beat])) { display: none; }
 .brief .card .facts { margin-bottom: 0; }
 .brief .card .facts > div { border: 0; padding: 0; }
 /* An odd last card takes the whole row, with its button at the side, unless a field is chosen: then cards are hidden and "last" means nothing */

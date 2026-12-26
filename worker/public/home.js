@@ -156,7 +156,10 @@ async function loadSummary() {
       : `${bytes(total - verified)} simulations are open`;
     $("sim-cells").textContent = `${bytes(verified)} / ${bytes(total)} cells verified`
       + (waiting ? `, ${bytes(waiting)} waiting for a match` : "");
-    $("sim-fill").style.width = `${total ? (verified / total) * 100 : 0}%`;
+    // Counts only, from the left: which cell has which result is for /sim to show.
+    const dots = document.querySelector("#sim-fill").previousElementSibling.getAttribute("d").match(/M[^M]+/g);
+    $("sim-fill").setAttribute("d", dots.slice(0, verified).join(""));
+    $("sim-wait").setAttribute("d", dots.slice(verified, verified + waiting).join(""));
     badge($("sim-badge"), "Live");
   } catch {
     if (!loaded.summary) {
@@ -171,11 +174,7 @@ async function loadSummary() {
 function drawSite(site) {
   if (!site) return;
   const sizes = site.records.map((r) => r.bytes);
-  const best = Math.min(...sizes), widest = Math.max(...sizes);
-  $("hutter-fill").classList.add("squeeze");
-  $("hutter-fill").style.width = `${(best / widest) * 100}%`;
-  $("hutter-goal").style.left = `${(site.goal_bytes / widest) * 100}%`;
-  $("hutter-goal").hidden = false;
+  const best = Math.min(...sizes);
   $("hutter-gap").textContent = `Smallest tested entry, by another team: ${mb(best)}, `
     + `${mb(best - site.goal_bytes)} above the 90 MB goal`;
 }

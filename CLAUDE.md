@@ -23,6 +23,7 @@ Read `README.md` first for what the API and the scoring do.
 | `CONTRIBUTING.md` | How to propose a problem, what is accepted, who decides. The name and logos are outside MIT: "License and name" in `README.md` |
 | `causes/README.md`, `worker/public/cause.js` | Hosted causes: a folder with `cause.json` and tasks; they share the `hutter_*` tables and judge |
 | `worker/figures.mjs`, `worker/public/climate/bits.js` | The picture on a hosted cause's page. `bits.json` was measured by both encoders with a counter added; the counter is not in the repository |
+| `worker/card_pictures.mjs`, `worker/card-pictures.json` | Pictures on the front page's cards, drawn from real data. Run the script by hand, then `seed_hutter.mjs`; a new cause or card needs an entry there (a test counts them), and `hutter` a new run after a record in `site.json`. `/sim`'s shows counts only, never results of unverified cells |
 | `worker/public/steps.js` | "Best over time" on a hosted cause's page: one line of steps per task, from `history` in its summary. Hutter's own chart is in `hutter/app.js` |
 | `worker/src/records.js`, `worker/public/records.css` | `/u/<github_id>`, `/entry/<id>` and the SVG badges, which are written to the public bucket |
 | `worker/src/card.js`, `worker/card_font.py` | `/entry/<id>.png`, the picture of a link to a record: a PNG drawn by hand, with letters from `card-font.bin`, which the script writes from the site's fonts |

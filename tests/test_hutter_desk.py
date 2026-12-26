@@ -2006,6 +2006,11 @@ class Site(unittest.TestCase):
         cards = html[html.index('id="causes"'):]
         for slug in ["hutter", *hosted]:
             self.assertRegex(cards, r'<h2><a href="/%s">[^<]+</a></h2>' % slug)
+        # Every card has its picture, and only cards of hosted causes may cut their text: the others end with "not a forecast".
+        self.assertEqual(html.count('<svg class="shot"'), html.count('<article class="card"'))
+        with open(os.path.join(public, "style.css"), encoding="utf-8") as f:
+            clamped = [line for line in f.read().split("\n") if "line-clamp" in line and ".card" in line]
+        self.assertTrue(clamped and all(":has([data-to-beat]) h2 + p" in line for line in clamped), clamped)
         # Both ways in lead somewhere: to pages that need no account, and to the card with the command.
         self.assertLess(html.index('id="flow"'), html.index('id="play"'))
         for link in ("/world", "/old-blue", "/life#ship", "#start"):
