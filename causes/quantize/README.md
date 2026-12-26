@@ -85,8 +85,9 @@ saw.
 | Rounding to one step per row, entropy coded | 0.0210 | 0.0206 | 0.0211 | 1,317,133 |
 | [GPTQ](https://arxiv.org/abs/2210.17323), fitted on A, entropy coded | 0.0181 | 0.0210 | 0.0213 | 978,782 |
 | GPTQ, fitted on A and B together | 0.0210 | 0.0209 | 0.0233 | 948,704 |
+| Best entry so far (entry 27, decoder included), fitted on A, step chosen on B | 0.0185 | 0.0210 | 0.0214 | 828,229 |
 
-So a known method already saves about 40%. Vector quantization, trellis codes, outliers kept apart and
+So a known method already saves about 40%. The best entry, measured on C on 2026-12-26, is 1.7% over the bound there: about as accurate as GPTQ on new text, in about 15% fewer bytes. Vector quantization, trellis codes, outliers kept apart and
 low-rank corrections were not tried here.
 
 Fitting to the public moments helps more than it should, and this is the weak point of the task. GPTQ
