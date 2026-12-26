@@ -33,6 +33,43 @@ const results = [0, 2, 1, 3].map((z, i) => `C${NAMES[i]} = ${
   STRASSEN.w.map((row, r) => [row[z], `M${r + 1}`]).filter(([c]) => c).sort((a, b) => b[0] - a[0])
     .map(([c, name], k) => `${c < 0 ? " \u2212 " : k ? " + " : ""}${name}`).join("")}`);
 
+// Pages whose picture stands beside the title. `picture` goes to its right, `below` under the text on its left;
+// on a phone the picture comes right after the title. FIGURES then has only the explanation, further down.
+export const TOPS = {
+  rounds: {
+    picture: `  <div class="top-picture" id="picture">
+    <div class="tabs pick" id="rounds-pick" role="tablist" aria-label="Task on the map">
+      <button type="button" role="tab" aria-controls="rounds-panel" data-value="rounds-electronics" aria-selected="true">Electronics<small>851 sites, 4 bases</small></button>
+      <button type="button" role="tab" aria-controls="rounds-panel" data-value="rounds-taiwan" aria-selected="false">All industries<small>4,584 sites, 6 bases</small></button>
+    </div>
+    <div id="rounds-panel" role="tabpanel" aria-label="Plan">
+      <div id="rounds" role="img" aria-label="Map of the rounds in Taiwan; the table lists them by base"></div>
+      <p id="rounds-note">Loading the plan</p>
+      <p class="soft" id="rounds-readout"></p>
+    </div>
+  </div>
+`,
+    below: `  <div class="top-below">
+    <table id="rounds-table" aria-label="The plan on the map, by base">
+      <thead><tr><th>From</th><th class="num">Rounds</th><th class="num">Stops</th><th class="num">Distance</th></tr></thead>
+      <tbody>${'<tr><td>–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td></tr>'.repeat(4)}</tbody>
+    </table>
+    <p class="soft"><a href="#plan">What the map shows, and where the sites come from</a></p>
+  </div>
+`,
+  },
+  life: {
+    picture: `  <div class="top-picture" id="picture">
+    <div class="ship">
+      <div id="ship" role="img" aria-label="A spaceship flying through the Game of Life"></div>
+    </div>
+    <p class="soft" id="ship-note">Loading the ship</p>
+  </div>
+`,
+    below: "",
+  },
+};
+
 export const FIGURES = {
   bestknown: `  <section id="tables">
     <h2>Three tables, and who keeps them</h2>
@@ -50,35 +87,16 @@ export const FIGURES = {
     <p class="soft">Nullcline is not connected with these tables or their keepers. The numbers are theirs. The 13-wire network in our tests is from Dobbelaere's list. No other answer from a table is copied here.</p>
   </section>
 `,
-  rounds: `  <section id="picture">
-    <h2>A plan on the map</h2>
+  rounds: `  <section id="plan">
+    <h2>What the map shows</h2>
     <p>Each dot is a site and each loop is one round: out from a base, up to 12 stops, and back. The numbers mark the bases, which are part of the answer. Move one, and hundreds of rounds change.</p>
-    <div class="tabs pick" id="rounds-pick" role="tablist" aria-label="Task on the map">
-      <button type="button" role="tab" aria-controls="rounds-panel" data-value="rounds-electronics" aria-selected="true">Electronics<small>851 sites, 4 bases</small></button>
-      <button type="button" role="tab" aria-controls="rounds-panel" data-value="rounds-taiwan" aria-selected="false">All industries<small>4,584 sites, 6 bases</small></button>
-    </div>
-    <div class="rounds" id="rounds-panel" role="tabpanel" aria-label="Plan">
-      <div id="rounds" role="img" aria-label="Map of the rounds in Taiwan; the table lists them by base"></div>
-      <div>
-        <p id="rounds-note">Loading the plan</p>
-        <p class="soft" id="rounds-readout"></p>
-        <table id="rounds-table">
-          <thead><tr><th>From</th><th class="num">Rounds</th><th class="num">Stops</th><th class="num">Distance</th></tr></thead>
-          <tbody></tbody>
-        </table>
-      </div>
-    </div>
     <p>The same question comes up for anyone who services machines, delivers parts or collects waste. Here the distances are straight lines and not roads, and the sites are the 4.8% of Taiwan's registered factories whose position is in a public list of environmental permits. A short plan shows a good method, not a schedule for real vans.</p>
     <p class="soft">Sites: Resource Circulation Administration, Ministry of Environment, 2026, <a href="https://data.gov.tw/dataset/118447">dataset 118447</a>, and Industrial Development Administration, Ministry of Economic Affairs, 2026, <a href="https://data.gov.tw/dataset/6569">dataset 6569</a>. The Open Data is made available to the public under the <a href="https://data.gov.tw/license">Open Government Data License</a>, version 1.0. Positions only, without names.</p>
   </section>
 `,
-  life: `  <section id="picture">
-    <h2>A ship in flight</h2>
+  life: `  <section id="flight">
+    <h2>What makes a ship fly</h2>
     <p>Every cell of the grid is alive or dead. A living cell stays alive with two or three living neighbours, and a dead one comes alive with three. Nobody steers: these two rules alone move the ship.</p>
-    <div class="ship">
-      <div id="ship" role="img" aria-label="A spaceship flying through the Game of Life"></div>
-    </div>
-    <p class="soft" id="ship-note">Loading the ship</p>
     <p>Most known ships fly straight ahead or along a diagonal. Slope 3 means three cells sideways for every cell up or down. An earlier ship that does this, the camelship, has more than 200,000 cells. The smallest one now, the solifuge, was built by Nora Brown in 2025.</p>
   </section>
 `,

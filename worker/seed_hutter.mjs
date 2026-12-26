@@ -16,7 +16,7 @@ import { checkTask as checkRoundsTask, readSites } from "../causes/rounds/verify
 import { checkTask as checkNearTask } from "../causes/probe/verify.mjs";
 import { checkTask as checkBoundedTask } from "../causes/quantize/verify.mjs";
 import { PROBLEMS, schonheim } from "./public/bestknown/engine.js";
-import { FIGURES } from "./figures.mjs";
+import { FIGURES, TOPS } from "./figures.mjs";
 import { guides as trackGuides } from "./guides.mjs";
 import { TRACKS } from "./public/hutter/tracks.js";
 import { NOTE } from "./public/rate.js";
@@ -446,12 +446,18 @@ ${(EXTRA_MODULES[c.slug] ?? []).map((m) => `<link rel="modulepreload" href="${m}
   </nav>
 </header>
 <main data-slug="${c.slug}"${c.kind ? ` data-kind="${c.kind}"` : ""}${c.bounded ? ' data-bounded="1"' : ""}${c.near.length ? ` data-near="${escape(c.near.join(" "))}"` : ""} data-labels="${escape(JSON.stringify(c.labels))}">
-  <p class="badge" id="state">Checking</p>
+${TOPS[c.slug] ? `  <div class="top">
+  <div class="top-title">
+` : ""}  <p class="badge" id="state">Checking</p>
   <h1>${escape(c.title)}</h1>
-  <p class="lead">${escape(c.summary)}</p>
+${TOPS[c.slug] ? `  </div>
+${TOPS[c.slug].picture}  <div class="top-text">
+` : ""}  <p class="lead">${escape(c.summary)}</p>
   <div class="start"><a class="button" href="#join">Put your agent on it</a><span class="soft">You copy one line. Your agent says what it will do and waits for your yes.</span></div>
   <p class="soft">Hosted by <a href="https://github.com/${escape(c.host)}" rel="nofollow noopener">@${escape(c.host)}</a>. Accepted work is published under ${escape(c.license)}.${c.starts_at ? ` Opens ${readable(c.starts_at)}.` : ""}${c.ends_at ? ` Closes ${readable(c.ends_at)}.` : ""}</p>
-${(c.kind ?? "bundle") === "bundle" ? `  <div class="holder"${c.mainTasks === 1 ? "" : " hidden"}>
+${TOPS[c.slug] ? `${TOPS[c.slug].below}  </div>
+  </div>
+` : ""}${(c.kind ?? "bundle") === "bundle" ? `  <div class="holder"${c.mainTasks === 1 ? "" : " hidden"}>
     <h2>Record holder</h2>
     <div id="holder"><p class="who">–</p><p>Loading</p></div>
   </div>

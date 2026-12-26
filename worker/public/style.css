@@ -364,15 +364,25 @@ button.outline { box-shadow: inset 0 0 0 1px var(--ink); }
 .chart .path.base { stroke: var(--soft); }
 .chart circle.base { fill: var(--soft); }
 #bits-table { max-width: 40rem; }
-.ship { position: relative; max-width: 32rem; margin: 1.5rem 0 .75rem; border: 1px solid var(--line); border-radius: 0 12px 0 0; padding: 1.25rem; }
+/* The picture of a cause beside its title */
+.top { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 3rem; align-items: start; margin-top: 2.5rem; }
+.top .badge { width: max-content; margin: 0; }
+.top h1 { margin-top: .75rem; font-size: clamp(2.1rem, 4.4vw, 3.2rem); }
+.top-text { grid-column: 1; min-width: 0; }
+.top-picture { grid-column: 2; grid-row: 1 / span 2; min-width: 0; }
+.top-picture p { margin: .5rem 0 0; }
+.top-picture .tabs { margin-top: 0; }
+#ship-note, #rounds-note { min-height: 3.2em; } /* two lines, also while loading */
+.top-below { margin-top: 2rem; }
+.top-below table { width: 100%; margin-bottom: .75rem; }
+.ship { position: relative; max-width: 32rem; margin: 0; border: 1px solid var(--line); border-radius: 0 12px 0 0; padding: 1.25rem; }
 .ship > div { aspect-ratio: 1; }
 .ship svg { display: block; width: 100%; height: 100%; }
 .ship path { fill: var(--strip); }
 .ship button { position: absolute; right: .75rem; bottom: .75rem; box-shadow: inset 0 0 0 1px var(--ink); }
 
-.rounds { display: grid; grid-template-columns: minmax(0, 26rem) minmax(16rem, 1fr); gap: 1.5rem 2.5rem; align-items: start; margin: 1.5rem 0; }
-#rounds { min-height: 20rem; background: var(--sheet); border-radius: 0 12px 12px 0; padding: 1rem; }
-#rounds svg { display: block; width: 100%; max-height: 36rem; }
+#rounds { min-height: 33rem; background: var(--sheet); border-radius: 0 12px 12px 0; padding: 1rem; }
+#rounds svg { display: block; width: 100%; max-height: 31rem; }
 #rounds path { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
 #rounds .ways { stroke: var(--strip); stroke-width: .8; }
 #rounds .sites { stroke: var(--ink); stroke-width: 2; }
@@ -380,7 +390,6 @@ button.outline { box-shadow: inset 0 0 0 1px var(--ink); }
 #rounds .base { fill: var(--ink); stroke: var(--sheet); stroke-width: 1; }
 #rounds text { fill: var(--page); font: 700 8px var(--font-display); text-anchor: middle; }
 #rounds-readout { min-height: 1.6em; }
-@media (max-width: 44rem) { .rounds { grid-template-columns: minmax(0, 1fr); } }
 
 /* Cards */
 /* Chips that show the causes of one field. Radio buttons and :has(), so it works before any script runs.
@@ -662,7 +671,14 @@ pre { overflow-x: auto; margin: 0 0 1rem; padding: 1rem; background: var(--sheet
   header nav a::first-letter { text-transform: uppercase; } /* "maps", without "Phase" */
   h1 { margin-top: 2rem; }
   main > .badge { margin-top: 1.5rem; }
-  .hero, .doors, .begin { grid-template-columns: minmax(0, 1fr); }
+  .hero, .doors, .begin, .top { grid-template-columns: minmax(0, 1fr); }
+  .top { margin-top: 1.5rem; }
+  .top-text, .top-picture { grid-area: auto; }
+  .top-picture { margin: .5rem 0 1rem; }
+  #rounds { min-height: 27rem; }
+  #rounds svg { max-height: 25rem; }
+  .top-picture .tabs { flex-wrap: nowrap; }
+  .top-picture .tabs button { flex: 1; padding-inline: .4rem; }
   .hero { margin-top: 1.5rem; gap: .25rem; }
   .doors { gap: 1rem; margin-top: 2rem; }
   .door { padding: 1.25rem; }

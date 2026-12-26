@@ -1943,6 +1943,14 @@ class Site(unittest.TestCase):
             rows = f.read().count('class="row skeleton"')
         self.assertEqual(rows, len(json.loads(self.read("site.json"))["records"]))
 
+    def test_pictures_come_right_after_the_title(self):
+        for name in ("life", "rounds"):
+            with open(os.path.join(e2e.WORKER, "public", f"{name}.html"), encoding="utf-8") as f:
+                html = f.read()
+            marks = [html.index(m) for m in ("<h1>", 'id="picture"', 'class="lead"', 'id="join"')]
+            self.assertEqual(marks, sorted(marks), name)
+            self.assertEqual(html.count('id="picture"'), 1, name)
+
     PUBLIC = os.path.join(e2e.WORKER, "public", "hutter")
 
     def read(self, name):
