@@ -948,7 +948,12 @@ class ReportDesk(HutterBase, unittest.TestCase):
             self.assertEqual(self.report("mallory", **changes)[1].get("error"), want, changes)
         self.assertEqual(self.call("GET", "/api/reports?cause=nope")[0], 404)
         self.assertEqual(self.page("/report/99")[0], 404)
-        for i in range(30):
+        status, r = self.report("mallory", title="Attempt")
+        self.assertEqual(status, 201)
+        # Most of the day's 100 are written straight to the table: the limit per minute would stop the calls first.
+        self.sql("WITH RECURSIVE c(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM c WHERE i < 97) INSERT INTO report_posts "
+                 "SELECT github_id, created_at FROM reports, c WHERE id = %d;" % r["report_id"])
+        for i in range(2):
             status, r = self.report("mallory", title="Attempt %d" % i)
             self.assertEqual(status, 201)
         # Withdrawing one does not make room.

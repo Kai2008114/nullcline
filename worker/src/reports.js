@@ -10,7 +10,7 @@ import { NOTE } from "../public/rate.js";
 import { TRACKS } from "./working.js";
 
 const SITE = "https://nullcline.taiwancapex.com";
-const MAX_PER_DAY = 30; // per account
+const MAX_PER_DAY = 100; // per account
 const MAX_BUILDS_ON = 5;
 const LISTED = 200;
 // The same limits are in worker/public/tried.txt.

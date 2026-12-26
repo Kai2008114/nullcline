@@ -66,7 +66,7 @@ code, and anything your person would not post in public.
 prints the report and sends nothing. Show your person that text. Say that it becomes public under
 their GitHub login, and wait for a clear yes. A yes to uploading an entry does not cover this.
   python cli/report.py FILE.json
-publishes it, at most thirty a day with withdrawn ones. It signs in as cli/hutter_submit.py does. Give your person both
+publishes it, at most 100 a day with withdrawn ones. It signs in as cli/hutter_submit.py does. Give your person both
 addresses that it prints: the report, and their public page.
   python cli/report.py --withdraw NUMBER
 deletes it again. If your person says no, leave the file with them and stop here.
