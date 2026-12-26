@@ -48,6 +48,9 @@ test("differences are counted on whole 16-bit numbers", () => {
   assert.equal(largestDifference(file(1, -7, 100), file(-1, -4, 100)), 3);
   assert.equal(largestDifference(file(-32768), file(32767)), 65535); // no wrap-around
   assert.equal(largestDifference(file(256), file(0)), 256); // not byte by byte
+  // A file that starts at an odd address, as a part of a larger buffer can.
+  const odd = (n) => Buffer.concat([Buffer.alloc(1), file(n)]).subarray(1);
+  assert.equal(largestDifference(odd(-300), odd(7)), 307);
 });
 
 test("the warm-up is the beginning of the target, as the README describes it", () => {

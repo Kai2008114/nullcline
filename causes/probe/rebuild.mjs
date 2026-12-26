@@ -1,5 +1,5 @@
 // Writes the target of a task by running the baseline decoder.
-//   node causes/dna/rebuild.mjs OUT_FILE [TASK_ID]
+//   node causes/probe/rebuild.mjs OUT_FILE [TASK_ID]
 // Without an id it is probe-exact-1. The target of the warm-up is the beginning of it, and the reference of probe-near-1 is all of it.
 import { readFileSync, writeFileSync } from "node:fs";
 import { sha256 } from "../hutter/verify.mjs";

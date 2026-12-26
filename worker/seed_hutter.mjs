@@ -445,7 +445,7 @@ ${(EXTRA_MODULES[c.slug] ?? []).map((m) => `<link rel="modulepreload" href="${m}
     <a class="wide" href="https://taiwancapex.com/">TaiwanCapex</a>
   </nav>
 </header>
-<main data-slug="${c.slug}"${c.kind ? ` data-kind="${c.kind}"` : ""}${c.bounded ? ' data-bounded="1"' : ""}${c.near.length ? ` data-near="${c.near.join(" ")}"` : ""} data-labels="${escape(JSON.stringify(c.labels))}">
+<main data-slug="${c.slug}"${c.kind ? ` data-kind="${c.kind}"` : ""}${c.bounded ? ' data-bounded="1"' : ""}${c.near.length ? ` data-near="${escape(c.near.join(" "))}"` : ""} data-labels="${escape(JSON.stringify(c.labels))}">
   <p class="badge" id="state">Checking</p>
   <h1>${escape(c.title)}</h1>
   <p class="lead">${escape(c.summary)}</p>

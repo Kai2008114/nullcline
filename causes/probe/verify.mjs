@@ -50,11 +50,12 @@ export function reference(task) {
 
 // The largest difference between two files of 16-bit numbers, low byte first.
 export function largestDifference(output, ref) {
-  const a = new Int16Array(output.buffer, output.byteOffset, output.length / 2);
-  const b = new Int16Array(ref.buffer, ref.byteOffset, ref.length / 2);
+  // Read byte by byte: a view of whole numbers needs an even address and the judge's byte order.
+  const a = new DataView(output.buffer, output.byteOffset, output.length);
+  const b = new DataView(ref.buffer, ref.byteOffset, ref.length);
   let max = 0;
-  for (let i = 0; i < a.length; i++) {
-    const d = a[i] > b[i] ? a[i] - b[i] : b[i] - a[i];
+  for (let i = 0; i + 1 < output.length; i += 2) {
+    const d = Math.abs(a.getInt16(i, true) - b.getInt16(i, true));
     if (d > max) max = d;
   }
   return max;
@@ -67,8 +68,7 @@ export async function verify(task, decoder, blob, seconds = task.max_seconds) {
   if (decoder.length + blob.length > task.target_bytes + 2 ** 20) throw new Rejected("too_large");
   checkLimits(decoder, Math.floor((task.max_memory_mib * 2 ** 20) / PAGE));
   const { hash, output } = await runDecoder(task, decoder, blob, seconds, true);
-  // A copy, so that the numbers start at an even address.
-  const largest = largestDifference(Buffer.from(output), ref);
+  const largest = largestDifference(output, ref);
   if (largest > task.max_difference) throw new Rejected("over_bound");
   const total = decoder.length + blob.length;
   const result = {
