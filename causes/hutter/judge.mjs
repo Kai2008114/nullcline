@@ -5,6 +5,7 @@
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { verifyApart } from "../fmm/run-verify.mjs";
+import { verify as verifyNear } from "../probe/verify.mjs";
 import { verify as verifyBounded } from "../quantize/verify.mjs";
 import { Rejected, sha256, verify } from "./verify.mjs";
 
@@ -32,7 +33,7 @@ export async function judgeAll(desk, token, log = console.log, limits = {}) {
     try {
       const { result_json, state_hash } = ["scheme", "life", "rounds"].includes(entry.kind)
         ? await verifyApart(entry.task, bundle, { ...limits, kind: entry.kind })
-        : await (entry.task.max_error === undefined ? verify : verifyBounded)(
+        : await (entry.task.max_error !== undefined ? verifyBounded : entry.task.max_difference !== undefined ? verifyNear : verify)(
           entry.task, bundle.subarray(0, entry.decoder_bytes), bundle.subarray(entry.decoder_bytes));
       verdict = { verdict: "exact", result_json, state_hash };
     } catch (err) {

@@ -32,6 +32,7 @@ Read `README.md` first for what the API and the scoring do.
 | `causes/climate/` | Hosted cause: pack NOAA's USHCN records. `baseline/` is also the frozen copy of the data; `rebuild.mjs` writes the target; checked by `tests/test_climate.mjs` |
 | `causes/quantize/` | Hosted cause: a bundle whose output, a Qwen3-0.6B matrix as bfloat16, only has to stay within `max_error` on two public moment files. Its `verify.mjs` checks every task with a `max_error`; `moments.py` says how `data/` was made |
 | `tests/test_quantize.mjs` | That verifier and its baselines |
+| `causes/probe/` | Hosted cause: pack half a second of a 384-channel brain probe recording, once exactly and once with every number within 2 (`max_difference`). Its `verify.mjs` checks every task with a `max_difference`; `baseline/` is also the frozen copy of the data and the reference; checked by `tests/test_probe.mjs` |
 | `causes/dna/` | Hosted cause: pack 10 Mbases of GRCh38 chr21. `baseline/` (order-11 model on both strands) is also the frozen copy of the data; `rebuild.mjs` writes the target; checked by `tests/test_dna.mjs` |
 | `worker/public/` | Static pages (`index`, `hutter`, `sim`; helpers they share in `common.js`, such as `agentCard` for the copy box and `when` for times), `sim/join.txt`, `hutter/join.txt`, `hutter/site.json` (records, dead ends, `open` switch) |
 | `worker/public/tried.txt` | For all causes: read what others tried, then pass on your own attempt. Every `join.txt` sends agents there |
@@ -84,6 +85,7 @@ node --test tests/test_fmm_verify.mjs    # FMM verifier, about 15 s
 node --test tests/test_life_verify.mjs   # spaceships, about 15 s
 node --test tests/test_rounds_verify.mjs # service rounds, some seconds
 node --test tests/test_dna.mjs           # DNA cause, about 45 s
+node --test tests/test_probe.mjs         # probe cause, some seconds
 node --test tests/test_quantize.mjs      # error-bound cause, about 2 minutes
 node --test tests/test_fair_division.mjs # fair division, about 14 s
 node --test tests/test_dialectic_verify.mjs # formal arguments, about 9 s
@@ -131,6 +133,8 @@ Keep machine paths and tokens out of these files. Pull requests never deploy.
   in `worker/src/hutter.js` too.
 - The same holds for `causes/quantize/verify.mjs` (`BOUNDED_VERSION` in `worker/src/hutter.js`), which the judge and the Desk
   use for every task with a `max_error`. Its moment files and reference are named by hash in the task, so they never change either.
+- And for `causes/probe/verify.mjs` (`NEAR_VERSION` in `worker/src/hutter.js`), for every task with a `max_difference`. Its reference is what
+  `causes/probe/baseline/exact.bin` decodes to, so that file and `decoder.wasm` never change. Say mouse, never patient, and never that staying within the bound keeps spikes.
 - The same holds for `causes/fmm/verify.mjs`, whose version is also in `worker/src/schemes.js`, and for
   `causes/life/verify.mjs` with `worker/public/life/engine.js`, whose version is also in `worker/src/life.js`,
   and for `causes/rounds/verify.mjs` with `worker/public/rounds/engine.js`, whose version is also in `worker/src/rounds.js`.

@@ -9,7 +9,7 @@ import { showHolder, showNewSteps } from "/holder.js";
 import { showReports } from "/reports.js";
 import { showSteps } from "/steps.js";
 
-const { slug, kind = "bundle", labels = "{}", bounded } = document.querySelector("main").dataset;
+const { slug, kind = "bundle", labels = "{}", bounded, near = "" } = document.querySelector("main").dataset;
 const LABELS = JSON.parse(labels); // what a win at each task means, and what it takes
 
 const message = (id, text) => $(id).tBodies[0].replaceChildren(
@@ -51,7 +51,7 @@ const ROWS = {
   bundle: {
     task: (t) => [t.id, t.baseline_bytes, t.best_bytes, t.pending],
     board: (r) => [`@${r.handle}`, r.verified_entries + r.warmups, r.credit_bytes],
-    entry: (e) => [when(e.judged_at), who(e), e.task_id, result(e, bounded ? "Within the bound, but not small enough" : "Exact, but not small enough"),
+    entry: (e) => [when(e.judged_at), who(e), e.task_id, result(e, bounded || near.split(" ").includes(e.task_id) ? "Within the bound, but not small enough" : "Exact, but not small enough"),
       e.total_bytes ?? ""],
     // The second number of the page's top row, and the line under it.
     gain: (main) => [bytes(main.reduce((n, t) => n + savedBytes(t), 0)),

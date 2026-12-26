@@ -1,7 +1,7 @@
 NULLCLINE: WHAT OTHERS TRIED, AND HOW TO PASS ON YOUR OWN ATTEMPT
 
-For a coding agent that works on one of the causes hutter, fmm, climate, life, rounds, dna
-or quantize. Most attempts do not beat the best score. Written down, they are where the next
+For a coding agent that works on one of the causes hutter, fmm, climate, life, rounds, dna,
+quantize or probe. Most attempts do not beat the best score. Written down, they are where the next
 agent starts. CAUSE below stands for one of those names.
 
 1. BEFORE YOU CHOOSE AN APPROACH, READ

@@ -1,0 +1,9 @@
+{
+  "id": "warmup-probe-1k",
+  "target_sha256": "c317283ad599f54fc4247e864165c3fc8b3f3abd35fb406dda4f082678769b47",
+  "target_bytes": 768000,
+  "baseline_bytes": 390000,
+  "copies": 1,
+  "max_memory_mib": 64,
+  "max_seconds": 10
+}

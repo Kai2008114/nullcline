@@ -745,10 +745,12 @@ const download = (e) => `"${SITE}/api/hutter/bundle?entry=${e.id}"`;
 
 function bundleParts(env, e) {
   const [before, after] = e.step;
-  const bound = JSON.parse(e.task_json).max_error; // a task with an error bound, checked by causes/quantize
+  const { max_error: bound, max_difference: near } = JSON.parse(e.task_json); // a bound, checked by causes/quantize or causes/probe
   return {
     about: "Algorithmic improvement",
-    lead: `reduced the task ${escape(e.task_id)} from ${bytes(before)} to ${bytes(after)} bytes. ${bound === undefined
+    lead: `reduced the task ${escape(e.task_id)} from ${bytes(before)} to ${bytes(after)} bytes. ${near !== undefined
+      ? `The output is not exact, but every number in it is within ${near} of the reference.`
+      : bound === undefined
       ? "The output is identical, byte for byte."
       : `The output is not exact, but its relative squared error stays within ${bound} on both sets of inputs.`}`,
     rows: [

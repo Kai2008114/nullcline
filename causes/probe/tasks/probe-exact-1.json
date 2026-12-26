@@ -1,0 +1,9 @@
+{
+  "id": "probe-exact-1",
+  "target_sha256": "9cf054b0e2d551ea6141d197012bdaab6d58fbcb44badb05c0a3f1545450da73",
+  "target_bytes": 11520000,
+  "baseline_bytes": 2985533,
+  "copies": 1,
+  "max_memory_mib": 64,
+  "max_seconds": 60
+}

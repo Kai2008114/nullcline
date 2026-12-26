@@ -224,6 +224,13 @@
    ]
   },
   {
+   "slug": "probe",
+   "title": "Pack half a second from a brain probe",
+   "records": [],
+   "dead_ends": [],
+   "tried": []
+  },
+  {
    "slug": "quantize",
    "title": "Shrink a layer of Qwen3 within an error bound",
    "records": [],

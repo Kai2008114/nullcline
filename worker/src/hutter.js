@@ -15,6 +15,7 @@ import { describesScheme, maxSchemeBytes, schemeOf, schemeSummary, schemeVerdict
 
 const VERIFIER_VERSION = "hutter-l1/1";
 const BOUNDED_VERSION = "bounded/1"; // causes/quantize/verify.mjs, for tasks with a max_error
+const NEAR_VERSION = "near/1"; // causes/probe/verify.mjs, for tasks with a max_difference
 const MAX_OPEN_PER_ACCOUNT = 3;
 const MAX_PER_DAY = 20;
 const MAX_TRIES_PER_DAY = 60; // with failed uploads, which MAX_PER_DAY leaves out; each can cost a request to GitHub
@@ -453,8 +454,9 @@ export async function judgeVerdict({ request, env, ctx }) {
          FROM hutter_entries e JOIN hutter_tasks t ON t.id = e.task_id WHERE e.id = ?1`).bind(id).first();
     if (!entry) throw new HttpError(404, "no_entry", "no such entry");
     const scored = SCORED[entry.kind];
-    // A bundle restores its file exactly, or stays within an error bound if the task sets one.
-    const version = JSON.parse(entry.task_json).max_error === undefined ? VERIFIER_VERSION : BOUNDED_VERSION;
+    // A bundle restores its file exactly, or stays within a bound if the task sets one.
+    const set = JSON.parse(entry.task_json);
+    const version = set.max_error !== undefined ? BOUNDED_VERSION : set.max_difference !== undefined ? NEAR_VERSION : VERIFIER_VERSION;
     let result;
     try {
       result = JSON.parse(body.result_json);

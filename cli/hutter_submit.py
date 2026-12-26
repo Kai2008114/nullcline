@@ -30,6 +30,8 @@ ROUNDS_TASK = ("id", "sites", "sites_sha256", "bases", "max_stops", "baseline_me
 ROUNDS_MIN_GAIN = 100  # metres, as in worker/src/rounds.js
 BOUNDED_TASK = ("id", "rows", "cols", "target_bytes", "reference_sha256", "moments_sha256", "max_error",
                 "baseline_bytes", "copies", "max_memory_mib", "max_seconds")  # a bundle within an error bound
+NEAR_TASK = ("id", "target_bytes", "reference_sha256", "max_difference",
+             "baseline_bytes", "copies", "max_memory_mib", "max_seconds")  # numbers close to a reference
 
 
 def score(rank, additions):
@@ -144,9 +146,11 @@ def main(argv=None):
         "--plan" if "max_stops" in task else "--decoder and --blob")
     if takes != ("--scheme" if a.scheme else "--pattern" if a.pattern else "--plan" if a.plan else "--decoder and --blob"):
         ap.error("the task %s takes %s" % (a.task, takes))
-    bounded = "max_error" in task
-    folder = "fmm" if a.scheme else "life" if a.pattern else "rounds" if a.plan else "quantize" if bounded else "hutter"
-    fields = SCHEME_TASK if a.scheme else LIFE_TASK if a.pattern else ROUNDS_TASK if a.plan else BOUNDED_TASK if bounded else None
+    bounded, near = "max_error" in task, "max_difference" in task
+    folder = "fmm" if a.scheme else "life" if a.pattern else "rounds" if a.plan else (
+        "quantize" if bounded else "probe" if near else "hutter")
+    fields = SCHEME_TASK if a.scheme else LIFE_TASK if a.pattern else ROUNDS_TASK if a.plan else (
+        BOUNDED_TASK if bounded else NEAR_TASK if near else None)
     with tempfile.TemporaryDirectory() as tmp:
         task_file = os.path.join(tmp, "task.json")
         with open(task_file, "w", encoding="utf-8") as f:
