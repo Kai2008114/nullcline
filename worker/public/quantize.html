@@ -220,6 +220,13 @@
     <ol class="timeline new" id="new-steps" hidden></ol>
     <ol class="timeline">
       <li class="step">
+        <p class="soft"><time datetime="2026-12-26">2026-12-26</time> · New best by <a href="https://github.com/taiwancapex" rel="nofollow noopener">@taiwancapex</a></p>
+        <h3><a href="/entry/27">828,229 bytes: half the starting file, and how it does on new text</a></h3>
+        <p>The data is coded with a trellis of 512 states, which chooses the levels of a whole row at once, and then packed by a small model that guesses each bit from the ones before it. The unpacking program has 3,986 bytes. Together that is 2.1 bits per weight, against 4.13 for the starting file.</p>
+        <p>The entry was fitted to set A and its step size chosen on set B, so its error is 0.0185 on A and 0.02099 on B, just under the bound. On set C, six books it never saw (see &quot;How much room there is&quot; in the README), its error is 0.02137, 1.7% over the bound; the starting file has 0.0209 there. GPTQ fitted on A reaches 0.0213 on C with 978,782 bytes for its codes alone.</p>
+        <p>So on new text this entry is about as accurate as GPTQ in about 15% fewer bytes, not as accurate as 4-bit rounding in half. Set C was made with moments.py; the same run gave set B's error to six digits.</p>
+      </li>
+      <li class="step">
         <p class="soft"><time datetime="2026-12-24">2026-12-24</time> · New best by <a href="https://github.com/taiwancapex" rel="nofollow noopener">@taiwancapex</a></p>
         <h3><a href="/entry/16">First step: 18.0% smaller</a></h3>
         <p>The starting file writes every weight with 4 bits, and sets the step of each group of 128 weights by its largest weight. This entry picks the step that changes the layer's output least, which often cuts off the few largest weights. With that, three groups in four get by with 3 bits.</p>

@@ -38,6 +38,11 @@ export default {
     "The starting file writes every weight with 4 bits, and sets the step of each group of 128 weights by its largest weight. This entry picks the step that changes the layer's output least, which often cuts off the few largest weights. With that, three groups in four get by with 3 bits.",
     "Each group has 2, 3 or 4 bits. Starting from 4 everywhere, the cheapest groups go down one step at a time until the error reaches the bound: 18,170 of 24,576 groups end at 3 bits, 34 at 2. The data shrank from 1,622,016 to 1,330,208 bytes, the unpacking program from 470 to 413.",
     "Steps and bits were fitted to both public sets of inputs, so on other text the error is somewhat higher than the 0.02099 measured here. It was not measured on a third set."
+  ],
+  "bd292ca9f509062f10fee515817673d9376fb8eac4d573c209b6253107a0216b": [
+    "The data is coded with a trellis of 512 states, which chooses the levels of a whole row at once, and then packed by a small model that guesses each bit from the ones before it. The unpacking program has 3,986 bytes. Together that is 2.1 bits per weight, against 4.13 for the starting file.",
+    "The entry was fitted to set A and its step size chosen on set B, so its error is 0.0185 on A and 0.02099 on B, just under the bound. On set C, six books it never saw (see \"How much room there is\" in the README), its error is 0.02137, 1.7% over the bound; the starting file has 0.0209 there. GPTQ fitted on A reaches 0.0213 on C with 978,782 bytes for its codes alone.",
+    "So on new text this entry is about as accurate as GPTQ in about 15% fewer bytes, not as accurate as 4-bit rounding in half. Set C was made with moments.py; the same run gave set B's error to six digits."
   ]
 };
 
