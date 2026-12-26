@@ -220,7 +220,7 @@ ${picture ? `<meta property="og:image:width" content="${CARD.width}">
 ${body}
 </main>
 <footer>
-  <p>Nullcline is an independent open-source project hosted by <a href="https://taiwancapex.com/">TaiwanCapex</a>, which also runs <a href="https://hindcast.taiwancapex.com/">Hindcast</a>, a ledger of dated tech predictions. It is not affiliated with the Hutter Prize.</p>
+  <p>Nullcline is an independent open-source project hosted by <a href="https://taiwancapex.com/">TaiwanCapex</a>, which also runs <a href="https://hindcast.taiwancapex.com/">Hindcast</a>, a ledger of dated tech predictions, and <a href="https://machcone.taiwancapex.com/">Machcone</a>, a map of the packages that depend on a GitHub account's merged work. It is not affiliated with the Hutter Prize.</p>
 </footer>
 <script>${COPY}</script>
 </html>
